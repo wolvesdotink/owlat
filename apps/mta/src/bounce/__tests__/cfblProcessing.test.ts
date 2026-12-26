@@ -24,6 +24,8 @@ vi.mock('../../monitoring/logger.js', () => ({
 import { parseMessage } from '@owlat/mail-message';
 import { parseFblOrDsnPhase } from '../phases/parseFblOrDsn.js';
 import { buildCfblAddress, buildCfblToken } from '../cfblAddress.js';
+import { completeComplaint } from '../complaintDedupStore.js';
+import { computeSignedTokenMac, currentSignedTokenWindow } from '../signedToken.js';
 import { buildVerpAddress } from '../verp.js';
 import { attachFeedbackProvenance, recordFeedbackProvenance } from '../feedbackProvenance.js';
 import type { BasePhaseCtx, BounceAttempt, PhaseDeps } from '../types.js';
@@ -154,6 +156,50 @@ describe('P2-7 (c) — inbound CFBL report processing', () => {
 		const arf = arfOf(await parseFblOrDsnPhase.run(deps, ctxFor(raw, `abuse@${HOST}`)));
 
 		expect(arf.originalMessageId).toBe(MESSAGE_ID);
+	});
+
+	it.each([
+		['delivered to the address', (token: string) => [arfReport(), `fbl+${token}@${HOST}`] as const],
+		[
+			'echoing the CFBL-Feedback-ID',
+			(token: string) =>
+				[
+					arfReport({ feedbackFields: `Feedback-Type: abuse\r\nCFBL-Feedback-ID: ${token}\r\n` }),
+					`abuse@${HOST}`,
+				] as const,
+		],
+	])('finds a send whose id the address cannot hold, by a report %s', async (_how, reportFor) => {
+		const messageId = `probe_${'0a'.repeat(32)}`;
+		await recordFeedbackProvenance(redis, jobFor({ messageId }));
+		const [report, rcptTo] = reportFor(buildCfblToken(messageId, KEY)!);
+
+		const outcome = await parseFblOrDsnPhase.run(deps, ctxFor(report, rcptTo));
+		const enriched = await attachFeedbackProvenance(redis, attemptOf(outcome));
+
+		expect(enriched).toMatchObject({
+			kind: 'fbl',
+			arf: { originalMessageId: messageId, organizationId: 'org_acme' },
+		});
+	});
+
+	it('counts a complaint once when it reports the long and the short address', async () => {
+		await recordFeedbackProvenance(redis, jobFor());
+		const encoded = Buffer.from(MESSAGE_ID).toString('base64url');
+		const mac = computeSignedTokenMac('cfbl:', encoded, currentSignedTokenWindow(Date.now()), KEY);
+		const first = await parseFblOrDsnPhase.run(
+			deps,
+			ctxFor(arfReport(), `fbl+${encoded}+${mac}@${HOST}`)
+		);
+		const attempt = attemptOf(first);
+		if (attempt.kind !== 'fbl') throw new Error('expected a complaint');
+		expect(attempt.arf.originalMessageId).toBe(MESSAGE_ID);
+		await completeComplaint(redis, attempt.dedupReservation!);
+
+		const again = ctxFor(arfReport(), buildCfblAddress(MESSAGE_ID, HOST, KEY)!);
+		expect(await parseFblOrDsnPhase.run(deps, again)).toEqual({
+			kind: 'dropSilently',
+			reason: 'duplicate_fbl_complaint',
+		});
 	});
 
 	it('resolves through to the org and campaign — the cell/arm join key', async () => {

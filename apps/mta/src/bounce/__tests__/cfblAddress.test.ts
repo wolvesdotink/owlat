@@ -49,8 +49,9 @@ import {
 	MAX_FEEDBACK_TOKEN_ACCEPTANCE_SECONDS,
 	SIGNED_TOKEN_FUTURE_WINDOWS,
 	SIGNED_TOKEN_WINDOW_MS,
+	computeSignedTokenMac,
 } from '../signedToken.js';
-import { buildVerpAddress as buildRelayVerpAddress } from '@owlat/shared/verp';
+import { buildVerpAddress as buildRelayVerpAddress, verpDigestOf } from '@owlat/shared/verp';
 import { buildVerpAddress, parseVerpAddress } from '../verp.js';
 
 const KEY = 'cfbl-signature-test-key';
@@ -60,6 +61,13 @@ const DAY = 24 * 60 * 60 * 1000;
 // A fixed instant well inside a UTC day so ±1 window arithmetic is unambiguous.
 const NOW = Date.UTC(2026, 6, 27, 12, 0, 0);
 
+/** The base64url address, which carried every id before the short form. */
+function longAddress(messageId: string, now = NOW): string {
+	const encoded = Buffer.from(messageId).toString('base64url');
+	const mac = computeSignedTokenMac('cfbl:', encoded, Math.floor(now / DAY), KEY);
+	return `fbl+${encoded}+${mac}@${HOST}`;
+}
+
 afterEach(() => {
 	delete process.env['BOUNCE_VERP_KEY'];
 });
@@ -68,7 +76,7 @@ describe('P2-7 (b) — CFBL signature', () => {
 	describe('happy path', () => {
 		it('round-trips a signed address back to the message id', () => {
 			const address = buildCfblAddress('send_abc123', HOST, KEY, NOW);
-			expect(address).toMatch(/^fbl\+[A-Za-z0-9_-]+\+[A-Za-z0-9_-]{14}@bounces\.example\.com$/);
+			expect(address).toMatch(/^fbl\+s\+send_abc123\+[A-Za-z0-9_-]{14}@bounces\.example\.com$/);
 			expect(parseCfblAddress(address!, KEY, NOW)).toEqual({ ok: true, messageId: 'send_abc123' });
 		});
 
@@ -89,6 +97,45 @@ describe('P2-7 (b) — CFBL signature', () => {
 		});
 	});
 
+	describe('length', () => {
+		it.each([
+			['a send', `send_${'k1'.repeat(16)}`],
+			['personal mail', `pb-${'k1'.repeat(16)}-12`],
+			['mail from a mail app', `pb-smtp-${'k1'.repeat(16)}-${'0a'.repeat(32)}`],
+			['an id with characters an address cannot hold', '<a:b@example.com>'],
+		])('keeps the local part of %s within the 64 octets of RFC 5321', (_kind, messageId) => {
+			const address = buildCfblAddress(messageId, HOST, KEY, NOW)!;
+			expect(address.indexOf('@')).toBeLessThanOrEqual(64);
+			// The digest stands for the id the MTA stored before the message left.
+			expect(parseCfblAddress(address, KEY, NOW)).toEqual({
+				ok: true,
+				messageId: verpDigestOf(messageId) ?? messageId,
+			});
+		});
+	});
+
+	describe('the long form, which mail already delivered carries', () => {
+		it('verifies for as long as the short form', () => {
+			for (const offset of [-1, 0, ACCEPTED_PAST_WINDOWS]) {
+				expect(parseCfblAddress(longAddress('send_abc123'), KEY, NOW + offset * DAY)).toEqual({
+					ok: true,
+					messageId: 'send_abc123',
+				});
+			}
+			expect(
+				parseCfblAddress(longAddress('send_abc123'), KEY, NOW + (ACCEPTED_PAST_WINDOWS + 1) * DAY)
+			).toEqual({ ok: false, reason: 'expired' });
+		});
+
+		it('does not lend its MAC to the short form, or the other way round', () => {
+			const asShort = longAddress('send_abc123').replace('fbl+', 'fbl+s+');
+			const asLong = buildCfblAddress('send_abc123', HOST, KEY, NOW)!.replace('fbl+s+', 'fbl+');
+			for (const address of [asShort, asLong]) {
+				expect(parseCfblAddress(address, KEY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
+			}
+		});
+	});
+
 	describe('rejection — counted, never thrown', () => {
 		const cases: ReadonlyArray<{ name: string; address: string; reason: string }> = [
 			{
@@ -97,8 +144,18 @@ describe('P2-7 (b) — CFBL signature', () => {
 				reason: 'unsigned',
 			},
 			{
+				name: 'a hand-built unsigned short address',
+				address: `fbl+s+send_abc123@${HOST}`,
+				reason: 'unsigned',
+			},
+			{
 				name: 'a wholly fabricated MAC',
 				address: `fbl+${Buffer.from('send_abc123').toString('base64url')}+AAAAAAAAAAAAAA@${HOST}`,
+				reason: 'bad_signature',
+			},
+			{
+				name: 'a fabricated MAC on an id too long for a short address',
+				address: `fbl+s+${'a'.repeat(60)}+AAAAAAAAAAAAAA@${HOST}`,
 				reason: 'bad_signature',
 			},
 			{
@@ -124,9 +181,7 @@ describe('P2-7 (b) — CFBL signature', () => {
 		it('rejects a TAMPERED payload — the MAC covers the encoded id', () => {
 			const address = buildCfblAddress('send_abc123', HOST, KEY, NOW)!;
 			// Swap the victim's message id in, keep the attacker's captured MAC.
-			const victim = Buffer.from('send_victim9').toString('base64url');
-			const mac = address.slice(address.lastIndexOf('+') + 1, address.indexOf('@'));
-			const forged = `fbl+${victim}+${mac}@${HOST}`;
+			const forged = address.replace('send_abc123', 'send_victim9');
 
 			expect(parseCfblAddress(forged, KEY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
 		});
@@ -167,7 +222,9 @@ describe('P2-7 (b) — CFBL signature', () => {
 		it('a captured VERP bounce token cannot be replayed as a CFBL token', () => {
 			// Both carry exactly the text they signed, so only the MAC label tells them apart.
 			for (const asCfbl of [
+				buildVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+', 'fbl+'),
 				buildVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+s+', 'fbl+'),
+				buildRelayVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+', 'fbl+s+'),
 				buildRelayVerpAddress('send_abc123', HOST, KEY, NOW).replace('bounce+', 'fbl+'),
 			]) {
 				expect(parseCfblAddress(asCfbl, KEY, NOW)).toEqual({ ok: false, reason: 'bad_signature' });
@@ -175,9 +232,14 @@ describe('P2-7 (b) — CFBL signature', () => {
 		});
 
 		it('a captured CFBL token cannot be replayed as a VERP bounce token', () => {
-			const cfbl = buildCfblAddress('send_abc123', HOST, KEY, NOW)!;
-			for (const prefix of ['bounce+', 'bounce+s+']) {
-				expect(parseVerpAddress(cfbl.replace('fbl+', prefix), KEY, NOW)).toBeNull();
+			for (const cfbl of [
+				buildCfblAddress('send_abc123', HOST, KEY, NOW)!,
+				longAddress('send_abc123'),
+			]) {
+				for (const prefix of ['bounce+', 'bounce+s+']) {
+					const asBounce = cfbl.replace(/^fbl\+(?:s\+)?/, prefix);
+					expect(parseVerpAddress(asBounce, KEY, NOW)).toBeNull();
+				}
 			}
 		});
 	});

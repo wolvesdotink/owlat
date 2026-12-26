@@ -97,9 +97,9 @@ export function currentSignedTokenWindow(now: number): number {
 /**
  * Truncated base64url MAC over `{label}{encodedId}:{window}`.
  *
- * `label` is the domain separator (`''` for VERP, `'cfbl:'` for the complaint
- * address). Signing the ALREADY base64url-encoded id keeps the MAC input free of
- * `@`/`+`/`=` so every token grammar built on it stays unambiguous.
+ * `label` is the domain separator, a different one for each kind and form of
+ * address. The id is base64url text, encoded or as it is, which keeps the MAC
+ * input free of `@`/`+`/`=`, so every token grammar built on it stays unambiguous.
  */
 export function computeSignedTokenMac(
 	label: string,

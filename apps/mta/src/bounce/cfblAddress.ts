@@ -19,10 +19,17 @@
  * message id and a coarse time window — exactly the BATV-style construction the
  * bounce VERP token already uses (`bounce/verp.ts`), for the same reason:
  *
- *   fbl+{base64url(messageId)}+{mac}@{cfblDomain}
- *   mac = base64url( HMAC-SHA256("cfbl:" || b64url(id) || ":" || window, key) )[:14]
+ *   fbl+s+{id}+{mac}@{cfblDomain}
+ *   mac = base64url( HMAC-SHA256("cfbl-id:" || id || ":" || window, key) )[:14]
  *
- * The `cfbl:` prefix DOMAIN-SEPARATES this MAC from the VERP MAC, so a captured
+ * `id` is the message id, or the digest the bounce address carries in its place
+ * (`verpDigestOf`) when the id does not fit the 64 octets RFC 5321 allows a local
+ * part. The digest names no message by itself: `resolveVerpDigest` looks it up.
+ *
+ * Verification also takes `fbl+{base64url(messageId)}+{mac}` signed with the label
+ * `cfbl:`, which delivered mail carries. It is over the limit for a real id.
+ *
+ * The labels DOMAIN-SEPARATE these MACs from the VERP MACs, so a captured
  * bounce token can never be replayed as a complaint token (or vice versa) even
  * though both are derived from the same `BOUNCE_VERP_KEY` secret. Reusing that
  * one secret is deliberate: a second key would be a second thing to configure,
@@ -57,6 +64,7 @@ import {
 	findSignedTokenWindowAge,
 	resolveSignedTokenKey,
 } from './signedToken.js';
+import { verpDigestOf } from '@owlat/shared/verp';
 
 /** Envelope local-part prefix for the complaint feedback address. */
 const CFBL_LOCAL_PREFIX = 'fbl';
@@ -65,12 +73,18 @@ const CFBL_LOCAL_PREFIX = 'fbl';
 const CFBL_REPORT_FORMAT = 'arf';
 
 /**
- * Domain-separation label for the complaint MAC. The VERP bounce token signs
- * `{encodedId}:{window}` with no label, so this prefix is what makes a captured
- * bounce token unusable as a complaint token and vice versa (see
- * `bounce/signedToken.ts`, where both MACs are built).
+ * Domain-separation labels for the complaint MAC, one for each form of the token.
+ * The bounce tokens sign with no label and with `bounce-id:`, so these are what
+ * makes a captured bounce token unusable as a complaint token and vice versa.
  */
-const CFBL_MAC_LABEL = 'cfbl:';
+const CFBL_MAC_LABEL = 'cfbl-id:';
+const LONG_CFBL_MAC_LABEL = 'cfbl:';
+
+/**
+ * Either form. The `s+` cannot be read as a base64url id, which has two
+ * characters at least.
+ */
+const CFBL_TOKEN = /^(s\+)?([A-Za-z0-9_-]+)(?:\+([A-Za-z0-9_-]+))?$/;
 
 /**
  * Past windows accepted in addition to the current one, DERIVED from the shared
@@ -150,7 +164,7 @@ export function isCfblSigningEnabled(key?: string): boolean {
 }
 
 /**
- * Build the signed CFBL token (the local-part suffix, `{encodedId}+{mac}`).
+ * Build the signed CFBL token (the local-part suffix, `s+{id}+{mac}`).
  *
  * Returns `null` when there is no signing key or the message id is absent /
  * implausibly long — the caller then emits no header.
@@ -163,14 +177,9 @@ export function buildCfblToken(
 	if (messageId.length === 0 || messageId.length > MAX_MESSAGE_ID_LENGTH) return null;
 	const signingKey = resolveSignedTokenKey(key);
 	if (!signingKey) return null;
-	const encoded = Buffer.from(messageId).toString('base64url');
-	const mac = computeSignedTokenMac(
-		CFBL_MAC_LABEL,
-		encoded,
-		currentSignedTokenWindow(now),
-		signingKey
-	);
-	return `${encoded}+${mac}`;
+	const id = verpDigestOf(messageId) ?? messageId;
+	const mac = computeSignedTokenMac(CFBL_MAC_LABEL, id, currentSignedTokenWindow(now), signingKey);
+	return `s+${id}+${mac}`;
 }
 
 /**
@@ -351,7 +360,8 @@ export function buildCfblHeaders(input: CfblHeaderInput): CfblHeaderResult {
 }
 
 /**
- * Verify a presented CFBL token (`{encodedId}+{mac}`) and recover the message id.
+ * Verify a presented CFBL token and recover the message id, or the digest that
+ * stands for it.
  *
  * Never throws. Every failure path returns a bounded, loggable reason so the
  * caller can COUNT rejections — a forged-complaint campaign should show up as a
@@ -363,10 +373,11 @@ export function parseCfblToken(
 	now: number = Date.now()
 ): CfblParseResult {
 	if (token.length > MAX_ADDRESS_LENGTH) return { ok: false, reason: 'oversized' };
-	const match = token.match(/^([A-Za-z0-9_-]+)(?:\+([A-Za-z0-9_-]+))?$/);
-	const encodedId = match?.[1];
-	if (!encodedId) return { ok: false, reason: 'not_cfbl' };
-	const presentedMac = match?.[2];
+	const match = CFBL_TOKEN.exec(token);
+	const signedId = match?.[2];
+	if (!signedId) return { ok: false, reason: 'not_cfbl' };
+	const isLongForm = match[1] === undefined;
+	const presentedMac = match[3];
 
 	const signingKey = resolveSignedTokenKey(key);
 	// No key → we cannot distinguish our own token from a forgery, so nothing is
@@ -375,8 +386,8 @@ export function parseCfblToken(
 	if (!presentedMac) return { ok: false, reason: 'unsigned' };
 
 	const windowAge = findSignedTokenWindowAge({
-		label: CFBL_MAC_LABEL,
-		encodedId,
+		label: isLongForm ? LONG_CFBL_MAC_LABEL : CFBL_MAC_LABEL,
+		encodedId: signedId,
 		presentedMac,
 		key: signingKey,
 		now,
@@ -386,7 +397,8 @@ export function parseCfblToken(
 	if (windowAge === null) return { ok: false, reason: 'bad_signature' };
 	if (windowAge > ACCEPTED_PAST_WINDOWS) return { ok: false, reason: 'expired' };
 
-	const decoded = decodeMessageId(encodedId);
+	if (!isLongForm) return { ok: true, messageId: signedId };
+	const decoded = decodeMessageId(signedId);
 	return decoded === null
 		? { ok: false, reason: 'malformed_payload' }
 		: { ok: true, messageId: decoded };

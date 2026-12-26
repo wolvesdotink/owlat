@@ -31,7 +31,11 @@ import {
 } from '../cfblAddress.js';
 import { completeComplaint, resolveCfblAttribution } from '../fblProcessor.js';
 import { attachFeedbackProvenance, recordFeedbackProvenance } from '../feedbackProvenance.js';
-import { MAX_FEEDBACK_TOKEN_ACCEPTANCE_SECONDS } from '../signedToken.js';
+import {
+	MAX_FEEDBACK_TOKEN_ACCEPTANCE_SECONDS,
+	computeSignedTokenMac,
+	currentSignedTokenWindow,
+} from '../signedToken.js';
 import { cfblRejectionsTotal } from '../../monitoring/collector.js';
 import { counterTotal } from '../../__tests__/helpers/counters.js';
 import type { BasePhaseCtx, BounceAttempt, PhaseDeps } from '../types.js';
@@ -331,7 +335,13 @@ describe('P2-7 (d) — hostile CFBL reports', () => {
 		it('a base64url payload that decodes to control bytes is malformed, not attributed', () => {
 			const encoded = Buffer.from('\x01\x02\x03').toString('base64url');
 			// Sign it properly so only the PAYLOAD check can reject it.
-			const address = `fbl+${encoded}+${buildCfblToken('\x01\x02\x03', KEY)?.split('+')[1] ?? ''}@${HOST}`;
+			const mac = computeSignedTokenMac(
+				'cfbl:',
+				encoded,
+				currentSignedTokenWindow(Date.now()),
+				KEY
+			);
+			const address = `fbl+${encoded}+${mac}@${HOST}`;
 			expect(parseCfblAddress(address, KEY)).toEqual({ ok: false, reason: 'malformed_payload' });
 		});
 	});

@@ -605,10 +605,10 @@ describe('P2-7 (a) — CFBL-Address header emission', () => {
 	});
 
 	describe('RFC 5322 line geometry', () => {
-		it('holds the hard cap even for a maximal message id and a long host', () => {
-			const longHost = `${'sub.'.repeat(15)}bounces.example.com`;
+		it('holds the hard cap for an overlong host and a long message id', () => {
+			const longHost = `${'sub.'.repeat(75)}bounces.example.com`;
 			const headers = buildCfblHeaders({
-				messageId: 'm'.repeat(200),
+				messageId: 'send_abc123',
 				cfblHost: longHost,
 				fromDomain: longHost,
 				key: SIGNING_KEY,
