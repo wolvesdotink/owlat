@@ -59,8 +59,8 @@ function enhancedCodeCause(enhancedCode: string | undefined): BounceCause | unde
  * Precedence, most authoritative first:
  *  1. a reply given before RCPT TO was accepted is about the sender;
  *  2. an enhanced code that names a party decides;
- *  3. a block category (spam verdict, sender policy, IP identity) or a rate
- *     limit is the sender's;
+ *  3. a block category (spam verdict, sender policy, IP identity), a rate limit
+ *     or a demand to log in or use TLS is the sender's;
  *  4. a reply after RCPT TO was accepted is the sender's, unless the classifier
  *     found it about the mailbox (unknown or full);
  *  5. anything else is the recipient's.
@@ -85,7 +85,13 @@ export function smtpRefusalCause(refusal: {
 	const fromCode = enhancedCodeCause(refusal.enhancedCode);
 	if (fromCode !== undefined) return fromCode;
 	const { category, recipientUnknown } = refusal.classification;
-	if (SMTP_BLOCK_CATEGORIES.has(category) || isVolumePressureCategory(category)) return 'sender';
+	if (
+		SMTP_BLOCK_CATEGORIES.has(category) ||
+		isVolumePressureCategory(category) ||
+		category === 'auth_required'
+	) {
+		return 'sender';
+	}
 	if (recipientUnknown || category === 'mailbox_full') return 'recipient';
 	return refusal.stage === 'after-recipient' ? 'sender' : 'recipient';
 }

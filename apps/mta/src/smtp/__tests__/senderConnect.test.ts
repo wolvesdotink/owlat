@@ -79,7 +79,7 @@ describe('sendToMx connection handling', () => {
 			eligibilityGeneration: 7,
 		});
 
-		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(result).toMatchObject({ success: false, bounceType: 'held' });
 		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
 		expect(acquireMock).not.toHaveBeenCalled();
 		expect(connectMock).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('sendToMx connection handling', () => {
 			eligibilityGeneration: 7,
 		});
 
-		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(result).toMatchObject({ success: false, bounceType: 'held' });
 		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
 		expect(acquireMock).not.toHaveBeenCalled();
 	});
@@ -111,7 +111,7 @@ describe('sendToMx connection handling', () => {
 			eligibilityGeneration: 7,
 		});
 
-		expect(result).toMatchObject({ success: false, bounceType: 'deferred', smtpCode: 451 });
+		expect(result).toMatchObject({ success: false, bounceType: 'held' });
 		expect(dispatchOutcomeCause(classifyResult(result))).toBe('sender');
 		expect(acquireMock).toHaveBeenCalledTimes(1);
 		expect(connectMock).toHaveBeenCalledTimes(1);

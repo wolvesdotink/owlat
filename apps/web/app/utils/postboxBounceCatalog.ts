@@ -148,11 +148,12 @@ export const BOUNCE_CATALOG: Record<BounceCause, Omit<BounceExplanation, 'cause'
 		action: `${KEY}.authRequired.action`,
 		isRetryable: false,
 	},
+	// Any receiver's reply about our reverse DNS, not only Gmail's.
 	gmail_ip_identity: {
 		fault: 'your-setup',
 		tone: 'error',
-		summary: `${KEY}.gmailIpIdentity.summary`,
-		action: `${KEY}.gmailIpIdentity.action`,
+		summary: `${KEY}.reverseDns.summary`,
+		action: `${KEY}.reverseDns.action`,
 		isRetryable: false,
 	},
 	gmail_tls_required: {
@@ -262,6 +263,11 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 	if (klass === 2) return null; // a success code is not a failure
 	// A block list names the sending server whatever X.7.x code it comes under.
 	if (subject === 7 && isSenderListed(text)) return 'sender_blocked';
+	// X.7.25 is "reverse DNS validation failed" (RFC 7372). Under any other X.7.x
+	// the wording says it, and a temporary code does not make it pass by waiting.
+	if (subject === 7 && (detail === 25 || REVERSE_DNS_PATTERNS.test(text))) {
+		return 'gmail_ip_identity';
+	}
 	if (klass === 4) {
 		// 4.2.2 over quota, 4.7.1 greylisting, 4.4.x routing/connection, 4.3.x
 		// receiver resources. Everything else temporary but unnamed.
@@ -269,10 +275,9 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 		if (subject === 7 && detail === 1) return 'greylisted';
 		if (subject === 4) return 'network_error';
 		if (subject === 3) return 'rate_limited';
-		// A 4.7.x that names a sender-identity fact (a missing PTR record, a DMARC
-		// or SPF verdict) is a SETUP problem wearing a temporary code — Gmail's
-		// `421 4.7.23 … does not have a PTR record` is the canonical case, and it
-		// does not get better by waiting. Only the identity wording promotes it;
+		// A 4.7.x that names a DMARC, SPF or DKIM verdict is a SETUP problem
+		// wearing a temporary code, and it does not get better by waiting. Only the
+		// identity wording promotes it;
 		// `4.7.28 … unusual rate of unsolicited mail` stays rate pressure.
 		if (subject === 7 && POLICY_PATTERNS.test(text)) return 'policy_rejected';
 		return 'temporary_failure';
@@ -288,8 +293,8 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 		// cannot separate them, so hand the decision to the wording pass rather
 		// than pick one and be wrong half the time.
 		if (detail === 1) return null;
-		// 5.7.0 / 5.7.8 / 5.7.9 are authentication; 5.7.23 / 5.7.25 / 5.7.26 are
-		// sender-policy (SPF / PTR / unauthenticated).
+		// 5.7.0 / 5.7.8 / 5.7.9 are authentication; 5.7.23 / 5.7.26 are
+		// sender-policy (SPF / unauthenticated).
 		if (detail === 0 || detail === 8 || detail === 9) return 'auth_required';
 		return 'policy_rejected';
 	}
@@ -298,9 +303,12 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 	return null;
 }
 
+/** A missing or mismatched PTR record: the sending IP's fault, not the domain's. */
+const REVERSE_DNS_PATTERNS =
+	/\bno\s+ptr\b|\bptr\s+(?:resource\s+)?record|\breverse\s+dns\b|\brdns\b|cannot\s+find\s+your\s+(?:reverse\s+)?hostname/i;
 /** Sender-identity wording, which is what separates a 5.7.1 policy fail from spam. */
 const POLICY_PATTERNS =
-	/dmarc|spf|dkim|sender policy|not authori[sz]ed|unauthenticated|ptr record|reverse dns|domainkeys/i;
+	/dmarc|spf|dkim|sender policy|not authori[sz]ed|unauthenticated|domainkeys/i;
 /** Replies that mention a list without listing our server: greylisting, or a link. */
 const OTHER_LIST_PATTERNS =
 	/gr[ea]ylist|\burls? (?:is )?(?:block|black) ?list|(?:block|black) ?list(?:ed)? urls?\b/i;
@@ -339,6 +347,7 @@ export function bounceCause(evidence: BounceEvidence): BounceCause {
 	// Wording pass. Ordered by how specific the signal is: an explicit policy or
 	// size statement beats a generic spam word, which beats a quota word.
 	if (isSenderListed(text)) return 'sender_blocked';
+	if (REVERSE_DNS_PATTERNS.test(text)) return 'gmail_ip_identity';
 	if (POLICY_PATTERNS.test(text)) return 'policy_rejected';
 	if (SIZE_PATTERNS.test(text)) return 'message_too_large';
 	if (CONTENT_PATTERNS.test(text)) return 'content_rejected';

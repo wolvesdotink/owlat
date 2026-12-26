@@ -199,6 +199,15 @@ const SENDER_BLOCK_PATTERNS = new RegExp(
 	'i'
 );
 
+// What a temporary reply can say about our setup that a short wait does not
+// change. The rest of the policy wording is left out here: "sender rejected, try
+// again later" is also how a receiver greylists.
+const SETUP_FAULT_PATTERNS =
+	/\breverse dns\b|\brdns\b|\bno ptr\b|\bptr (?:resource )?record|\b(?:spf|dkim|dmarc) (?:(?:check|validation|verification|authentication) )?fail|\breject(?:ed)? due to policy (?:restrictions|violations)/;
+
+/** The receiver could not finish its check, so the reply is no verdict yet. */
+const UNFINISHED_CHECK_PATTERNS = /\btemporary\b|\btemperror\b|\btime(?:d )?out\b|\blookup\b/;
+
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =
 	/too many connections|too many (simultaneous|concurrent)|rate limit|too many (messages|recipients|emails)|connection rate|throttl|too fast|slow down|exceeded.*limit|limit exceeded|too many session|message rate|sending rate|over quota.*connection/i;
@@ -291,10 +300,11 @@ export function classifySmtpResponse(
 
 	const asksToRetry = GREYLIST_PATTERNS.test(unwrapped);
 	const namesGreylisting = NAMED_GREYLIST_PATTERN.test(unwrapped);
-	// Policy wording counts here only when the refusal is final: a temporary one
-	// that asks for a retry may be a sender check that has not finished yet.
 	const refusesSender =
-		SENDER_BLOCK_PATTERNS.test(unwrapped) || (permanent && POLICY_REJECT_PATTERNS.test(text));
+		SENDER_BLOCK_PATTERNS.test(unwrapped) ||
+		(permanent
+			? POLICY_REJECT_PATTERNS.test(text)
+			: SETUP_FAULT_PATTERNS.test(unwrapped) && !UNFINISHED_CHECK_PATTERNS.test(unwrapped));
 	if (asksToRetry && !namesGreylisting && refusesSender) {
 		return senderRefusal(
 			CONTENT_REJECT_PATTERNS.test(text) ? 'content_rejected' : 'policy_rejected',

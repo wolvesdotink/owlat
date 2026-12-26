@@ -100,6 +100,7 @@ describe('relayBounceCause', () => {
 		'554 Too many connections from your host',
 		'smtp; 554 Reject due to policy restrictions, please try again later',
 		'smtp; 550 Sender verify failed: no such user',
+		'smtp; 550 Authentication required',
 	])('a refusal without a code is judged by its wording: %j', (diagnostic) => {
 		expect(relayBounceCause('address-failed', { status: '5.0.0', diagnostic })).toBe('sender');
 	});
