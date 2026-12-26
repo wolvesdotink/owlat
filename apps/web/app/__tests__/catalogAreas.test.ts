@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { areasForPath } from '~~/i18n/areaRuntime';
 import {
@@ -108,6 +109,50 @@ describe('componentKey', () => {
 		expect(componentKey('postbox\\PostboxReader.vue')).toBe('postboxreader');
 		expect(componentKey('admin\\instance\\AiReplies.vue')).toBe('admininstanceaireplies');
 		expect(componentKey('shell\\index.vue')).toBe('shell');
+	});
+});
+
+describe('buildSourceGraph', () => {
+	/** The components `source` reaches in an app that has `Used` and `Mentioned`. */
+	function componentsReachedBy(file: string, source: string): string[] {
+		const appDir = mkdtempSync(join(tmpdir(), 'source-graph-'));
+		try {
+			const write = (path: string, text: string) => {
+				mkdirSync(dirname(join(appDir, path)), { recursive: true });
+				writeFileSync(join(appDir, path), text);
+			};
+			write('components/Used.vue', '<template><i /></template>');
+			write('components/Mentioned.vue', '<template><i /></template>');
+			write(file, source);
+			const graph = buildSourceGraph({ appDir, rootDir: appDir, layerDirs: [] });
+			return [...graph.edges.get(join(appDir, file))!].map((path) => relative(appDir, path)).sort();
+		} finally {
+			rmSync(appDir, { recursive: true, force: true });
+		}
+	}
+
+	it('reads no use into a comment on its own lines', () => {
+		const script = [
+			'/**',
+			' * Shown by Mentioned.',
+			' */',
+			'\t// Mentioned lists these.',
+			"\t/* Mentioned */ export const name = 'Used';",
+		].join('\n');
+		expect(componentsReachedBy('composables/useNames.ts', script)).toEqual(['components/Used.vue']);
+		const page = '<template>\n\t<!-- like\n\t<Mentioned /> -->\n\t<Used />\n</template>';
+		expect(componentsReachedBy('pages/index.vue', page)).toEqual(['components/Used.vue']);
+	});
+
+	it('keeps the code around comment markers inside a line', () => {
+		const script = [
+			"const url = 'https://example.com'; const a = Used; // Mentioned",
+			"const accept = 'image/*'; const b = Mentioned; const all = '*/*';",
+		].join('\n');
+		expect(componentsReachedBy('utils/links.ts', script)).toEqual([
+			'components/Mentioned.vue',
+			'components/Used.vue',
+		]);
 	});
 });
 
