@@ -51,8 +51,7 @@ export interface EmailBuilderConfig {
 	 * Editor mode: 'email' for full email templates, 'block' for saved blocks,
 	 * 'compose' for the body of a message whose composer owns the subject, saving,
 	 * leaving and sending. 'compose' leaves out the controls only a page can
-	 * answer (back, name, save, focus mode, send test) and the canvas colour,
-	 * which a message does not store.
+	 * answer (back, name, save, focus mode, send test).
 	 */
 	mode?: EmailBuilderMode;
 	/**
