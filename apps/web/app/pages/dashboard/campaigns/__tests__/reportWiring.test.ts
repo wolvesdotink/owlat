@@ -1,6 +1,7 @@
 /**
  * The campaign report's sections reach the page's state: Duplicate runs the
- * page's operation, the archive card copies the archive link, the opens
+ * page's operation, the archive card copies the archive link and switches the
+ * archive, the opens
  * timeline charts the first 48 hours, the Opened / Clicked tabs page
  * through the page's queries with Previous and Next, and sends that did not
  * arrive are counted beside the funnel with their reasons and their lists.
@@ -12,6 +13,7 @@ import { getFunctionName, type FunctionReference } from 'convex/server';
 import type { Id } from '@owlat/api/dataModel';
 
 import CampaignReport from '../[id]/report.vue';
+import UiSwitch from '@owlat/ui/components/ui/Switch.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { installNuxtStubs, queryResult } from '~/__tests__/a11y';
 import { formatDateTime, formatCompactRelativeTime } from '~/utils/formatters';
@@ -106,6 +108,7 @@ const STATS = {
 };
 let timeline: { timestamp: number; count: number }[];
 let duplicateRuns: unknown[];
+let archiveRuns: unknown[];
 let copied: string[];
 let pushed: string[];
 
@@ -143,6 +146,7 @@ function mountReport(campaign: Record<string, unknown>) {
 		useBackendOperation: (_reference: unknown, options: { label: () => string }) => ({
 			run: async (args: unknown) => {
 				if (options.label() === 'Duplicate campaign') duplicateRuns.push(args);
+				if (options.label() === 'Change public archive') archiveRuns.push(args);
 				return { ok: true, result: 'campaign_2' };
 			},
 		}),
@@ -202,6 +206,7 @@ function mountReport(campaign: Record<string, unknown>) {
 					emits: ['click'],
 					template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
 				},
+				UiSwitch,
 				UiTooltip: { template: '<span><slot /></span>' },
 				NuxtLink: { props: ['to'], template: '<a :data-to="to"><slot /></a>' },
 				UiTrendChart: trendChartStub,
@@ -238,6 +243,7 @@ beforeEach(() => {
 	stats = undefined;
 	timeline = [];
 	duplicateRuns = [];
+	archiveRuns = [];
 	copied = [];
 	pushed = [];
 	vi.useRealTimers();
@@ -260,6 +266,19 @@ describe('campaign report wiring', () => {
 		await button(wrapper, 'Copy link').trigger('click');
 		expect(copied).toEqual([url]);
 		expect(button(wrapper, 'Copied').exists()).toBe(true);
+	});
+
+	it('takes the public archive down and puts it back', async () => {
+		// Archived under the instance default: the campaign has no setting of its own.
+		const shown = mountReport({ ...SENT, archiveToken: 'token_1' });
+		await shown.get('[role="switch"][aria-checked="true"]').trigger('click');
+		expect(archiveRuns).toEqual([{ campaignId: CAMPAIGN_ID, archiveEnabled: false }]);
+
+		const off = mountReport({ ...SENT, archiveToken: 'token_1', archiveEnabled: false });
+		expect(off.text()).not.toContain('https://owlat.test/archive');
+		expect(off.text()).toContain('no longer open');
+		await off.get('[role="switch"][aria-checked="false"]').trigger('click');
+		expect(archiveRuns[1]).toEqual({ campaignId: CAMPAIGN_ID, archiveEnabled: true });
 	});
 
 	it('has no archive card without an archive token', () => {

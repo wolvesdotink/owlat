@@ -98,6 +98,20 @@ export function wasLatestSendPrepared(
 	return job.startedAt >= campaign.sentAt;
 }
 
+/**
+ * Whether a campaign's browser copies may be shown and linked. The preparation
+ * writes `archiveToken` only when the campaign archives under its own setting,
+ * else under the `campaigns.archive` default of that moment, so the token
+ * records the decision. The default is not read again: flipping it later must
+ * not publish or unpublish mail that already went out. Only the campaign's own
+ * `false` takes its archive down.
+ */
+export function isArchivePublic(
+	campaign: Pick<Doc<'campaigns'>, 'archiveEnabled' | 'archiveToken'>
+): boolean {
+	return campaign.archiveToken !== undefined && campaign.archiveEnabled !== false;
+}
+
 // ─── startCampaignSend: content-scan verdict ───────────────────────────
 
 /** Combined spam-scan + URL-reputation verdict for one campaign's content. */
