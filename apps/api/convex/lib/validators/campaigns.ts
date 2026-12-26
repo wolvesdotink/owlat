@@ -101,26 +101,44 @@ export const campaignStartHoldValidator = v.object({
 	givesUpAt: v.number(),
 });
 
-/** What a campaign paused itself on. */
+/** Why a campaign is paused: what it paused itself on, or `manual` for a person's pause. */
 export const campaignPauseReasonValidator = v.union(
 	v.literal('complaints'),
-	v.literal('address_refusals')
+	v.literal('address_refusals'),
+	v.literal('manual')
 );
 export type CampaignPauseReason = Infer<typeof campaignPauseReasonValidator>;
 
 /**
  * A sending campaign that paused itself (`campaigns/pauseGuard.ts`), with the
- * numbers it did so on. The campaign stays `sending`; its mail waits until a
- * person resumes it or the hold runs out. It stays on a campaign whose hold ran
- * out, so a walk that ended there can name its cause (`campaignSendHold`).
+ * numbers it did so on, or that a person paused (`campaigns/sendPause.ts`). The
+ * campaign stays `sending`; its mail waits until a person resumes it or the hold
+ * runs out. It stays on a campaign whose hold ran out, so a walk that ended there can name its cause (`campaignSendHold`).
  */
 export const campaignSendPauseValidator = v.object({
 	reason: campaignPauseReasonValidator,
 	pausedAt: v.number(),
-	/** Mail sent when the line was crossed, since the start or the last resume. */
+	/**
+	 * Mail sent when the line was crossed, since the start or the last resume; for
+	 * a person's pause, all mail sent until then.
+	 */
 	sent: v.number(),
-	/** Complaints or refused addresses among it. */
+	/** Complaints or refused addresses among it; 0 for a person's pause. */
 	count: v.number(),
+	/** The person who paused it. Absent when it paused itself. */
+	pausedBy: v.optional(v.string()),
+});
+
+/**
+ * How many recipients a paused campaign has no send for yet, counted a page at
+ * a time (`campaigns/unreachedCount.ts`). Until `isComplete`, `count` is a floor.
+ */
+export const campaignUnreachedCountValidator = v.object({
+	/** Tells the steps of this count from those of an earlier pause. */
+	startedAt: v.number(),
+	cursor: v.string(),
+	count: v.number(),
+	isComplete: v.boolean(),
 });
 
 /**

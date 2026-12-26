@@ -51,8 +51,8 @@
  * enqueued before the suspension, including a campaign's timezone groups and a
  * multi-day plan's earlier pages, must not leave while it lasts, and must not be
  * lost either: the worker returns a deferral that the completion re-enters.
- * A campaign that paused itself (`campaigns/pauseGuard.ts`) holds its own
- * envelopes the same way.
+ * A paused campaign (`campaigns/pauseGuard.ts`, `campaigns/sendPause.ts`) holds
+ * its own envelopes the same way.
  *
  * Point reads only: one `blockedEmails.by_email` lookup, one contact get and the
  * `instanceSettings` singleton, plus the campaign of a campaign envelope, for an automation Send the Send, its

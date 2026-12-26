@@ -190,7 +190,9 @@ describe('CapacitySchedulePanel', () => {
 			const accept = wrapper.find(ACCEPT);
 			expect(accept.text()).toBe('Send over about 5 days');
 			// What cannot be taken back is said before the click.
-			expect(flat(wrapper.text())).toContain("Once sending has started, you can't cancel it.");
+			expect(flat(wrapper.text())).toContain(
+				'Once sending has started, you can pause it but not cancel it.'
+			);
 
 			await accept.trigger('click');
 

@@ -3,7 +3,7 @@ package com.owlat.sdk.model.campaign;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** A sending campaign that paused itself and waits for a person to resume it in the app. */
+/** A sending campaign that is paused and waits for a person to resume it in the app. */
 public class CampaignPause {
 
     private final String reason;
@@ -23,7 +23,7 @@ public class CampaignPause {
         this.count = count;
     }
 
-    /** {@code complaints} or {@code address_refusals}. */
+    /** {@code complaints}, {@code address_refusals}, or {@code manual} when a person paused it. */
     public String getReason() {
         return reason;
     }
@@ -33,12 +33,12 @@ public class CampaignPause {
         return pausedAt;
     }
 
-    /** Mail sent when it paused, since the start or since it was last resumed. */
+    /** Mail sent when it paused. For a pause on its own numbers, counted since it was last resumed. */
     public int getSent() {
         return sent;
     }
 
-    /** Complaints or refused addresses among it. */
+    /** Complaints or refused addresses among it; 0 when a person paused it. */
     public int getCount() {
         return count;
     }

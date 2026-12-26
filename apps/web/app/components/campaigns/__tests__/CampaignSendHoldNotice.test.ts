@@ -3,13 +3,15 @@
  * hold ended the send. It renders nothing for a campaign sending normally, says
  * the mail waits rather than fails, and sends an admin to the delivery hub where
  * the account status lives while a member is told to ask one. A campaign that
- * paused itself shows its numbers and is resumed from here.
+ * paused itself shows its numbers, one a person paused shows who and when, and
+ * both say how many got the mail and how many wait, and are resumed from here.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import { ref } from 'vue';
 
 import CampaignSendHoldNotice from '../CampaignSendHoldNotice.vue';
+import de from '~~/i18n/locales/de.json';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { formatDateTime } from '~/utils/formatters';
 
@@ -31,19 +33,38 @@ type Hold =
 	| { kind: 'held'; status: 'suspended' | 'banned'; since?: number; holdDays: number }
 	| {
 			kind: 'paused';
-			reason: 'complaints' | 'address_refusals';
+			reason: 'complaints' | 'address_refusals' | 'manual';
 			pausedAt: number;
 			sent: number;
 			count: number;
 			holdDays: number;
+			pausedByName?: string | null;
+			unreached?: { count: number; isComplete: boolean };
 	  }
 	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number };
 
-function render(hold: Hold | null | undefined) {
+const MAIL = {
+	sent: 1600,
+	atMailServer: 0,
+	isAtMailServerFloor: false,
+	queued: 40,
+	isQueuedFloor: false,
+};
+
+function render(
+	hold: Hold | null | undefined,
+	unsentMail?: typeof MAIL,
+	locale: 'en' | 'de' = 'en'
+) {
+	const i18n = createTestI18n();
+	if (locale === 'de') {
+		i18n.global.setLocaleMessage('de', de);
+		i18n.global.locale.value = 'de';
+	}
 	return mount(CampaignSendHoldNotice, {
-		props: { hold },
+		props: { hold, unsentMail },
 		global: {
-			plugins: [createTestI18n()],
+			plugins: [i18n],
 			stubs: {
 				NuxtLink: RouterLinkStub,
 				UiButton: { template: '<button><slot /></button>' },
@@ -116,11 +137,48 @@ describe('CampaignSendHoldNotice', () => {
 		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false);
 
 		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
-		expect(wrapper.emitted('resume')).toHaveLength(1);
+		expect(wrapper.emitted('resume')).toEqual([[SINCE]]);
 
 		expect(render({ ...paused, reason: 'address_refusals', count: 160 }).text()).toContain(
 			'160 of 1,600 messages (10.00%) were refused'
 		);
+	});
+
+	it('says who paused a campaign and when, and nothing about its numbers', () => {
+		const manual: Hold = { ...paused, reason: 'manual', count: 0, pausedByName: 'Ada Lovelace' };
+		const text = render(manual).text();
+		expect(text).toContain('Sending paused');
+		expect(text).toContain(`Paused by Ada Lovelace on ${formatDateTime(SINCE)}`);
+		expect(text).not.toContain('paused itself');
+		expect(text).not.toContain('complaints');
+		expect(render({ ...manual, pausedByName: null }).text()).toContain(
+			`Paused since ${formatDateTime(SINCE)}`
+		);
+	});
+
+	it('counts who got the mail, who waits, and what is already at the mail server', () => {
+		const counts = (
+			unreached: { count: number; isComplete: boolean } | undefined,
+			mail: Partial<typeof MAIL> = {},
+			locale: 'en' | 'de' = 'en'
+		) =>
+			render({ ...paused, unreached }, { ...MAIL, ...mail }, locale)
+				.get('[data-testid="campaign-pause-counts"]')
+				.text();
+		const all = { count: 2960, isComplete: true };
+
+		expect(counts(all)).toBe('1,600 sent, 3,000 waiting.');
+		expect(counts(all, { atMailServer: 1 })).toBe(
+			'1,600 sent, 3,000 waiting. 1 more is already at the mail server.'
+		);
+		expect(counts(all, { atMailServer: 2 }, 'de')).toContain(
+			'2 weitere liegen schon beim Mailserver.'
+		);
+		// A count that is still running, or was cut off, is a lower bound.
+		expect(counts({ count: 60, isComplete: false })).toBe('1,600 sent, at least 100 waiting.');
+		expect(counts(all, { isQueuedFloor: true })).toContain('at least 3,000 waiting');
+		expect(counts(undefined, { queued: 0 })).toBe('1,600 sent. Counting how many are waiting.');
+		expect(render(paused).find('[data-testid="campaign-pause-counts"]').exists()).toBe(false);
 	});
 
 	it('offers no resume to someone who may not send campaigns', () => {

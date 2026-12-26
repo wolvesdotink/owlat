@@ -14994,7 +14994,7 @@
 								"properties": {
 									"reason": {
 										"type": "string",
-										"enum": ["complaints", "address_refusals"]
+										"enum": ["complaints", "address_refusals", "manual"]
 									},
 									"pausedAt": {
 										"type": "string",
@@ -15002,11 +15002,11 @@
 									},
 									"sent": {
 										"type": "integer",
-										"description": "Mail sent when it paused, since the start or since it was last resumed."
+										"description": "Mail sent when it paused. For a pause on its own numbers, counted since it was last resumed."
 									},
 									"count": {
 										"type": "integer",
-										"description": "Complaints or refused addresses among it."
+										"description": "Complaints or refused addresses among it; 0 when a person paused it."
 									}
 								},
 								"required": ["reason", "pausedAt", "sent", "count"],
@@ -15016,7 +15016,7 @@
 								"type": "null"
 							}
 						],
-						"description": "Set while a sending campaign has paused itself, because too many recipients reported it as spam or too many addresses were refused. A person resumes it in the app."
+						"description": "Set while a sending campaign is paused: by itself, because too many recipients reported it as spam or too many addresses were refused, or by a person (`manual`). A person resumes it in the app."
 					},
 					"templateId": {
 						"type": ["string", "null"]

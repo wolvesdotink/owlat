@@ -66,7 +66,7 @@ public class Campaign {
         return status;
     }
 
-    /** Set while a {@code sending} campaign has paused itself, else {@code null}. */
+    /** Set while a {@code sending} campaign is paused, else {@code null}. */
     public CampaignPause getPause() {
         return pause;
     }

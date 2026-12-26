@@ -77,7 +77,7 @@ function campaignStatus(c: {
 	contentBlockReason?: string;
 	/** A scheduled start that did not happen; the campaign is a draft again. */
 	startRefusal?: unknown;
-	/** The campaign paused itself while sending. */
+	/** The campaign paused itself, or a person paused it, while sending. */
 	sendPause?: unknown;
 	isABTest?: boolean;
 	abTestStatus?: string;

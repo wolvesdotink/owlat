@@ -311,6 +311,7 @@ import type * as campaigns_statShards from "../campaigns/statShards.js";
 import type * as campaigns_testSend from "../campaigns/testSend.js";
 import type * as campaigns_testSendCommit from "../campaigns/testSendCommit.js";
 import type * as campaigns_testSendContent from "../campaigns/testSendContent.js";
+import type * as campaigns_unreachedCount from "../campaigns/unreachedCount.js";
 import type * as campaigns_walkerCommit from "../campaigns/walkerCommit.js";
 import type * as channels_adapters_index from "../channels/adapters/index.js";
 import type * as channels_adapters_sms from "../channels/adapters/sms.js";
@@ -2548,6 +2549,7 @@ declare const fullApi: ApiFromModules<{
 	"campaigns/testSend": typeof campaigns_testSend;
 	"campaigns/testSendCommit": typeof campaigns_testSendCommit;
 	"campaigns/testSendContent": typeof campaigns_testSendContent;
+	"campaigns/unreachedCount": typeof campaigns_unreachedCount;
 	"campaigns/walkerCommit": typeof campaigns_walkerCommit;
 }> & ApiFromModules<{
 	"channels/adapters/index": typeof channels_adapters_index;

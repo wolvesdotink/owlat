@@ -8,7 +8,7 @@
  * "Sent never" and a success tick — the two claims a live report must not make.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { getFunctionName } from 'convex/server';
 import type { FunctionReference } from 'convex/server';
 import type { Id } from '@owlat/api/dataModel';
@@ -35,9 +35,18 @@ const ZERO_STATS = {
 	bounced: 0,
 };
 
+const calls: [string, unknown][] = [];
+const toasts: string[] = [];
+let results: Record<string, unknown> = {};
+
 function mountReport(
 	campaign: Record<string, unknown>,
-	data: { stats?: typeof ZERO_STATS; comparables?: unknown[]; hold?: unknown } = {}
+	data: {
+		stats?: typeof ZERO_STATS;
+		comparables?: unknown[];
+		hold?: unknown;
+		unsentMail?: unknown;
+	} = {}
 ) {
 	installNuxtStubs({
 		...i18nStubs,
@@ -48,12 +57,27 @@ function mountReport(
 		// Keyed by function NAME: the generated `api` object is a proxy that hands
 		// back a fresh reference on every property access, so identity comparison
 		// against `api.x.y` silently matches nothing.
-		useConvexQuery: (reference: FunctionReference<'query'>) => {
+		useBackendOperation: (operation: FunctionReference<'mutation'>) => {
+			const name = getFunctionName(operation);
+			return {
+				run: async (args: unknown) => {
+					calls.push([name, args]);
+					return { ok: true, result: results[name] ?? null };
+				},
+				isLoading: ref(false),
+				error: ref(null),
+			};
+		},
+		useToast: () => ({ showToast: (message: string) => toasts.push(message) }),
+		useConvexQuery: (reference: FunctionReference<'query'>, args: () => unknown) => {
 			const name = getFunctionName(reference);
 			if (name === 'campaigns/campaigns:getWithRelations') return queryResult(campaign);
 			if (name === 'delivery/sends:getStatsByCampaign')
 				return queryResult(data.stats ?? ZERO_STATS);
 			if (name === 'campaigns/sendHold:getCampaignSendHold') return queryResult(data.hold);
+			if (name === 'campaigns/sendPause:getUnsentMail') {
+				return queryResult(args() === 'skip' ? undefined : data.unsentMail);
+			}
 			if (name === 'campaigns/analytics:getComparableSentCampaigns') {
 				return queryResult(data.comparables);
 			}
@@ -80,6 +104,9 @@ function mountReport(
 
 beforeEach(() => {
 	vi.useRealTimers();
+	calls.length = 0;
+	toasts.length = 0;
+	results = {};
 });
 
 describe('campaign report while the send is still pending', () => {
@@ -180,6 +207,75 @@ describe('campaign report while the send is still pending', () => {
 		expect(text).toContain(`Started ${formatDateTime(SENT_AT)}`);
 		expect(text).not.toContain('Sending since');
 		expect(text).toContain('8 spam complaints on 1,600 messages');
+	});
+
+	const SENDING = {
+		_id: CAMPAIGN_ID,
+		name: 'Weekly digest #34',
+		status: 'sending',
+		sentAt: SENT_AT,
+		isABTest: false,
+	};
+
+	it('pauses a sending campaign from its header', async () => {
+		results = { 'campaigns/sendPause:pause': { isPaused: true } };
+		const wrapper = mountReport(SENDING);
+		await wrapper.get('[data-testid="campaign-pause"]').trigger('click');
+		await flushPromises();
+		expect(calls).toEqual([['campaigns/sendPause:pause', { campaignId: CAMPAIGN_ID }]]);
+		expect(toasts).toEqual(['Campaign paused']);
+	});
+
+	it('says so when the last mail left before the pause', async () => {
+		results = { 'campaigns/sendPause:pause': { isPaused: false } };
+		const wrapper = mountReport(SENDING);
+		await wrapper.get('[data-testid="campaign-pause"]').trigger('click');
+		await flushPromises();
+		expect(toasts).toEqual(['Nothing is waiting to be sent, so there is nothing to pause']);
+	});
+
+	it('offers no pause once a hold has ended the send', () => {
+		const stopped = { kind: 'stopped', at: SENT_AT, holdDays: 4 };
+		const wrapper = mountReport(SENDING, { hold: { ...stopped, cause: 'suspended' } });
+		expect(wrapper.find('[data-testid="campaign-pause"]').exists()).toBe(false);
+	});
+
+	it('shows a paused campaign with its counts and resumes it', async () => {
+		const sendPause = { reason: 'manual', pausedAt: SENT_AT, sent: 6, count: 0 };
+		results = { 'campaigns/sendPause:resume': { isResumed: true } };
+		const wrapper = mountReport(
+			{ ...SENDING, sendPause },
+			{
+				hold: {
+					kind: 'paused',
+					...sendPause,
+					holdDays: 4,
+					pausedByName: 'Ada Lovelace',
+					unreached: { count: 10, isComplete: true },
+				},
+				unsentMail: {
+					sent: 6,
+					atMailServer: 0,
+					isAtMailServerFloor: false,
+					queued: 2,
+					isQueuedFloor: false,
+				},
+			}
+		);
+		expect(wrapper.find('[data-testid="campaign-pause"]').exists()).toBe(false);
+		expect(wrapper.text()).toContain('6 sent, 12 waiting.');
+		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
+		await flushPromises();
+		expect(calls).toEqual([
+			['campaigns/sendPause:resume', { campaignId: CAMPAIGN_ID, pausedAt: SENT_AT }],
+		]);
+		expect(toasts).toEqual(['Campaign resumed']);
+
+		// It paused itself between the page and the click.
+		results = { 'campaigns/sendPause:resume': { isResumed: false } };
+		await wrapper.get('[data-testid="campaign-resume"]').trigger('click');
+		await flushPromises();
+		expect(toasts[1]).toContain('Not resumed');
 	});
 
 	it('keeps the finished report exactly as it was', () => {
