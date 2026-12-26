@@ -87,6 +87,10 @@ export const underlineHeading = (text: string, level: string): string => {
 const UNBROKEN =
 	/(?:[^\s\-\u00ad\u0e00-\u109f\u1780-\u17ff\u200b\u2010\u2012-\u2014\u2026\u2e80-\uffff]|-(?=\d))+/g;
 
+/** The length of the longest run in `text` that no client breaks by itself. */
+export const longestRun = (text: string): number =>
+	Math.max(0, ...(text.match(UNBROKEN) ?? []).map((run) => run.length));
+
 /** Tells an address, a file name or a token from a word. */
 const HAS_SIGN_OR_DIGIT = /\w\P{L}+\w/u;
 

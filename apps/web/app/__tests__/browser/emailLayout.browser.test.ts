@@ -105,6 +105,18 @@ const box = { ...padding, ...border, backgroundColor: '#e2e8f0' };
 const TOKEN = 'a1b2c3d4e5f6'.repeat(5);
 const LONG_ADDRESS = `https://example.com/reset?token=${TOKEN}`;
 
+const scrollTable = (headers: string[], rows: string[][]) =>
+	block('table', { responsiveMode: 'scroll', headers, rows });
+
+/** Seven columns whose longest words fit on a desktop, but not on a phone. */
+const WIDE_TABLE = scrollTable(
+	['Order number', 'Article', 'Size', 'Colour', 'Quantity', 'Price', 'Delivery date'],
+	[
+		['2026-0001', 'Waterproof jacket', 'Medium', 'Blue', '1', '129.00', '12 January'],
+		['2026-0002', 'Hiking boots', '42', 'Brown', '1', '189.00', '15 January'],
+	]
+);
+
 const CASES: Record<string, LayoutCase> = {
 	'long addresses in columns': {
 		blocks: [
@@ -463,6 +475,70 @@ describe('columns that do not stack', () => {
 			expect(linesOf(await showEmail([row], 'appleMail', width), word), `at ${width}px`).toBe(1);
 		}
 	});
+});
+
+describe('a table that scrolls', () => {
+	const scrollBox = (page: Document) => {
+		const table = page.querySelector<HTMLElement>('.owlat-data-table')!;
+		return { box: table.parentElement!, table };
+	};
+	const address = scrollTable(['Name', 'Address'], [['Support', LONG_ADDRESS]]);
+
+	it.each<TargetClient>(['appleMail', 'gmxIos'])(
+		'scrolls to its end on an iPhone in %s, with its words whole',
+		async (client) => {
+			for (const table of [WIDE_TABLE, address]) {
+				const page = await showEmail([table], client, PHONE_WIDTH);
+				const { box } = scrollBox(page);
+				box.scrollLeft = 10_000;
+				expect(box.scrollLeft).toBe(box.scrollWidth - box.clientWidth);
+				expect(box.scrollLeft).toBeGreaterThan(0);
+				const word = table === WIDE_TABLE ? 'Quantity' : 'Support';
+				expect(linesOf(page, word)).toBe(1);
+			}
+		}
+	);
+
+	it.each(CLIENTS)('keeps words whole that fit on a phone in %s', async (client) => {
+		const small = scrollTable(['Order number', 'Quantity', 'Price'], [['2026', '1', '129.00']]);
+		expect(linesOf(await showEmail([small], client, PHONE_WIDTH), 'Quantity')).toBe(1);
+	});
+
+	it('does not scroll on an iPhone where it fits', async () => {
+		const small = scrollTable(['Article', 'Price'], [['Jacket', '129.00']]);
+		const { box } = scrollBox(await showEmail([small], 'appleMail', PHONE_WIDTH));
+		expect(box.scrollWidth).toBe(box.clientWidth);
+	});
+
+	it.each(CLIENTS)('looks like a table without a mode on a desktop in %s', async (client) => {
+		const [scrolling, plain] = await Promise.all(
+			['scroll', 'default'].map(async (responsiveMode) => {
+				const table = block('table', { ...WIDE_TABLE.content, responsiveMode });
+				const page = await showEmail([table], client, DESKTOP_WIDTH);
+				const cells = Array.from(page.querySelectorAll('.owlat-data-table :is(th, td)'));
+				return cells.map((cell) => cell.getBoundingClientRect());
+			})
+		);
+		expect(scrolling).toEqual(plain);
+	});
+
+	// Without media queries, breaking words on a phone would break them on a desktop
+	// too, so there the email gets wider instead.
+	const WIDER = new Set<TargetClient>(['gmailOtherAccount', 'gmxWeb', 'thunderbird', 'laPoste']);
+
+	it.each(CLIENTS.filter((client) => !NO_PHONE.has(client)))(
+		'can be read in full on a phone in %s',
+		async (client) => {
+			const page = await showEmail([WIDE_TABLE], client, PHONE_WIDTH);
+			// The box of a client that cannot scroll reports what it cuts off.
+			const cutOff = overflowingElements(page).filter((line) =>
+				line.includes('owlat-table-scroll')
+			);
+			expect(cutOff).toEqual([]);
+			const { scrollWidth, clientWidth } = page.documentElement;
+			expect(scrollWidth > clientWidth).toBe(WIDER.has(client));
+		}
+	);
 });
 
 describe('the spacing of a text block', () => {

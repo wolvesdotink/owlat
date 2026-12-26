@@ -31,6 +31,13 @@ export interface ClientProfile {
 	blocksRemoteImages?: boolean;
 	/** Lays the email out with Word: conditional comments and VML apply. */
 	word?: boolean;
+	/** Its apps for phones all show the email in the engine of iPhones. */
+	iosEngine?: boolean;
+	/**
+	 * One of the apps behind this profile, usually the Android one, cuts off what
+	 * does not fit in an `overflow` box and cannot scroll to it.
+	 */
+	clipsOverflow?: boolean;
 	/** Marks an email shown in its dark mode with `data-ogsc` and `data-ogsb`. */
 	outlookDarkMarkers?: boolean;
 }
@@ -89,6 +96,8 @@ interface BrowserClient {
 	srcset?: boolean;
 	blocksRemoteImages?: boolean;
 	outlookDarkMarkers?: boolean;
+	iosEngine?: boolean;
+	clipsOverflow?: boolean;
 }
 
 /** A client that shows the email in a browser engine and filters it first. */
@@ -105,6 +114,8 @@ const browserClient = ({
 	srcset = true,
 	blocksRemoteImages = false,
 	outlookDarkMarkers = false,
+	iosEngine = false,
+	clipsOverflow = false,
 }: BrowserClient): ClientProfile => {
 	const keepDeclaration = without(drops, dropsValues ?? null, position ?? null);
 	return {
@@ -123,6 +134,8 @@ const browserClient = ({
 		dataImages: true,
 		blocksRemoteImages,
 		outlookDarkMarkers,
+		iosEngine,
+		clipsOverflow,
 	};
 };
 
@@ -142,6 +155,7 @@ const gmailClient = (
 	fontLinks: false,
 	srcset: false,
 	dataImages: false,
+	clipsOverflow: true,
 });
 
 const keepWithoutGoogleAccount = without(
@@ -183,7 +197,7 @@ const keepInlineInWord = (tag: string, property: string, value: string): boolean
 const PSEUDO_ON_CLASS = /[.#][\w-]+[^\s>+~,]*:(?!:)|\][^\s>+~,]*:(?!:)/;
 
 export const clientProfiles: Record<TargetClient, ClientProfile> = {
-	appleMail: browserClient({ fontLinks: true }),
+	appleMail: browserClient({ fontLinks: true, iosEngine: true }),
 	gmail: gmailClient('gmail', gmailDeclaration),
 	gmailOtherAccount: gmailClient(
 		'none',
@@ -220,6 +234,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		dropTags: `${MEDIA_TAGS} picture source`,
 		srcset: false,
 		outlookDarkMarkers: true,
+		clipsOverflow: true,
 	}),
 	// Yahoo turns `height` into `min-height`, which shows the same here.
 	yahooMail: browserClient({
@@ -243,6 +258,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		atRules: 'supports keyframes',
 		dropTags: `${MEDIA_TAGS} picture source`,
 		srcset: false,
+		clipsOverflow: true,
 	}),
 	samsungMail: browserClient({
 		drops: 'aspect-ratio font-stretch inset text-emphasis text-justify text-overflow white-space',
@@ -264,6 +280,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		atRules: '',
 		dropTags: `${FORM_TAGS} ${MEDIA_TAGS} picture source`,
 		srcset: false,
+		clipsOverflow: true,
 	}),
 	// GMX and WEB.DE on the web, which are one webmail under two names.
 	gmxWeb: {
@@ -291,6 +308,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		drops: 'cursor resize user-select',
 		keepSelector: (selector) => !/:visited/i.test(selector),
 		fontLinks: true,
+		iosEngine: true,
 	}),
 	gmxAndroid: browserClient({
 		drops: 'tab-size word-break',
@@ -299,6 +317,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		atRules: 'media supports keyframes',
 		dropTags: `${FORM_TAGS} button ${MEDIA_TAGS} picture source svg`,
 		srcset: false,
+		clipsOverflow: true,
 	}),
 	// The webmail and both apps, which differ in a few properties: what one of them
 	// supports stays. `inline-size` goes, because the newer of its two tests says so.

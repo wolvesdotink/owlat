@@ -9,12 +9,7 @@
  * possible in theory but pathologically narrow.
  */
 
-import {
-	fullSupport,
-	type TableBlockContent,
-	type TableCell,
-	type TableResponsiveMode,
-} from '@owlat/shared';
+import { fullSupport, type TableBlockContent, type TableResponsiveMode } from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import type { RenderContext } from '../../types';
 import { escapeHtml, escapeAttr, escapeCss } from '../../sanitize';
@@ -30,11 +25,10 @@ import {
 	isOneOf,
 } from '../../helpers/validation';
 import { mobileRules } from '../../helpers/clientSupport';
+import { gridColumns } from './grid';
+import { CELL_FONT_SIZE, FIT_CLASS, SCROLL_CLASS, scrollRules, wordsFitPhone } from './scroll';
 
 const TABLE_ALIGNS = ['left', 'center', 'right'] as const;
-
-/** Cells set no font size, so they have the one every client starts from. */
-const CELL_FONT_SIZE = 16;
 
 /** The table's own class in stack mode, which scopes every stacking rule to it. */
 const STACK_CLASS = 'owlat-table-stack';
@@ -57,16 +51,16 @@ const STACK_RULES: readonly string[] = [
 	`.${STACK_CLASS} .owlat-stack-label{display:block!important;float:left!important;max-width:50%!important;padding-right:12px!important;text-align:left!important}`,
 ];
 
-const RESPONSIVE_RULES: Partial<Record<TableResponsiveMode, readonly string[]>> = {
-	stack: STACK_RULES,
-	scroll: [
-		'.owlat-table-scroll{overflow-x:auto!important;-webkit-overflow-scrolling:touch!important}',
-	],
-	'hide-columns': ['.owlat-hide-col{display:none!important}'],
+const RESPONSIVE_RULES: Partial<
+	Record<TableResponsiveMode, (ctx: RenderContext) => readonly string[]>
+> = {
+	stack: () => STACK_RULES,
+	scroll: scrollRules,
+	'hide-columns': () => ['.owlat-hide-col{display:none!important}'],
 };
 
 const injectResponsiveCss = (mode: TableResponsiveMode, ctx: RenderContext): void => {
-	for (const rule of RESPONSIVE_RULES[mode] ?? []) {
+	for (const rule of RESPONSIVE_RULES[mode]?.(ctx) ?? []) {
 		if (!ctx.responsiveRules.includes(rule)) ctx.responsiveRules.push(rule);
 	}
 };
@@ -74,33 +68,6 @@ const injectResponsiveCss = (mode: TableResponsiveMode, ctx: RenderContext): voi
 const classAttr = (classes: readonly (string | false | undefined)[]): string => {
 	const present = classes.filter(Boolean);
 	return present.length > 0 ? ` class="${present.join(' ')}"` : '';
-};
-
-/**
- * The grid column each cell starts in. A cell's position in its row is not its
- * column when a cell before it spans columns, or one above it spans rows.
- */
-const gridColumns = (rows: readonly TableCell[][]): number[][] => {
-	let spans: { start: number; end: number; rowsLeft: number }[] = [];
-	return rows.map((row) => {
-		const above = spans;
-		spans = above
-			.filter((span) => span.rowsLeft > 1)
-			.map((span) => ({ ...span, rowsLeft: span.rowsLeft - 1 }));
-		let next = 0;
-		return row.map((cell) => {
-			let blocking = above.find((span) => next >= span.start && next < span.end);
-			while (blocking) {
-				next = blocking.end;
-				blocking = above.find((span) => next >= span.start && next < span.end);
-			}
-			const start = next;
-			next += Math.max(px(cell.colSpan, 0), 1);
-			const rowSpan = px(cell.rowSpan, 0);
-			if (rowSpan > 1) spans.push({ start, end: next, rowsLeft: rowSpan - 1 });
-			return start;
-		});
-	});
 };
 
 /**
@@ -255,7 +222,9 @@ const renderTableContent = (
 	const tableHtml = `<table width="100%" cellpadding="0" cellspacing="0" border="0"${classAttr(['owlat-data-table', stacks && STACK_CLASS])} style="border-collapse:collapse;${borderStyle}">${captionHtml}${colgroupHtml}${headerRow}${bodyHtml}${footerHtml}</table>`;
 
 	if (responsiveMode === 'scroll') {
-		return `<div class="owlat-table-scroll" style="width:100%">${tableHtml}</div>`;
+		const breaksWords = !wordsFitPhone(content, cellPadding, width, ctx.baseWidth);
+		const boxClasses = classAttr([SCROLL_CLASS, breaksWords && FIT_CLASS]);
+		return `<div${boxClasses} style="width:100%">${tableHtml}</div>`;
 	}
 	return tableHtml;
 };

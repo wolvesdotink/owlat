@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 38 since numbered lists keep their numbers in the text part', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(38);
+	it('is 39 since tables scroll on iPhones and fit other phones', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(39);
 	});
 });
 
