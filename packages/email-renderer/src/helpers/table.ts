@@ -28,6 +28,10 @@ export { getColumnWidths };
  */
 export const OWN_BACKGROUND_CLASS = 'owlat-own-bg';
 
+/** The class of a cell with this background, if it keeps it, and so its text colour, in dark mode. */
+export const ownBackground = (color: string | undefined): string | false =>
+	!!color && color !== 'transparent' && OWN_BACKGROUND_CLASS;
+
 /** Next to `OWN_BACKGROUND_CLASS`: text without a colour of its own is light on it. */
 export const OWN_DARK_BACKGROUND_CLASS = 'owlat-own-dark';
 
@@ -70,16 +74,21 @@ const darkColorClasses = (
 };
 
 /**
- * The class attribute of a cell that covers a root block's section with a
- * background of its own. The block's dark background would stay hidden under
+ * The class attribute of a cell that covers a root block's section with
+ * `background`. The block's dark background would stay hidden under
  * the cell, so the cell takes it too. A dark text colour alone was chosen for
  * the background the cell has.
  */
-export const coveringCellClass = (content: CommonBlockProperties, ctx: RenderContext): string => {
+export const coveringCellClass = (
+	content: CommonBlockProperties,
+	background: string,
+	ctx: RenderContext
+): string => {
 	if (content.darkBackgroundColor) {
 		return ` class="${darkColorClasses('background', content.darkBackgroundColor, ctx).join(' ')}"`;
 	}
-	return content.darkTextColor ? '' : ` class="${OWN_BACKGROUND_CLASS}"`;
+	const own = !content.darkTextColor && ownBackground(background);
+	return own ? ` class="${own}"` : '';
 };
 
 /**

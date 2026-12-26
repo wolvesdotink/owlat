@@ -1,4 +1,4 @@
-import { parseCssColor } from '@owlat/shared/cssColor';
+import { parseCssColor, type Rgba } from '@owlat/shared/cssColor';
 import type { CommonBlockProperties, RawHtmlBlockContent, TextBlockContent } from '@owlat/shared';
 import type { RenderContext } from '../types';
 import { sanitizeRawHtml } from '../sanitize';
@@ -15,6 +15,17 @@ const START_TAG = /<(?!(?:span|img|hr|br|source)\b)[a-z][a-z0-9]*((?:[^>"]|"[^"]
 /** Below this opacity the dark page behind the background decides what is readable. */
 const MIN_OPACITY = 0.5;
 
+const COLOR_TOKEN = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?)\([^()]*\)|\b[a-z]+\b/gi;
+
+/** The first colour in a `background` value, which for a gradient is its first stop. */
+const firstColor = (value: string): Rgba | null => {
+	for (const [token] of value.replace(/url\([^)]*\)/gi, '').matchAll(COLOR_TOKEN)) {
+		const color = parseCssColor(token);
+		if (color) return color;
+	}
+	return null;
+};
+
 /** The classes of an element with these attributes, if it paints a background. */
 const surfaceClass = (attributes: string, ctx: RenderContext): string => {
 	const attribute = (name: string) =>
@@ -27,10 +38,12 @@ const surfaceClass = (attributes: string, ctx: RenderContext): string => {
 		if (!property || !value) continue;
 		if (/^color$/i.test(property)) hasTextColor = true;
 		if (!/^background(?:-color|-image)?$/i.test(property)) continue;
-		color = parseCssColor(value) ?? color;
-		if (/url\(|gradient\(/i.test(value)) hasPicture = true;
+		color = firstColor(value) ?? color;
+		if (/url\(/i.test(value)) hasPicture = true;
 	}
-	if (!color || color.a < MIN_OPACITY) return hasPicture ? OWN_BACKGROUND_CLASS : '';
+	// What a picture looks like is unknown, so only a text colour set for it is kept.
+	if (!color || color.a < MIN_OPACITY)
+		return hasPicture && hasTextColor ? OWN_BACKGROUND_CLASS : '';
 	return !hasTextColor && forcedTextReadsBetter(color, ctx)
 		? `${OWN_BACKGROUND_CLASS} ${OWN_DARK_BACKGROUND_CLASS}`
 		: OWN_BACKGROUND_CLASS;

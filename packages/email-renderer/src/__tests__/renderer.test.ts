@@ -1056,6 +1056,21 @@ describe('dark mode overrides', () => {
 			header: own,
 			content: ' class="owlat-dark-bg owlat-dark-bg-1e293b" ',
 		});
+		const clear = { headerBackgroundColor: 'transparent', contentBackgroundColor: 'transparent' };
+		expect(accordion(clear)).not.toMatch(/class="[^"]*owlat-own-bg/);
+	});
+
+	it('keeps the label inside a progress bar white, unless its block has a dark text colour', () => {
+		const bar = (content: object) =>
+			renderEmailHtml([
+				{
+					id: 'bar',
+					type: 'progressBar',
+					content: { value: 50, showLabel: true, labelPosition: 'inside', ...content },
+				} as EditorBlock,
+			]);
+		expect(bar({})).toMatch(/class="owlat-own-bg"[^>]*><span/);
+		expect(bar({ darkTextColor: '#fde68a' })).not.toMatch(/class="[^"]*owlat-own-bg/);
 	});
 
 	it('lets coloured elements in text and raw HTML keep their colours', () => {
@@ -1071,7 +1086,17 @@ describe('dark mode overrides', () => {
 		const own = 'owlat-own-bg';
 		expect(attributes('<p style="background-color:#fef3c7">')).toBe(own);
 		expect(attributes('<p class="note" style="background:#fff">')).toBe(`${own} note`);
-		expect(attributes('<p style="background:url(https://example.com/a.png)">')).toBe(own);
+		for (const value of [
+			'#ffffff !important',
+			'#ffffff none repeat scroll 0 0',
+			'url(https://example.com/red.png) no-repeat rgb(255, 255, 255)',
+			'linear-gradient(90deg, #ffffff, #000000)',
+		]) {
+			expect(attributes(`<p style="background:${value}">`), value).toBe(own);
+		}
+		const picture = 'background:url(https://example.com/red.png)';
+		expect(attributes(`<p style="${picture}">`)).toBeUndefined();
+		expect(attributes(`<p style="${picture};color:#ffffff">`)).toBe(own);
 		// Light text is the readable default on a dark surface.
 		expect(attributes('<p style="background:#1e3a8a">')).toBe(`${own} owlat-own-dark`);
 		expect(attributes('<p style="background:#1e3a8a;color:#fde68a">')).toBe(own);

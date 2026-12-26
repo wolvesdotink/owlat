@@ -6,13 +6,17 @@
  * table inside a td doubles in height, so we lay the bar out flat instead.
  */
 
-import { fullSupport, type ProgressBarBlockContent } from '@owlat/shared';
+import {
+	fullSupport,
+	type CommonBlockProperties,
+	type ProgressBarBlockContent,
+} from '@owlat/shared';
 import type { BlockModule, Placement } from '../_module';
 import { checkShape, isString, isNumber } from '../../helpers/validation';
 import { getContrastRatio } from '../../validators/registry';
 import { escapeCss } from '../../sanitize';
 import { px } from '../../helpers/padding';
-import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
+import { ownBackground } from '../../helpers/table';
 import { roundedCorners } from '../../helpers/clientSupport';
 
 export const renderProgressBarContent = (
@@ -56,7 +60,9 @@ export const renderProgressBarContent = (
 
 	const hasInsideLabel = showLabel && labelPosition === 'inside' && percentage > 15;
 	const filler = '&#8203;';
-	const barClass = hasInsideLabel ? ` class="${OWN_BACKGROUND_CLASS}"` : '';
+	const { darkTextColor } = content as CommonBlockProperties;
+	const ownBar = hasInsideLabel && !darkTextColor && ownBackground(barColor);
+	const barClass = ownBar ? ` class="${ownBar}"` : '';
 
 	let barCells: string;
 	if (rounded >= 100) {

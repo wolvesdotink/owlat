@@ -443,6 +443,11 @@ const DEFAULT_BLOCKS: Record<BlockType, () => EditorBlock[]> = {
 			sections: [{ id: 's2', title: 'Question', items: items() }],
 			darkBackgroundColor: '#1e293b',
 		}),
+		inserted('accordion', {
+			sections: [{ id: 's3', title: 'Question', items: items() }],
+			headerBackgroundColor: 'transparent',
+			contentBackgroundColor: 'transparent',
+		}),
 	],
 	progressBar: () => [
 		inserted('progressBar'),

@@ -20,7 +20,7 @@ import type { RenderContext } from '../../types';
 import { escapeHtml, escapeAttr, escapeCss } from '../../sanitize';
 import { stripHtml } from '../../helpers/text';
 import { px } from '../../helpers/padding';
-import { OWN_BACKGROUND_CLASS } from '../../helpers/table';
+import { ownBackground } from '../../helpers/table';
 import {
 	checkShape,
 	isString,
@@ -72,10 +72,6 @@ const classAttr = (classes: readonly (string | false | undefined)[]): string => 
 	const present = classes.filter(Boolean);
 	return present.length > 0 ? ` class="${present.join(' ')}"` : '';
 };
-
-/** Whether a cell with this background keeps it, and so its text colour, in dark mode. */
-const ownBackground = (color: string | undefined): string | false =>
-	!!color && color !== 'transparent' && OWN_BACKGROUND_CLASS;
 
 /**
  * The grid column each cell starts in. A cell's position in its row is not its
