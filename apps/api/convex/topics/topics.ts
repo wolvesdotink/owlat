@@ -13,6 +13,7 @@ import { topicListing } from './listing';
 import { redactContactCapabilityFields } from '../contacts/listing';
 import { validateStringLength, STRING_LIMITS } from '../lib/inputGuards';
 import { getOrThrow } from '../_utils/errors';
+import { isSuppressed } from '../lib/suppression';
 import { audienceNeedsTopic } from '../campaigns/audienceDefinition';
 import { inUseCopy, refuseWhileCampaignNeeds } from '../campaigns/inUse';
 import { trackEvent } from '../lib/posthogHelpers';
@@ -351,6 +352,10 @@ export const resendDoiConfirmation = authedMutation({
 			hasPermission(session.role, 'topics:manage'),
 			'Only owners and admins can resend confirmations'
 		);
+		const contact = await ctx.db.get(args.contactId);
+		if (contact?.email && (await isSuppressed(ctx, contact.email, { scope: 'transactional' }))) {
+			return { success: false, error: 'This address is on the suppression list' };
+		}
 		// Resolve the confirmation-link host server-side from SITE_URL — never
 		// from a client-supplied value. The token-bearing `${siteUrl}/confirm`
 		// link is sent from the org's verified MTA, so a client-controlled host
