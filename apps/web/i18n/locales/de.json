@@ -2787,6 +2787,7 @@
 				"pickPrompt": "Wähle die Gewinnervariante, die an den Rest der Zielgruppe gesendet wird.",
 				"pickVariant": "Variante {variant} wählen",
 				"points": "+{points} Pkt.",
+				"sampleCount": "die ersten {count} gesendeten",
 				"sentCount": "{count} gesendet",
 				"testType": {
 					"content": "E-Mail-Inhalt",
@@ -12794,6 +12795,7 @@
 						"notSent": "{count} konnte nicht gesendet werden | {count} konnten nicht gesendet werden",
 						"bounced": "{count} unzustellbar | {count} unzustellbar",
 						"showWho": "Zeigen, wer",
+						"sample": "Gründe der neuesten {count}",
 						"sendCount": "{count} Sendung | {count} Sendungen"
 					},
 					"heatmap": {
@@ -12815,6 +12817,7 @@
 						"range": "{from}-{to} von {total}"
 					},
 					"recipients": "{count} Empfänger | {count} Empfänger",
+					"sample": "Basierend auf den ersten {count} Empfängern",
 					"scheduledFor": "Versand am {date}",
 					"sentAt": "Gesendet {date}",
 					"sentBadge": "Versendet",

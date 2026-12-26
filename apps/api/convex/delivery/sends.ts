@@ -2,37 +2,20 @@ import { v, type Infer } from 'convex/values';
 import { internalMutation } from '../lib/writeFence';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { authedQuery } from '../lib/authedFunctions';
-import type { Doc, Id } from '../_generated/dataModel';
+import type { Id } from '../_generated/dataModel';
 import { getLive, getLiveOrThrow } from '../lib/softDelete';
 import { abVariantValidator } from '../lib/literalValidators';
 import { sendTimeGroupValidator } from '../lib/validators/sendTime';
+import {
+	breakdownSampleSize,
+	countRecipients,
+	deliveredOf,
+	readBreakdownSends,
+	readCampaignSends,
+	readEngagedSends,
+	type CampaignCounters,
+} from './campaignReportReads';
 import { hasClicked, hasOpened, hasReachedDelivered } from './sendEngagement';
-
-// bounded: the campaign report queries below read a campaign's `emailSends`
-// through the `by_campaign` index and stop at this many rows, so a large
-// campaign can't exceed the per-query document read limit. Campaigns with more
-// recipients should use the denormalized stats on the campaign record.
-export const CAMPAIGN_REPORT_SEND_SCAN_LIMIT = 10_000;
-
-/**
- * Shared prologue of the campaign report queries: require the campaign to
- * exist and not be in Recently deleted (its sends stay as delivery history,
- * but the report reads as missing like the campaign does), then load its
- * first CAMPAIGN_REPORT_SEND_SCAN_LIMIT `emailSends` rows.
- * The caller's session is already checked by the `authedQuery` floor
- * (`requireOrgMember`), so it is not resolved a second time here.
- */
-async function loadCampaignSendsForReport(
-	ctx: QueryCtx,
-	campaignId: Id<'campaigns'>
-): Promise<Doc<'emailSends'>[]> {
-	await getLiveOrThrow(ctx, campaignId, 'Campaign');
-
-	return await ctx.db
-		.query('emailSends')
-		.withIndex('by_campaign', (q) => q.eq('campaignId', campaignId))
-		.take(CAMPAIGN_REPORT_SEND_SCAN_LIMIT);
-}
 
 // Get a single email send by ID
 // all-members: campaign report data. Every role holds campaigns:manage, and
@@ -67,42 +50,64 @@ export const get = authedQuery({
 	},
 });
 
-// Get statistics for a campaign (bounded by CAMPAIGN_REPORT_SEND_SCAN_LIMIT)
+/** `getStatsByCampaign` for a campaign with more sends than one query may read. */
+function statsFromCounters(counters: CampaignCounters, total: number) {
+	const { statsSent, statsFailed, statsOpened, statsClicked } = counters;
+	return {
+		total,
+		// Neither sent nor failed yet. A send can fail after it went out, so the
+		// two can add up to more than the recipients.
+		queued: Math.max(0, total - statsSent - statsFailed),
+		failed: statsFailed,
+		delivered: deliveredOf(counters),
+		bounced: counters.statsBounced,
+		complained: counters.statsComplained,
+		uniqueOpens: statsOpened,
+		uniqueClicks: statsClicked,
+		automatedOpens: counters.statsAutomatedOpened,
+		automatedClicks: counters.statsAutomatedClicked,
+		hardBounced: counters.statsHardBounced,
+		softBounced: counters.statsSoftBounced,
+		opensTimelineSampleSize: breakdownSampleSize(counters, 'opened'),
+	};
+}
+
+// Get statistics for a campaign
 // all-members: campaign report data. Every role holds campaigns:manage, and
 // the campaign report pages are open to editors.
 export const getStatsByCampaign = authedQuery({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args) => {
+		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
+		const { counters, all } = await readCampaignSends(ctx, args.campaignId);
+		if (!all) {
+			return statsFromCounters(counters, await countRecipients(ctx, args.campaignId, counters));
+		}
 		// Mail withdrawn with the rest of a cancelled campaign was addressed to nobody
 		// in the end; the report's cancel notice counts it (`campaigns/sendHold.ts`).
-		const sends = (await loadCampaignSendsForReport(ctx, args.campaignId)).filter(
-			(send) => send.status !== 'cancelled'
-		);
+		const sends = all.filter((send) => send.status !== 'cancelled');
 
 		const stats = {
 			total: sends.length,
 			queued: 0,
-			sent: 0,
 			failed: 0,
 			delivered: 0,
-			opened: 0,
-			clicked: 0,
 			bounced: 0,
 			complained: 0,
 			uniqueOpens: 0,
 			uniqueClicks: 0,
-			totalOpens: 0,
 			// Sends whose pixel an automated client fetched (Apple MPP, a
 			// scanner). The fetch is not an open, but a reader may still have
-			// opened the same send, so it can also be in `opened`.
+			// opened the same send, so it can also be in `uniqueOpens`.
 			automatedOpens: 0,
 			// Sends whose tracked links an automated client followed (a
 			// security gateway, a link scanner). Like `automatedOpens`, the
-			// same send may also be in `clicked` from a reader click.
+			// same send may also be in `uniqueClicks` from a reader click.
 			automatedClicks: 0,
-			totalClicks: 0,
 			hardBounced: 0,
 			softBounced: 0,
+			/** How many first recipients `getOpensTimeline` covers; `null` when all of them. */
+			opensTimelineSampleSize: null,
 		};
 
 		for (const send of sends) {
@@ -111,7 +116,6 @@ export const getStatsByCampaign = authedQuery({
 			// from the sendEngagement predicates below, which read monotonic
 			// timestamps rather than `status` (see that module for why).
 			if (send.status === 'queued') stats.queued++;
-			else if (send.status === 'sent') stats.sent++;
 			else if (send.status === 'failed') stats.failed++;
 			else if (send.status === 'complained') stats.complained++;
 
@@ -130,26 +134,11 @@ export const getStatsByCampaign = authedQuery({
 			}
 
 			// "Ever reached delivered" — the deliverability denominator.
-			if (hasReachedDelivered(send)) {
-				stats.delivered++;
-			}
-
-			// Count unique opens (any send that has been opened, regardless of current status)
-			if (hasOpened(send)) {
-				stats.opened++;
-				stats.uniqueOpens++;
-				stats.totalOpens += send.openCount || 1;
-			}
-
+			if (hasReachedDelivered(send)) stats.delivered++;
+			if (hasOpened(send)) stats.uniqueOpens++;
+			if (hasClicked(send)) stats.uniqueClicks++;
 			if (send.automatedOpenedAt) stats.automatedOpens++;
 			if (send.automatedClickedAt) stats.automatedClicks++;
-
-			// Count unique clicks
-			if (hasClicked(send)) {
-				stats.clicked++;
-				stats.uniqueClicks++;
-				stats.totalClicks += send.clickedLinks?.length || 1;
-			}
 		}
 
 		return stats;
@@ -263,14 +252,15 @@ export async function insertCampaignSends(
 // SendRef `{ kind: 'campaign', id }` and a typed transition input. See
 // CONTEXT.md "Send lifecycle".
 
-// Get opens timeline data for a campaign (grouped by hour, bounded by
-// CAMPAIGN_REPORT_SEND_SCAN_LIMIT)
+// Get opens timeline data for a campaign, grouped by hour. It may cover only the
+// first recipients: `getStatsByCampaign.opensTimelineSampleSize`.
 // all-members: campaign report data. Every role holds campaigns:manage, and
 // the campaign report pages are open to editors.
 export const getOpensTimeline = authedQuery({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args) => {
-		const sends = await loadCampaignSendsForReport(ctx, args.campaignId);
+		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
+		const { sends } = await readBreakdownSends(ctx, args.campaignId, 'opened');
 
 		// Filter to only opened emails and group by hour
 		const opensByHour: Record<string, number> = {};
@@ -296,6 +286,37 @@ export const getOpensTimeline = authedQuery({
 	},
 });
 
+/** One page of the sends a reader opened or clicked, most recent first. */
+async function readEngagedPage(
+	ctx: QueryCtx,
+	args: { campaignId: Id<'campaigns'>; limit?: number; offset?: number },
+	engagement: 'opened' | 'clicked'
+) {
+	const offset = args.offset || 0;
+	const end = offset + (args.limit || 10);
+	const { counters, all } = await readCampaignSends(ctx, args.campaignId);
+	if (!all) {
+		const total = engagement === 'opened' ? counters.statsOpened : counters.statsClicked;
+		// One more than the page tells whether another follows. Paging ends at the
+		// newest sends one query can read.
+		const newest = await readEngagedSends(ctx, args.campaignId, engagement, end + 1);
+		return {
+			paginatedSends: newest.slice(offset, end),
+			total,
+			hasMore: newest.length > end,
+		};
+	}
+	const at = (send: (typeof all)[number]) =>
+		(engagement === 'opened' ? send.openedAt : send.clickedAt) ?? 0;
+	const engaged = all.filter(engagement === 'opened' ? hasOpened : hasClicked);
+	engaged.sort((a, b) => at(b) - at(a));
+	return {
+		paginatedSends: engaged.slice(offset, end),
+		total: engaged.length,
+		hasMore: end < engaged.length,
+	};
+}
+
 // Get contacts who opened a campaign (with pagination)
 // all-members: campaign report data. Every role holds campaigns:manage, and
 // the campaign report pages are open to editors.
@@ -306,19 +327,8 @@ export const getOpenedContacts = authedQuery({
 		offset: v.optional(v.number()),
 	},
 	handler: async (ctx, args) => {
-		const sends = await loadCampaignSendsForReport(ctx, args.campaignId);
-
-		// Filter to only opened emails
-		const openedSends = sends.filter(hasOpened);
-
-		// Sort by openedAt descending (most recent first)
-		openedSends.sort((a, b) => b.openedAt - a.openedAt);
-
-		// Apply pagination
-		const offset = args.offset || 0;
-		const limit = args.limit || 10;
-		const total = openedSends.length;
-		const paginatedSends = openedSends.slice(offset, offset + limit);
+		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
+		const { paginatedSends, total, hasMore } = await readEngagedPage(ctx, args, 'opened');
 
 		// Use denormalized contact info (no N+1 queries)
 		const sendsWithContacts = paginatedSends.map((send) => ({
@@ -336,7 +346,7 @@ export const getOpenedContacts = authedQuery({
 		return {
 			sends: sendsWithContacts,
 			total,
-			hasMore: offset + limit < total,
+			hasMore,
 		};
 	},
 });
@@ -351,19 +361,8 @@ export const getClickedContacts = authedQuery({
 		offset: v.optional(v.number()),
 	},
 	handler: async (ctx, args) => {
-		const sends = await loadCampaignSendsForReport(ctx, args.campaignId);
-
-		// Filter to only clicked emails
-		const clickedSends = sends.filter(hasClicked);
-
-		// Sort by clickedAt descending (most recent first)
-		clickedSends.sort((a, b) => (b.clickedAt || 0) - (a.clickedAt || 0));
-
-		// Apply pagination
-		const offset = args.offset || 0;
-		const limit = args.limit || 10;
-		const total = clickedSends.length;
-		const paginatedSends = clickedSends.slice(offset, offset + limit);
+		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
+		const { paginatedSends, total, hasMore } = await readEngagedPage(ctx, args, 'clicked');
 
 		// Use denormalized contact info (no N+1 queries)
 		const sendsWithContacts = paginatedSends.map((send) => ({
@@ -381,7 +380,7 @@ export const getClickedContacts = authedQuery({
 		return {
 			sends: sendsWithContacts,
 			total,
-			hasMore: offset + limit < total,
+			hasMore,
 		};
 	},
 });
@@ -392,7 +391,15 @@ export const getClickedContacts = authedQuery({
 export const getLinkClickStats = authedQuery({
 	args: { campaignId: v.id('campaigns') },
 	handler: async (ctx, args) => {
-		const sends = await loadCampaignSendsForReport(ctx, args.campaignId);
+		await getLiveOrThrow(ctx, args.campaignId, 'Campaign');
+		// Rate denominator for the heatmap: the same "ever reached delivered"
+		// rule as getStatsByCampaign, so the per-link click rate and the
+		// campaign click rate on the report page share one denominator.
+		const {
+			sends,
+			delivered: totalDelivered,
+			sampleSize,
+		} = await readBreakdownSends(ctx, args.campaignId, 'clicked');
 
 		// Aggregate clicks by URL
 		const linkStats: Record<string, { url: string; clicks: number; uniqueClickers: number }> = {};
@@ -425,14 +432,10 @@ export const getLinkClickStats = authedQuery({
 		// Convert to array and sort by clicks descending
 		const sortedStats = Object.values(linkStats).sort((a, b) => b.clicks - a.clicks);
 
-		// Rate denominator for the heatmap: the same "ever reached delivered"
-		// rule as getStatsByCampaign, so the per-link click rate and the
-		// campaign click rate on the report page share one denominator.
-		const totalDelivered = sends.filter(hasReachedDelivered).length;
-
 		return {
 			links: sortedStats,
 			totalDelivered,
+			sampleSize,
 			totalUniqueClicks: sortedStats.reduce((sum, s) => sum + s.uniqueClickers, 0),
 		};
 	},

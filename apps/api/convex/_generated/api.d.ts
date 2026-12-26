@@ -446,6 +446,7 @@ import type * as delivery_alignmentPreflightGather from "../delivery/alignmentPr
 import type * as delivery_attachmentFetch from "../delivery/attachmentFetch.js";
 import type * as delivery_automatedClicks from "../delivery/automatedClicks.js";
 import type * as delivery_automatedOpens from "../delivery/automatedOpens.js";
+import type * as delivery_campaignReportReads from "../delivery/campaignReportReads.js";
 import type * as delivery_checklist from "../delivery/checklist.js";
 import type * as delivery_checklistAlertAudience from "../delivery/checklistAlertAudience.js";
 import type * as delivery_checklistAlertChannelLedger from "../delivery/checklistAlertChannelLedger.js";
@@ -613,6 +614,7 @@ import type * as delivery_sendEngagement from "../delivery/sendEngagement.js";
 import type * as delivery_sendFailures from "../delivery/sendFailures.js";
 import type * as delivery_sendIntakeGates from "../delivery/sendIntakeGates.js";
 import type * as delivery_sendLifecycle from "../delivery/sendLifecycle.js";
+import type * as delivery_sendLifecycle_abVariantStats from "../delivery/sendLifecycle/abVariantStats.js";
 import type * as delivery_sendLifecycle_automatedEngagement from "../delivery/sendLifecycle/automatedEngagement.js";
 import type * as delivery_sendLifecycle_deliveryObservation from "../delivery/sendLifecycle/deliveryObservation.js";
 import type * as delivery_sendLifecycle_effects from "../delivery/sendLifecycle/effects.js";
@@ -2699,6 +2701,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/attachmentFetch": typeof delivery_attachmentFetch;
 	"delivery/automatedClicks": typeof delivery_automatedClicks;
 	"delivery/automatedOpens": typeof delivery_automatedOpens;
+	"delivery/campaignReportReads": typeof delivery_campaignReportReads;
 	"delivery/checklist": typeof delivery_checklist;
 	"delivery/checklistAlertAudience": typeof delivery_checklistAlertAudience;
 	"delivery/checklistAlertChannelLedger": typeof delivery_checklistAlertChannelLedger;
@@ -2866,6 +2869,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/sendFailures": typeof delivery_sendFailures;
 	"delivery/sendIntakeGates": typeof delivery_sendIntakeGates;
 	"delivery/sendLifecycle": typeof delivery_sendLifecycle;
+	"delivery/sendLifecycle/abVariantStats": typeof delivery_sendLifecycle_abVariantStats;
 	"delivery/sendLifecycle/automatedEngagement": typeof delivery_sendLifecycle_automatedEngagement;
 	"delivery/sendLifecycle/deliveryObservation": typeof delivery_sendLifecycle_deliveryObservation;
 	"delivery/sendLifecycle/effects": typeof delivery_sendLifecycle_effects;

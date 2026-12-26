@@ -17,6 +17,7 @@ import CampaignReportHeader from '~/components/campaigns/report/ReportHeader.vue
 import CampaignReportOpensTimeline from '~/components/campaigns/report/ReportOpensTimeline.vue';
 import { useCampaignCancel } from '~/composables/useCampaignCancel';
 import { useCampaignPause } from '~/composables/useCampaignPause';
+import { formatNumber } from '~/utils/formatters';
 import { reportSendCounts, selectPreviousComparable } from '~/utils/campaignReport';
 import { prefersReducedMotion } from '@owlat/ui/composables/useReducedMotion';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
@@ -149,9 +150,9 @@ const { data: comparableSends } = useConvexQuery(
 	() => ({})
 );
 
-// Fetch A/B test stats — only for A/B campaigns. getABTestStats scans both
-// variants' emailSends (2×10k); skipping it for the common non-A/B case avoids
-// that scan re-running on every emailSends write while the report is open.
+// Fetch A/B test stats — only for A/B campaigns. getABTestStats can read 10,000
+// sends of each variant; skipping it for the common non-A/B case avoids that read
+// re-running on every emailSends write while the report is open.
 const { data: abTestStats } = useConvexQuery(api.campaigns.abTest.getABTestStats, () =>
 	campaign.value?.isABTest ? { campaignId: campaignId.value } : 'skip'
 );
@@ -377,7 +378,10 @@ const currentSnapshot = computed(() => ({
 				/>
 
 				<!-- Opens Timeline -->
-				<CampaignReportOpensTimeline :opens-timeline="opensTimeline" />
+				<CampaignReportOpensTimeline
+					:opens-timeline="opensTimeline"
+					:sample-size="stats?.opensTimelineSampleSize"
+				/>
 
 				<!-- Click Heatmap -->
 				<div v-if="campaign?.emailTemplate?.htmlContent" class="card p-4 sm:p-6 mb-8">
@@ -388,7 +392,13 @@ const currentSnapshot = computed(() => ({
 								{{ t('dashboard.campaigns.detail.report.heatmap.title') }}
 							</h3>
 							<p class="text-sm text-text-secondary">
-								{{ t('dashboard.campaigns.detail.report.heatmap.subtitle') }}
+								{{
+									linkClickStats?.sampleSize
+										? t('dashboard.campaigns.detail.report.sample', {
+												count: formatNumber(linkClickStats.sampleSize),
+											})
+										: t('dashboard.campaigns.detail.report.heatmap.subtitle')
+								}}
 							</p>
 						</div>
 					</div>

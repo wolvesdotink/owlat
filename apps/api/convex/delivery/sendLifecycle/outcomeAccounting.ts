@@ -1,4 +1,5 @@
 import type { MutationCtx } from '../../_generated/server';
+import { abVariantOf } from './abVariantStats';
 import { transportOutcomeEffect, type Effect } from './effects';
 import { mailStreamOf, senderDomainFor } from './lookups';
 import type { EmailSendDoc, SendRef, TransactionalSendDoc, TransitionInput } from './reducers';
@@ -59,6 +60,7 @@ export async function queuedTerminalSendAccountingEffects(
 					{
 						kind: 'campaign_stats_sent',
 						campaignId: (send as EmailSendDoc).campaignId,
+						...abVariantOf(send, ref),
 					},
 				] as Effect[])
 			: []),

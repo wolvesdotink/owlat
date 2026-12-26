@@ -1,5 +1,6 @@
 import type { Doc } from '../../_generated/dataModel';
 import { transportOutcomeEffect, type Effect } from './effects';
+import { abVariantOf } from './abVariantStats';
 import { contactEmailOf, mailStreamOf, sendIdentityOf } from './lookups';
 import { sendTimeGroupOf } from './sendTimeEffects';
 import type { EmailSendDoc, SendRef, SendStatus, TransactionalSendDoc } from './types';
@@ -94,6 +95,7 @@ export function reduceDeliveryObservation(
 			campaignId: (send as EmailSendDoc).campaignId,
 			at,
 			...sendTimeGroupOf(send, ref),
+			...abVariantOf(send, ref),
 		});
 	}
 	effects.push({ kind: 'daily_stats_bump', field: 'delivered', at });

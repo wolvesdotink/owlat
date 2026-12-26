@@ -34,6 +34,7 @@ const variant = (openRate: number, clickRate: number) => ({
 	clicked: Math.round((clickRate / 100) * 480),
 	openRate,
 	clickRate,
+	sampleSize: null as number | null,
 });
 
 function mountBlock(stats: AbStats, isSelectingWinner = false, isRestCancelled = false) {
@@ -61,6 +62,21 @@ describe('CampaignAbComparison', () => {
 		expect(wrapper.findAll(variantSel)).toHaveLength(2);
 		expect(wrapper.text()).toContain('Subject lines');
 		expect(wrapper.text()).toContain('Testing in progress');
+	});
+
+	it('says which variant is counted from its first sends only', () => {
+		const wrapper = mountBlock({
+			status: 'winner_selected',
+			winner: 'A',
+			winnerSelectedAt: undefined,
+			config: { testType: 'subject', winnerCriteria: 'open_rate' },
+			variantA: { ...variant(40, 8), sent: 10_000, sampleSize: 10_000 },
+			variantB: variant(45, 9),
+		});
+		const [a, b] = wrapper.findAll(variantSel).map((column) => column.text());
+		expect(a).toContain('the first 10,000 sent');
+		expect(b).toContain('500 sent');
+		expect(b).not.toContain('first');
 	});
 
 	it('shows a Pick winner action only for an undecided manual test', () => {

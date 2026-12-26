@@ -29,6 +29,10 @@ import { v, type Infer } from 'convex/values';
  *   delivered / reader-opened / reader-clicked counts split by the send-time
  *   optimization arm (`emailSends.sendTimeGroup`), for the report's
  *   comparison. Zero unless the campaign was optimized.
+ * - `statsVariant{A,B}{Sent,Delivered,Opened,Clicked}`: the same counts split by
+ *   the A/B variant (`emailSends.abVariant`). A campaign sent before they existed
+ *   has none; `campaigns/abTest.ts` tells the two apart by whether both variants
+ *   add up to `statsSent`.
  */
 export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsSent',
@@ -50,6 +54,14 @@ export const CAMPAIGN_SHARDED_STAT_FIELDS = [
 	'statsSendTimeHoldoutDelivered',
 	'statsSendTimeHoldoutOpened',
 	'statsSendTimeHoldoutClicked',
+	'statsVariantASent',
+	'statsVariantADelivered',
+	'statsVariantAOpened',
+	'statsVariantAClicked',
+	'statsVariantBSent',
+	'statsVariantBDelivered',
+	'statsVariantBOpened',
+	'statsVariantBClicked',
 ] as const;
 
 export type CampaignStatField = (typeof CAMPAIGN_SHARDED_STAT_FIELDS)[number];

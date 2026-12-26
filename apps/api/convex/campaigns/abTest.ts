@@ -8,87 +8,116 @@ import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { requireDraftCampaign } from './guards';
 import { throwInvalidState, throwInvalidInput } from '../_utils/errors';
 import { abVariantValidator } from '../lib/literalValidators';
+import {
+	CAMPAIGN_REPORT_SEND_SCAN_LIMIT,
+	type CampaignCounters,
+} from '../delivery/campaignReportReads';
+import { abVariantCounts } from '../delivery/sendLifecycle/abVariantStats';
 import { hasClicked, hasOpened, hasReachedDelivered } from '../delivery/sendEngagement';
 import { getLiveOrThrow } from '../lib/softDelete';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import { activeSendPause, hasQueuedMail } from './pauseGuard';
 import { readSendJob } from './sendJob';
+import { summarizeCampaignStats } from './statShards';
 
-/**
- * Per-variant A/B stats from a variant's `emailSends` rows. delivered, opened
- * and clicked use the same `delivery/sendEngagement` predicates as the main
- * campaign report, so the rate denominator is "ever reached delivered" and
- * `delivered` is at least `opened` and at least `clicked`: the rates never
- * exceed 100%.
- * Reduced shape behind the `getABTestStats` query that powers the report's A/B
- * fold-in.
- */
-function computeAbVariantStats(sends: ReadonlyArray<Doc<'emailSends'>>): {
+/** One variant's numbers in the report's A/B fold-in. */
+interface AbVariantStats {
 	sent: number;
 	delivered: number;
 	opened: number;
 	clicked: number;
 	openRate: number;
 	clickRate: number;
-} {
-	// The mail of a cancelled rest was never sent.
-	const sent = sends.filter((s) => s.status !== 'cancelled').length;
-	let delivered = 0;
-	let opened = 0;
-	let clicked = 0;
-	for (const s of sends) {
-		if (hasReachedDelivered(s)) delivered++;
-		if (hasOpened(s)) opened++;
-		if (hasClicked(s)) clicked++;
-	}
+	/** How many of the variant's first sends were counted; `null` when all of them were. */
+	sampleSize: number | null;
+}
+
+/**
+ * `delivered` is at least `opened` and at least `clicked`, so the rates never
+ * exceed 100%.
+ */
+function withRates(
+	counts: { sent: number; delivered: number; opened: number; clicked: number },
+	sampleSize: number | null
+): AbVariantStats {
+	const { delivered, opened, clicked } = counts;
 	return {
-		sent,
-		delivered,
-		opened,
-		clicked,
+		...counts,
 		openRate: delivered > 0 ? (opened / delivered) * 100 : 0,
 		clickRate: delivered > 0 ? (clicked / delivered) * 100 : 0,
+		sampleSize,
 	};
 }
 
-// bounded: per-variant `emailSends` is read via the `by_campaign_and_variant`
-// index and capped at this ceiling, so a viral campaign can't blow the
-// per-query document read limit. A variant with more than this many sends is
-// well past statistical significance, so the truncated counts don't move the
-// A/B decision.
-const AB_VARIANT_SCAN_LIMIT = 10000;
+/** Whether `campaign_stats_sent` counted this send, so that rows and counters agree. */
+function hasGoneOut(send: Doc<'emailSends'>): boolean {
+	if (send.status === 'queued' || send.status === 'cancelled') return false;
+	if (send.status !== 'failed') return true;
+	return send.sentAt !== undefined || send.errorCode === 'ambiguous_post_data';
+}
 
 /**
- * Load both A/B variants' `emailSends` for a campaign and reduce each to the
- * shared `computeAbVariantStats` shape. Single source of truth behind the
- * `getABTestStats` query so the load bound and stat math stay in one place.
+ * Per-variant A/B counts from a variant's `emailSends` rows. delivered, opened
+ * and clicked use the same `delivery/sendEngagement` predicates as the main
+ * campaign report, so the rate denominator is "ever reached delivered".
+ */
+function countAbVariant(sends: ReadonlyArray<Doc<'emailSends'>>) {
+	return {
+		sent: sends.filter(hasGoneOut).length,
+		delivered: sends.filter(hasReachedDelivered).length,
+		opened: sends.filter(hasOpened).length,
+		clicked: sends.filter(hasClicked).length,
+	};
+}
+
+/**
+ * One variant's numbers from its counters. A campaign whose mail started before
+ * the variants had counters has too few in them, and then both variants together
+ * have fewer sent than the campaign. Its rows are counted instead
+ * (`by_campaign_and_variant`), and when one query cannot read them all, its first
+ * sends stand in and `sampleSize` says so.
+ */
+async function loadAbVariantStats(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>,
+	counters: CampaignCounters,
+	variant: 'A' | 'B'
+): Promise<AbVariantStats> {
+	const { statsSent, statsVariantASent, statsVariantBSent } = counters;
+	if (statsSent > 0 && statsVariantASent + statsVariantBSent === statsSent) {
+		const counted = abVariantCounts(counters, variant);
+		// An open or a click is delivery evidence too, as in the rows.
+		const delivered = Math.max(counted.delivered, counted.opened, counted.clicked);
+		return withRates({ ...counted, delivered }, null);
+	}
+	const sends = await ctx.db
+		.query('emailSends')
+		.withIndex('by_campaign_and_variant', (q) =>
+			q.eq('campaignId', campaignId).eq('abVariant', variant)
+		)
+		.take(CAMPAIGN_REPORT_SEND_SCAN_LIMIT + 1);
+	if (sends.length <= CAMPAIGN_REPORT_SEND_SCAN_LIMIT) {
+		return withRates(countAbVariant(sends), null);
+	}
+	const first = sends.slice(0, CAMPAIGN_REPORT_SEND_SCAN_LIMIT);
+	// Before the first mail goes out, 0 sent is the whole truth.
+	return withRates(countAbVariant(first), statsSent > 0 ? CAMPAIGN_REPORT_SEND_SCAN_LIMIT : null);
+}
+
+/**
+ * Both variants' numbers. Single source of truth behind the `getABTestStats`
+ * query and the automatic winner, so the two stay in one place.
  */
 async function loadAbTestStats(
 	ctx: QueryCtx,
 	campaignId: Id<'campaigns'>
-): Promise<{
-	variantA: ReturnType<typeof computeAbVariantStats>;
-	variantB: ReturnType<typeof computeAbVariantStats>;
-}> {
-	const [variantASends, variantBSends] = await Promise.all([
-		ctx.db
-			.query('emailSends')
-			.withIndex('by_campaign_and_variant', (q) =>
-				q.eq('campaignId', campaignId).eq('abVariant', 'A')
-			)
-			.take(AB_VARIANT_SCAN_LIMIT),
-		ctx.db
-			.query('emailSends')
-			.withIndex('by_campaign_and_variant', (q) =>
-				q.eq('campaignId', campaignId).eq('abVariant', 'B')
-			)
-			.take(AB_VARIANT_SCAN_LIMIT),
+): Promise<{ variantA: AbVariantStats; variantB: AbVariantStats }> {
+	const counters = await summarizeCampaignStats(ctx.db, campaignId);
+	const [variantA, variantB] = await Promise.all([
+		loadAbVariantStats(ctx, campaignId, counters, 'A'),
+		loadAbVariantStats(ctx, campaignId, counters, 'B'),
 	]);
-
-	return {
-		variantA: computeAbVariantStats(variantASends),
-		variantB: computeAbVariantStats(variantBSends),
-	};
+	return { variantA, variantB };
 }
 
 // Mutation to enable A/B testing on a campaign. Auth + validation shell;
@@ -266,8 +295,8 @@ export const getAbTestWinnerInputs = internalQuery({
 		// Nobody is left to get the winner once the rest was cancelled.
 		if (campaign.sendCancel) return null;
 
-		// Shared bounded load + reduce (same index, limit, and stat math as
-		// getABTestStats) so the winner decision can't drift from the report.
+		// The same load as getABTestStats, so the winner decision can't drift from
+		// the report.
 		const { variantA, variantB } = await loadAbTestStats(ctx, args.campaignId);
 
 		return {
@@ -338,9 +367,6 @@ export const getABTestStats = campaignsQuery({
 			return null;
 		}
 
-		// Load + reduce both variants (shared helper: bounded load,
-		// timestamp-based counts, delivered denominator — consistent with the
-		// main campaign report and the analytics HTTP surface).
 		const { variantA, variantB } = await loadAbTestStats(ctx, args.campaignId);
 
 		return {
