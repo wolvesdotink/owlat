@@ -94,7 +94,6 @@ export {
 export {
 	getBlockCompatibility,
 	getPropertyCompatibility,
-	getAudienceReach,
 	scoreBlockCompatibility,
 	featuresFor,
 	propertiesFor,

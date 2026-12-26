@@ -4,9 +4,10 @@ import { CheckIcon, CloseIcon } from '@coolicons/vue';
 import type { EmailClient } from '../../types';
 import { emailClientGroups, popularClients } from '../../data/clients';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
+import { formatOpenShare, openSharesSource } from '../../openShares';
 import { getIcon } from './clientIcon';
 
-const { t } = useBuilderI18n();
+const { t, locale } = useBuilderI18n();
 
 defineProps<{
 	selectedClient: EmailClient | null;
@@ -81,7 +82,10 @@ function selectClient(client: EmailClient | null) {
 			<div v-for="group in emailClientGroups" :key="group.family" class="ep-client-group">
 				<div class="ep-client-group-name">
 					<component :is="getIcon(group.icon)" class="ep-client-group-icon" />
-					{{ group.name }}
+					<span class="ep-client-group-label">{{ group.name }}</span>
+					<span v-if="group.openShare > 0" class="ep-client-group-share">
+						{{ formatOpenShare(group.openShare, locale) }}
+					</span>
 				</div>
 				<div class="ep-client-list">
 					<button
@@ -95,13 +99,13 @@ function selectClient(client: EmailClient | null) {
 					>
 						<component :is="getIcon(client.icon)" class="ep-client-item-icon" />
 						<span class="ep-client-item-name">{{ client.name }}</span>
-						<span v-if="client.marketShare" class="ep-client-item-share">
-							{{ client.marketShare }}%
-						</span>
 						<CheckIcon v-if="selectedClient?.id === client.id" class="ep-client-check" />
 					</button>
 				</div>
 			</div>
+			<p class="ep-client-share-note">
+				{{ t('builder.preview.clients.openShare', openSharesSource(locale)) }}
+			</p>
 		</div>
 	</div>
 </template>
@@ -214,6 +218,24 @@ function selectClient(client: EmailClient | null) {
 .ep-client-group-icon {
 	width: 14px;
 	height: 14px;
+	color: var(--ep-text-tertiary);
+}
+
+.ep-client-group-label {
+	flex: 1;
+}
+
+.ep-client-group-share {
+	font-size: 11px;
+	font-weight: 400;
+	color: var(--ep-text-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.ep-client-share-note {
+	margin: 12px 0 0;
+	font-size: 11px;
+	line-height: 1.4;
 	color: var(--ep-text-tertiary);
 }
 

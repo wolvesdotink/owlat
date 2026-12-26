@@ -7,7 +7,7 @@ import type {
 	SupportCode,
 } from '../types';
 import { useCanIEmail } from './useCanIEmail';
-import { emailClients, canIEmailFamilyMap, getCanIEmailPlatformCandidates } from '../data/clients';
+import { emailClients } from '../data/clients';
 
 /**
  * CSS properties and their caniemail feature slugs
@@ -203,7 +203,6 @@ export function useCompatibilityAnalysis(): {
 	report: Ref<CompatibilityReport | null>;
 	error: Ref<Error | null>;
 	issues: ComputedRef<CompatibilityIssue[]>;
-	score: ComputedRef<number>;
 	analyzeHtml: (html: string, options?: AnalysisOptions) => Promise<CompatibilityReport | null>;
 	cancelAnalysis: () => void;
 	getClientSupport: (feature: CanIEmailFeature, client: EmailClient) => SupportCode | null;
@@ -226,17 +225,13 @@ export function useCompatibilityAnalysis(): {
 	let generation = 0;
 
 	const issues = computed(() => report.value?.issues ?? []);
-	const score = computed(() => report.value?.score ?? 100);
 
 	/**
 	 * Get support level for a feature on a specific client
 	 */
 	function getClientSupport(feature: CanIEmailFeature, client: EmailClient): SupportCode | null {
-		const canIEmailFamilies = canIEmailFamilyMap[client.family] ?? [client.family];
-		const canIEmailPlatforms = getCanIEmailPlatformCandidates(client.id, client.platform);
-
-		for (const family of canIEmailFamilies) {
-			const support = getFeatureSupport(feature, family, canIEmailPlatforms);
+		for (const [family, platform] of client.canIEmail) {
+			const support = getFeatureSupport(feature, family, platform);
 			if (support !== null) {
 				return support;
 			}
@@ -439,18 +434,7 @@ export function useCompatibilityAnalysis(): {
 				}
 			}
 
-			// Calculate compatibility score
-			const errorCount = foundIssues.filter((i) => i.severity === 'error').length;
-			const warningCount = foundIssues.filter((i) => i.severity === 'warning').length;
-			const infoCount = foundIssues.filter((i) => i.severity === 'info').length;
-
-			const calculatedScore = Math.max(
-				0,
-				100 - errorCount * 20 - warningCount * 10 - infoCount * 2
-			);
-
 			const newReport: CompatibilityReport = {
-				score: calculatedScore,
 				issues: foundIssues.sort((a, b) => {
 					const severityOrder = { error: 0, warning: 1, info: 2 };
 					return severityOrder[a.severity] - severityOrder[b.severity];
@@ -474,7 +458,6 @@ export function useCompatibilityAnalysis(): {
 		report,
 		error,
 		issues,
-		score,
 		analyzeHtml,
 		cancelAnalysis,
 		getClientSupport,

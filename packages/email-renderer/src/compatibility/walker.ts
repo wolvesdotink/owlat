@@ -1,6 +1,6 @@
 /**
  * Compatibility walker — gathers Feature compatibility and Property compatibility
- * from every registered Block module to drive scoring and audience-reach math.
+ * from every registered Block module to drive scoring.
  *
  * Mirrors the HTML/plaintext walker pattern: thin dispatcher, per-module data
  * ownership. scoring.ts reads through it.

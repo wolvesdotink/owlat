@@ -91,7 +91,7 @@ describe('EmailPreviewer — Compatibility tab states', () => {
 		respond();
 		await flushPromises();
 		expect(tab().find('[role="status"]').exists()).toBe(false);
-		expect(tab().find('.ep-compat-score').text()).toContain('Gmail (Web)');
+		expect(tab().find('.ep-compat-title').text()).toContain('Gmail (Web)');
 		expect(tab().text()).toContain('css-display-grid');
 
 		await select(null);
@@ -128,10 +128,10 @@ describe('EmailPreviewer — Compatibility tab states', () => {
 		expect(tab().find('[role="status"]').text()).toBe('Checking compatibility with Gmail (Web)…');
 		respond();
 		await flushPromises();
-		expect(tab().find('.ep-compat-score').text()).toContain('Gmail (Web)');
+		expect(tab().find('.ep-compat-title').text()).toContain('Gmail (Web)');
 
 		await select(client('outlook-windows'));
-		expect(tab().find('.ep-compat-score').exists()).toBe(false);
+		expect(tab().find('.ep-compat-title').exists()).toBe(false);
 		expect(tab().text()).toBe('Refresh the preview to check compatibility with Outlook (Windows).');
 	});
 });

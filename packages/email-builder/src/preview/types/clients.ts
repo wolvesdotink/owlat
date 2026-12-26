@@ -1,36 +1,11 @@
 /**
- * Email client definitions and metadata
+ * What the previewer adds to the mail clients of `@owlat/shared/compatibility`.
  */
 
-export type EmailClientFamily =
-	| 'gmail'
-	| 'outlook'
-	| 'apple-mail'
-	| 'yahoo'
-	| 'thunderbird'
-	| 'samsung-email'
-	| 'protonmail'
-	| 'hey'
-	| 'fastmail'
-	| 'aol';
+import type { EmailClientFamily, EmailClientInfo } from '@owlat/shared/compatibility';
 
-export type EmailPlatform =
-	| 'desktop-webmail'
-	| 'desktop-app'
-	| 'ios'
-	| 'android'
-	| 'windows'
-	| 'macos';
-
-export interface EmailClient {
-	id: string;
-	family: EmailClientFamily;
-	platform: EmailPlatform;
-	name: string;
+export interface EmailClient extends EmailClientInfo {
 	icon: string;
-	marketShare?: number;
-	renderingEngine?: string;
-	quirks?: string[];
 }
 
 export interface EmailClientGroup {
@@ -38,6 +13,8 @@ export interface EmailClientGroup {
 	name: string;
 	icon: string;
 	clients: EmailClient[];
+	/** Percent of email opens in the whole family; 0 without a published figure. */
+	openShare: number;
 }
 
 export interface DevicePreset {

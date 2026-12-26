@@ -42,6 +42,17 @@ describe('ClientSelector', () => {
 		expect(w.find('.ep-dropdown-clients').exists()).toBe(false);
 	});
 
+	it('lists every client, with one share of opens per family and its source', async () => {
+		const w = mountSelector();
+		await buttons(w)[0]!.trigger('click');
+		const listed = w.findAll('.ep-client-item').map((item) => item.text());
+		expect(listed.sort()).toEqual(emailClients.map((client) => client.name).sort());
+		const groups = w.findAll('.ep-client-group-name').map((group) => group.text());
+		expect(groups.find((text) => text.startsWith('Outlook'))).toMatch(/3\.8%$/);
+		expect(groups).toContain('ProtonMail');
+		expect(w.find('.ep-client-share-note').text()).toContain('Litmus, October 2026');
+	});
+
 	it('marks the selected client and clears it', async () => {
 		const gmail = emailClients.find((c) => c.id === 'gmail-webmail')!;
 		const w = mountSelector(gmail);
