@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
  * The transactional editor's send options below the canvas. The unsubscribe
- * footer is part of the draft and saves with it. The rest leave what the email
- * says alone, so they apply at once, also while the email is published: which
- * variables a caller may leave out (`transactional/sendOptions.ts`
- * `setVariableOptional`), each variable's example value for the preview and
- * test sends (`setVariableExample`), and whether the template is held to the
- * per-recipient send limit (`setRecipientCapExempt`).
+ * footer and the dark mode choice are part of the draft and save with it. The
+ * rest leave what the email says alone, so they apply at once, also while the
+ * email is published: which variables a caller may leave out
+ * (`transactional/sendOptions.ts` `setVariableOptional`), each variable's
+ * example value for the preview and test sends (`setVariableExample`), and
+ * whether the template is held to the per-recipient send limit
+ * (`setRecipientCapExempt`).
  */
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
@@ -30,6 +31,7 @@ const props = defineProps<{
 }>();
 
 const showUnsubscribe = defineModel<boolean>('showUnsubscribe', { required: true });
+const isLightOnly = defineModel<boolean | null>('isLightOnly', { required: true });
 
 const { t } = useI18n();
 const { isAdmin: canManage } = usePermissions();
@@ -78,6 +80,10 @@ async function toggleExempt(isExempt: boolean) {
 				:label="t('dashboard.send.transactional.detail.edit.unsubscribe.title')"
 				class="shrink-0"
 			/>
+		</div>
+
+		<div class="mt-3 rounded-lg shadow-surface-1 bg-bg-elevated px-10 py-5">
+			<LazyEmailLightOnlySelect v-model="isLightOnly" />
 		</div>
 
 		<section

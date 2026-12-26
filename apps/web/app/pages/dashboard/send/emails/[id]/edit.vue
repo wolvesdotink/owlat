@@ -9,6 +9,7 @@ import {
 import { api } from '@owlat/api';
 import { plainClone } from '@owlat/email-builder/plain-clone';
 import { campaignReturnTarget } from '~/lib/campaignCompose';
+import { emailThemeWithChoice } from '~/composables/useEmailTheme';
 import type { PresendSource } from '~/composables/usePresendChecks';
 import { useRecordPaletteObjectOpen } from '~/composables/useCommandPaletteObjectRecents';
 import { ArrowLeftIcon, CircleWarningIcon, ListChecklistIcon, TranslateIcon } from '@coolicons/vue';
@@ -125,7 +126,11 @@ const {
 				translations: base.source?.translations,
 				revision: base.revision,
 			},
-			renderOptions: { organization: renderSettings.value, variableType: 'personalization' },
+			renderOptions: {
+				organization: renderSettings.value,
+				variableType: 'personalization',
+				isLightOnly: base.source?.isLightOnly,
+			},
 			commit: async (payload) =>
 				(
 					await commitTemplate(
@@ -186,6 +191,7 @@ function checkEmail() {
 			variableType: 'personalization',
 			language: template.value?.defaultLanguage,
 			previewText: template.value?.previewText,
+			isLightOnly: template.value?.isLightOnly,
 		}),
 		blocks: snapshot,
 		subject: subject.value,
@@ -330,7 +336,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 						:variables="variables"
 						:config="{
 							variableType: 'personalization',
-							theme: emailTheme,
+							theme: emailThemeWithChoice(emailTheme, template?.isLightOnly),
 							assetBaseUrl: renderSettings.assetBaseUrl,
 							brand,
 							showMandatoryUnsubscribeFooter: true,
@@ -370,6 +376,7 @@ const { isPublished, isChangingPublication, togglePublication } = useTemplatePub
 								:template-id="templateId"
 								:has-unsaved-changes="hasChanges"
 								:language="template?.defaultLanguage"
+								:is-light-only="template?.isLightOnly ?? null"
 								:autosaves="isDraft && !!drafts"
 								:read-current="readCurrentState"
 								@restore="handleRestoreVersion"

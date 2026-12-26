@@ -53,10 +53,12 @@ function mountOptions(
 			optionalVariables: props.optionalVariables ?? [],
 			isRecipientCapExempt: props.isRecipientCapExempt ?? false,
 			showUnsubscribe: false,
+			isLightOnly: null,
 		},
 		global: {
 			plugins: [createTestI18n()],
 			stubs: {
+				LazyEmailLightOnlySelect: true,
 				LazyTransactionalVariableExampleDialog: {
 					props: ['variable'],
 					template: '<div data-testid="example-dialog">{{ variable.key }}</div>',

@@ -42,6 +42,60 @@ const seedTemplate = (t: TestConvex<typeof schema>, overrides: Record<string, un
 		)
 	);
 
+/** Whether stored HTML carries dark-mode styles. */
+const hasDarkStyles = (html: string | undefined) => html!.includes('prefers-color-scheme');
+
+describe('light-only emails', () => {
+	const kit = (t: TestConvex<typeof schema>, isLightOnly: boolean) =>
+		t.run((ctx) =>
+			ctx.db.insert('instanceSettings', { brandKit: { isLightOnly }, createdAt: 1, updatedAt: 1 })
+		);
+
+	it('follow the brand kit until the email chooses, and again once it stops', async () => {
+		const t = convexTest(schema, modules);
+		await kit(t, true);
+		const templateId = await seedTemplate(t);
+		const saved = async (args: { subject?: string; isLightOnly?: boolean | null }) => {
+			await t.mutation(api.emailTemplates.emails.update, { templateId, ...args });
+			return (await t.run((ctx) => ctx.db.get(templateId)))!;
+		};
+		expect(hasDarkStyles((await saved({ subject: 'Hello' })).htmlContent)).toBe(false);
+		expect(hasDarkStyles((await saved({ isLightOnly: false })).htmlContent)).toBe(true);
+		// Another edit keeps the choice.
+		expect(hasDarkStyles((await saved({ subject: 'Hi' })).htmlContent)).toBe(true);
+		const followed = await saved({ isLightOnly: null });
+		expect('isLightOnly' in followed).toBe(false);
+		expect(hasDarkStyles(followed.htmlContent)).toBe(false);
+	});
+
+	it('keep the choice through a translation write and a publish', async () => {
+		const t = convexTest(schema, modules);
+		const id = await t.run((ctx) =>
+			ctx.db.insert(
+				'transactionalEmails',
+				createTestTransactionalEmail({
+					status: 'draft',
+					content: blocksJson('<p>Stored body</p>'),
+					isLightOnly: true,
+					defaultLanguage: 'en',
+					supportedLanguages: ['en'],
+				})
+			)
+		);
+		await t.mutation(api.transactional.emails.update, {
+			id,
+			supportedLanguages: ['en', 'de'],
+			translations: JSON.stringify({ de: { subject: 'Hallo', blocks: {} } }),
+		});
+		await t.mutation(api.transactional.emails.publish, { id });
+		const row = (await t.run((ctx) => ctx.db.get(id)))!;
+		expect(row.status).toBe('published');
+		expect(hasDarkStyles(row.htmlContent)).toBe(false);
+		expect(row.htmlTranslations).toContain('light only');
+		expect(hasDarkStyles(row.htmlTranslations)).toBe(false);
+	});
+});
+
 describe('email template saves', () => {
 	it('stores the server render of the sanitized blocks, not the client HTML', async () => {
 		const t = convexTest(schema, modules);

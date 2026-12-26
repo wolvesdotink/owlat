@@ -29,6 +29,11 @@ interface Props {
 	subject: string;
 	/** Omitted, the server takes the email's stored preview text. */
 	previewText?: string;
+	/**
+	 * Light only or with dark styles, as the editor has it (`null` follows the
+	 * brand kit). Omitted, the server takes the email's stored choice.
+	 */
+	isLightOnly?: boolean | null;
 	/** The author's own text/plain body ('' sends the generated one). */
 	plainTextOverride?: string;
 	templateId?: Id<'emailTemplates'> | null;
@@ -52,6 +57,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+	// Without this, Vue turns an omitted boolean prop into `false`, a choice.
+	isLightOnly: undefined,
 	variables: () => [],
 	variableValues: () => ({}),
 	dataVariableSchema: () => [],
@@ -178,6 +185,7 @@ const handleSend = async () => {
 			content: JSON.stringify(props.blocks),
 			subject: props.subject,
 			previewText: props.previewText,
+			isLightOnly: props.isLightOnly,
 			plainTextOverride: props.plainTextOverride,
 			testEmails: validEmails,
 			fromEmail: fromEmail.value,

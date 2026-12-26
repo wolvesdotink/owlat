@@ -44,6 +44,11 @@ export interface RenderRequest {
 	dataVariables?: Record<string, DataVariableValue>;
 	/** `true` also answers `darkHtml`. */
 	darkMode?: boolean;
+	/**
+	 * `true` renders without dark-mode styles, `false` with them; left out or
+	 * `null`, as the brand kit's `isLightOnly` says.
+	 */
+	isLightOnly?: boolean | null;
 }
 
 /** The error a send would answer with, as its error body carries it. */

@@ -533,6 +533,21 @@ describe('latest send', () => {
 		expect(rows.filter((row) => row.trigger === 'send')).toHaveLength(2);
 	});
 
+	it('keeps a new send snapshot when only the light-only choice changed', async () => {
+		const t = convexTest(schema, modules);
+		const templateId = await seedTemplate(t);
+		await send(t, templateId);
+		await t.run(async (ctx) => ctx.db.patch(templateId, { isLightOnly: true }));
+		const latest = () => t.query(api.emailTemplates.versions.latestSend, { templateId });
+		expect((await latest())?.unchanged).toBe(false);
+		await send(t, templateId);
+		expect((await latest())?.unchanged).toBe(true);
+		const snapshot = await t.query(api.emailTemplates.versions.get, {
+			versionId: (await latest())!.version._id,
+		});
+		expect(snapshot.isLightOnly).toBe(true);
+	});
+
 	it('is null once retention evicted the send snapshot', async () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t);
