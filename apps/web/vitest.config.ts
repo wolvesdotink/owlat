@@ -19,6 +19,7 @@ export default defineConfig({
 			// report); the browser scenarios themselves run only through
 			// `perf:scenarios`, never in this suite.
 			'perf/**/__tests__/**/*.test.ts',
+			'scripts/**/__tests__/**/*.test.ts',
 		],
 		// The real-browser component tests run only through vitest.browser.config.ts
 		// (`test:browser`); in happy-dom they would measure a layout that is not there.
