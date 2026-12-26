@@ -77,6 +77,19 @@ describe('renderPlainText — links', () => {
 		expect(out).toBe('https://owlat.dev');
 	});
 
+	it('collapses a link whose label is the url when both hold an escaped ampersand', () => {
+		const out = renderPlainText([
+			text(
+				'<a href="https://owlat.dev/?a=1&amp;b=2">https://owlat.dev/?a=1&amp;b=2</a> or ' +
+					'<a href="mailto:r&amp;d@owlat.dev">r&amp;d@owlat.dev</a> or ' +
+					'<a href="https://owlat.dev/?a=1&amp;b=2">our site</a>'
+			),
+		]);
+		expect(out).toBe(
+			'https://owlat.dev/?a=1&b=2 or r&d@owlat.dev or our site (https://owlat.dev/?a=1&b=2)'
+		);
+	});
+
 	it('collapses a mailto link labelled with its own address', () => {
 		const out = renderPlainText([text('<a href="mailto:hi@owlat.dev">hi@owlat.dev</a>')]);
 		expect(out).toBe('hi@owlat.dev');

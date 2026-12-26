@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 43 since dark mode recolours any element with a text colour of its own', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(43);
+	it('is 44 since the text part names a link with an ampersand once', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(44);
 	});
 });
 

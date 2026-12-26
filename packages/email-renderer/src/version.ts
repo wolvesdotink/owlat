@@ -178,5 +178,7 @@
  *      as a list item, a bold word, a quote or a `<font>`, unless it paints a
  *      background. Such parts of a link take the link colour, and the words in a
  *      `<mark>` keep theirs. In light mode every email is unchanged.
+ *   44  The text part names the address of a link once when the link's text is
+ *      that address and holds an `&`. The HTML is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 43;
+export const EMAIL_RENDERER_VERSION = 44;
