@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { EditorBlock, ListBlockContent } from '@owlat/shared';
-import { stripHtml } from '../../helpers/text';
+import { longWordStyles, stripHtml } from '../../helpers/text';
 import { diffEmails } from '../../diff';
 import { renderPlainText } from '../../plaintext';
 
@@ -35,6 +35,43 @@ describe('stripHtml (renderer text part)', () => {
 
 	it('leaves no trailing blanks and no run of blank lines', () => {
 		expect(stripHtml('<p>One &nbsp;</p>\n\n<p>Two \t</p>')).toBe('One\n\nTwo');
+	});
+});
+
+describe('longWordStyles', () => {
+	const breaks = (text: string, fontSize = 16) => longWordStyles(text, fontSize).length > 0;
+
+	it('lets a long address or token break', () => {
+		expect(longWordStyles('Open https://example.com/reset now', 16)).toEqual([
+			'word-break:break-word',
+			'word-wrap:anywhere',
+		]);
+		expect(breaks('firstname.lastname@example.com')).toBe(true);
+		expect(breaks('a1b2c3d4e5f6a1b2c3d4e5f6')).toBe(true);
+		expect(breaks('order-20261226-123456789012')).toBe(true);
+	});
+
+	it('lets a word break only when it is too wide for half a phone', () => {
+		expect(breaks('„Datenschutzbestimmungen“, bitte.')).toBe(false);
+		expect(breaks('Datenschutzbestimmungen', 32)).toBe(true);
+		expect(breaks('Donaudampfschifffahrtsgesellschaft')).toBe(true);
+	});
+
+	it('leaves text alone that has places to break', () => {
+		expect(breaks('')).toBe(false);
+		expect(breaks('a short text of many words that is long in total')).toBe(false);
+		expect(breaks('Rindfleischetikettierungs-Überwachungsaufgaben')).toBe(false);
+		expect(breaks('私達は毎日新しいメールを送信して顧客に最新情報を届けています。')).toBe(false);
+	});
+
+	it('does not count a placeholder, whose value may be short', () => {
+		expect(breaks('Hi {{contact.properties.firstName}},')).toBe(false);
+		expect(breaks('https://example.com/reset/{{token}}')).toBe(true);
+	});
+
+	it('takes time in proportion to the text', () => {
+		expect(breaks('{{'.repeat(100_000))).toBe(true);
+		expect(breaks(`a${'.'.repeat(200_000)}`)).toBe(true);
 	});
 });
 

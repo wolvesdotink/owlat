@@ -11,7 +11,7 @@ import { fullSupport, type EmailTheme, type TextBlockContent } from '@owlat/shar
 import { POSTAL_ADDRESS_BLOCK_ATTRIBUTE } from '@owlat/shared/brandKitBlocks';
 import type { BlockModule, Placement } from '../_module';
 import { transformHtmlLinks } from '../../helpers/linkTransform';
-import { stripHtml, extractLinks, underlineHeading } from '../../helpers/text';
+import { extractLinks, longWordStyles, stripHtml, underlineHeading } from '../../helpers/text';
 import { renderAuthorHtml } from '../../helpers/authorHtml';
 import { escapeCss } from '../../sanitize';
 import { checkShape, isString, isNumber, isOneOf } from '../../helpers/validation';
@@ -50,9 +50,10 @@ const baseStyles = (
 	includeMsoRule: boolean,
 	alignAllValues: boolean
 ): string[] => {
+	const fontSize = px(content.fontSize, DEFAULT_FONT_SIZE);
 	const lineHeight = px(content.lineHeight, DEFAULT_LINE_HEIGHT);
 	const styles: string[] = [
-		`font-size:${px(content.fontSize, DEFAULT_FONT_SIZE)}px`,
+		`font-size:${fontSize}px`,
 		`color:${escapeCss(content.textColor)}`,
 		`line-height:${lineHeight}`,
 	];
@@ -74,7 +75,7 @@ const baseStyles = (
 		styles.push(`text-transform:${escapeCss(content.textTransform)}`);
 	if (content.textDecoration && content.textDecoration !== 'none')
 		styles.push(`text-decoration:${escapeCss(content.textDecoration)}`);
-	return styles;
+	return styles.concat(longWordStyles(stripHtml(content.html), fontSize));
 };
 
 /** The marker the send-time footer reads to skip its own copy of the address. */

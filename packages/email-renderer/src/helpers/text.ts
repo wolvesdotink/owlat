@@ -57,3 +57,32 @@ export const underlineHeading = (text: string, level: string): string => {
 	const width = Math.min(MAX_RULE_WIDTH, Math.max(...text.split('\n').map((line) => line.length)));
 	return `${text}\n${rule.repeat(width)}`;
 };
+
+/**
+ * Text no client breaks by itself. They all do after a hyphen, unless a digit
+ * follows, at a soft hyphen, and anywhere in Thai, Khmer or East Asian text.
+ */
+const UNBROKEN = /(?:[^\s\-\u00ad\u200b\u0e00-\u109f\u1780-\u17ff\u2e80-\uffff]|-(?=\d)){20,}/g;
+
+/** Tells an address, a file name or a token from a word. */
+const HAS_SIGN_OR_DIGIT = /\w\P{L}+\w/u;
+
+/**
+ * The styles that let a long address or word in `text` break where it does not
+ * fit, or none when `text` holds neither.
+ *
+ * Only for such text, because a table may then make a column narrower than the
+ * longest word in it. A column that does not stack grows to hold its words on a
+ * phone, and would break ordinary ones instead. A placeholder does not count,
+ * as its value may be short.
+ *
+ * Yahoo follows `word-wrap` alone, and Safari before 15.4 does not know its
+ * `anywhere`. Gmail and Yahoo do not know the newer name `overflow-wrap`.
+ * Outlook on Windows breaks no word for any of them, so the column grows there.
+ */
+export const longWordStyles = (text: string, fontSize: number): string[] =>
+	(text.replace(/\{\{[^{}]*\}\}/g, '').match(UNBROKEN) ?? []).some(
+		(run) => HAS_SIGN_OR_DIGIT.test(run) || run.length * fontSize >= 480
+	)
+		? ['word-break:break-word', 'word-wrap:anywhere']
+		: [];

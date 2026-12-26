@@ -206,6 +206,19 @@ export const blockDarkColor = (
 };
 
 /**
+ * Takes a gradient away in dark mode, where it would cover the dark background
+ * of its block. Outlook.com drops gradients by itself. The dark preview runs in
+ * a browser that may be in light mode.
+ */
+export const darkFlatBackground = (
+	ctx: Pick<RenderContext, 'darkMode'>
+): { className: string; rule: string } => {
+	const className = 'owlat-dark-flat';
+	const rule = `.${className}{background-image:none!important}`;
+	return { className, rule: ctx.darkMode ? rule : `@media ${PREFERS_DARK_QUERY}{${rule}}` };
+};
+
+/**
  * Real dark mode support via prefers-color-scheme media query.
  * Applied in actual email clients (not the preview toggle).
  *

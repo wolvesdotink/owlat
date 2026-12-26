@@ -14,7 +14,7 @@ import { gradientFallback, gradientToCss } from './gradient';
 import { centredBox, omitFromOutlook } from '../outlook';
 import { MOBILE_ONLY_OPEN } from '../preheader';
 import { escapeAttr, escapeCss } from '../sanitize';
-import { blockDarkColor } from '../styles';
+import { blockDarkColor, darkFlatBackground } from '../styles';
 
 // Re-exported from @owlat/shared so existing renderer call sites keep importing
 // it from here; the implementation is shared with the editor half of the
@@ -162,19 +162,19 @@ export const wrapSection = (
 	const c = block.content as CommonBlockProperties;
 	const isFullWidth = c.fullWidth === true;
 
-	const darkModeVars = getDarkModeVars(block);
-	const tableStyles: string[] = [];
-	if (darkModeVars) tableStyles.push(darkModeVars);
-	if (bgColor) tableStyles.push(`background-color:${bgColor}`);
+	const backgroundStyles: string[] = [];
+	if (bgColor) backgroundStyles.push(`background-color:${bgColor}`);
 	const gradient = c.backgroundGradient;
 	const gradientCss = escapeCss(
 		layout?.gradient ?? (gradient && gradient.stops?.length >= 2 ? gradientToCss(gradient) : '')
 	);
 	if (gradientCss) {
 		const fallback = bgColor ? '' : gradientFallback(block, ctx);
-		if (fallback) tableStyles.push(`background-color:${fallback}`);
-		tableStyles.push(`background:${gradientCss}`);
+		if (fallback) backgroundStyles.push(`background-color:${fallback}`);
+		backgroundStyles.push(`background:${gradientCss}`);
 	}
+	const darkModeVars = getDarkModeVars(block);
+	const tableStyles = [...(darkModeVars ? [darkModeVars] : []), ...backgroundStyles];
 	if (border.width > 0 && border.style !== 'none') {
 		tableStyles.push(
 			`border:${border.width}px ${escapeCss(border.style)} ${escapeCss(border.color)}`
@@ -189,11 +189,16 @@ export const wrapSection = (
 
 	const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
 	// A block with a dark background or text colour is restyled in dark mode,
-	// so only a block with neither keeps its own colours. A full-width block
-	// paints its colour but not its gradient.
-	const paintsBackground = !!(bgColor || backgroundImage) || (!isFullWidth && gradientCss !== '');
+	// so only a block with neither keeps its own colours.
+	const paintsBackground = !!(bgColor || backgroundImage || gradientCss);
 	if (paintsBackground && !c.darkBackgroundColor && !c.darkTextColor) {
 		classes.push(OWN_BACKGROUND_CLASS);
+	}
+	// A section as wide as the content keeps its gradient in dark mode.
+	if (isFullWidth && gradientCss && !backgroundImage && c.darkBackgroundColor) {
+		const { className, rule } = darkFlatBackground(ctx);
+		classes.push(className);
+		if (!ctx.darkColorRules.includes(rule)) ctx.darkColorRules.push(rule);
 	}
 	// With a margin cell around the section, hiding on phones hides that cell,
 	// so the margin goes with the block. Every other class stays on the table
@@ -209,10 +214,7 @@ export const wrapSection = (
 	let section: string;
 	if (isFullWidth) {
 		// Full-width: outer table at 100% width with background, inner content at baseWidth
-		const outerStyles = `${darkModeVars}${[
-			bgColor ? `background-color:${bgColor}` : '',
-			backgroundImage,
-		]
+		const outerStyles = `${darkModeVars}${[...backgroundStyles, backgroundImage]
 			.filter(Boolean)
 			.join(';')}`;
 		const outerBg = outerStyles ? ` style="${outerStyles}"` : '';

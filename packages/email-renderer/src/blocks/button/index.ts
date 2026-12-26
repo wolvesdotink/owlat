@@ -11,6 +11,7 @@ import type { BlockModule, Placement } from '../_module';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { gradientFallbackColor, gradientToCss } from '../../helpers/gradient';
 import { wrapNestedItem } from '../../helpers/table';
+import { longWordStyles } from '../../helpers/text';
 import { getSectionBackground, px as toPx } from '../../helpers/padding';
 import { DEFAULT_BUTTON_FONT_SIZE, outlookButtonShell } from './outlook';
 import { escapeAttr, escapeCss, escapeHtml, sanitizeUrl } from '../../sanitize';
@@ -119,6 +120,7 @@ export const renderButtonContent = (
 	if (letterSpacing) linkStyles.push(`letter-spacing:${letterSpacing}px`);
 	if (content.textTransform && content.textTransform !== 'none')
 		linkStyles.push(`text-transform:${escapeCss(content.textTransform)}`);
+	linkStyles.push(...longWordStyles(String(content.text ?? ''), fontSize));
 
 	const linkStyleStr = linkStyles.filter(Boolean).join(';');
 	// `owlat-button` keeps the label out of the dark-mode link colour, since

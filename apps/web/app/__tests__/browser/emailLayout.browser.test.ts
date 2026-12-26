@@ -97,7 +97,53 @@ const padding = { paddingTop: 12, paddingRight: 16, paddingBottom: 12, paddingLe
 const border = { borderWidth: 2, borderStyle: 'solid', borderColor: '#94a3b8' };
 const box = { ...padding, ...border, backgroundColor: '#e2e8f0' };
 
+/** No client finds a place to break this by itself. */
+const TOKEN = 'a1b2c3d4e5f6'.repeat(5);
+const LONG_ADDRESS = `https://example.com/reset?token=${TOKEN}`;
+
 const CASES: Record<string, LayoutCase> = {
+	'long addresses in columns': {
+		blocks: [
+			columns('A B C', {
+				columns: [
+					[text('A'), text(`Open <a href="https://example.com">${LONG_ADDRESS}</a>`)],
+					[text('B'), text(TOKEN, { blockType: 'h2', fontSize: 28 })],
+					[text('C'), button({ align: 'center', text: LONG_ADDRESS })],
+				],
+			}),
+		],
+		desktop: 'A B C',
+		phone: 'A / B / C',
+		noCalcNarrow: 'A B / C',
+	},
+	'long addresses in columns that do not stack': {
+		blocks: [
+			columns('A B', {
+				mobileStacking: false,
+				columnGap: 24,
+				columnStyles: [box, box],
+				columns: [
+					[text('A'), text(LONG_ADDRESS)],
+					[text('B'), button({ text: LONG_ADDRESS })],
+				],
+			}),
+		],
+		desktop: 'A B',
+	},
+	'long addresses from edge to edge': {
+		blocks: [
+			text(LONG_ADDRESS),
+			text(LONG_ADDRESS, { blockType: 'h1', fontSize: 32 }),
+			button({ align: 'center', text: LONG_ADDRESS }),
+			block('list', { listType: 'numbered', items: ['Short', LONG_ADDRESS] }),
+		],
+	},
+	// On a phone the word fits only because its column takes room from the other,
+	// so it must not look breakable.
+	'a long word in a column that does not stack': {
+		blocks: [columns('Datenschutzbestimmungen B', { mobileStacking: false })],
+		desktop: 'Datenschutzbestimmungen B',
+	},
 	'plain columns': { blocks: [columns('A B')], desktop: 'A B', phone: 'A / B' },
 	'columns with a gap': {
 		blocks: [columns('A B', { columnGap: 24 })],
