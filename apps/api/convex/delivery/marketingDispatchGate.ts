@@ -227,6 +227,28 @@ export function sendingHoldOutcome(input: {
 }
 
 /**
+ * What the worker returns for a refused envelope: the refusal itself, except for
+ * mail of a cancelled campaign that our mail server may have taken without its
+ * answer reaching us. That mail can still arrive, so it is not withdrawn. Asking
+ * the server again would send it if the server does not have it, so the send
+ * waits for the server's events and closes at the delivery deadline.
+ */
+export function refusedOutcome(
+	refusal: MarketingDispatchRefusal,
+	retryState: WorkerRetryState | undefined
+): MarketingDispatchRefusal | Extract<SendWorkerOutcome, { kind: 'awaitingFeedback' }> {
+	if (refusal.reason !== 'campaign_cancelled' || retryState?.acceptanceReconciliation !== true) {
+		return refusal;
+	}
+	return {
+		kind: 'awaitingFeedback',
+		providerType: 'mta',
+		startedAt: retryState.startedAt,
+		retryState,
+	};
+}
+
+/**
  * The address and contact the worker must pass to {@link checkMarketingDispatch}
  * before dispatching `envelope`, or `null` when the envelope is not marketing.
  */

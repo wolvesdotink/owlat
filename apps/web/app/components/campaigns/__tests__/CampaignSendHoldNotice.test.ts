@@ -49,6 +49,8 @@ type Hold =
 			cancelledByName?: string | null;
 			sent?: number;
 			audienceSize?: number;
+			atMailServer?: number;
+			isAtMailServerFloor?: boolean;
 			notSent: { count: number; isComplete: boolean };
 	  };
 
@@ -232,10 +234,12 @@ describe('CampaignSendHoldNotice', () => {
 			'Sent to 1,600 people. Counting how many did not get it.'
 		);
 		// The mail server has more than is read, so there is no total either.
-		const inTransit = render(
-			{ ...cancelled, audienceSize: undefined },
-			{ ...MAIL, atMailServer: 2000, isAtMailServerFloor: true }
-		);
+		const inTransit = render({
+			...cancelled,
+			audienceSize: undefined,
+			atMailServer: 2000,
+			isAtMailServerFloor: true,
+		});
 		expect(inTransit.text()).toContain(
 			'Sent to 1,600 people. 3,000 people did not get it. At least 2,000 more are already at the mail server and still go out.'
 		);

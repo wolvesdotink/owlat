@@ -192,9 +192,12 @@ interface PauseDetail {
 interface CancelDetail {
 	cancelledByName?: string | null;
 	sent?: number;
+	/** What the mail server still has and sends (`unsentMail.ts`). */
+	atMailServer?: number;
+	isAtMailServerFloor?: boolean;
 	/**
 	 * Everyone it was for: sent, failed, still with a mail server, or never reached.
-	 * Absent while the mail server has more than is read.
+	 * Absent while one of these is not fully counted.
 	 */
 	audienceSize?: number;
 }
@@ -202,17 +205,20 @@ interface CancelDetail {
 async function loadCancelDetail(
 	ctx: QueryCtx,
 	campaign: Doc<'campaigns'>,
-	notSent: number,
+	notSent: { count: number; isComplete: boolean },
 	cancelledBy: string
 ): Promise<CancelDetail> {
-	const { atMailServer, isAtMailServerFloor } = await readMailAtServer(ctx, campaign._id);
+	const inTransit = await readMailAtServer(ctx, campaign._id);
 	const sent = campaign.statsSent ?? 0;
 	return {
 		cancelledByName: await loadPersonName(ctx, cancelledBy),
 		sent,
-		...(isAtMailServerFloor
+		...inTransit,
+		...(inTransit.isAtMailServerFloor || !notSent.isComplete
 			? {}
-			: { audienceSize: sent + (campaign.statsFailed ?? 0) + atMailServer + notSent }),
+			: {
+					audienceSize: sent + (campaign.statsFailed ?? 0) + inTransit.atMailServer + notSent.count,
+				}),
 	};
 }
 
@@ -245,7 +251,7 @@ export const getCampaignSendHold = campaignsQuery({
 			const { cancelledBy } = campaign.sendCancel;
 			return {
 				...hold,
-				...(await loadCancelDetail(ctx, campaign, hold.notSent.count, cancelledBy)),
+				...(await loadCancelDetail(ctx, campaign, hold.notSent, cancelledBy)),
 			};
 		}
 		if (hold?.kind !== 'paused') return hold;

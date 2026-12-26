@@ -130,14 +130,10 @@ const { data: sendHold } = useConvexQuery(api.campaigns.sendHold.getCampaignSend
 	campaignId: campaignId.value,
 }));
 
-// How much of a paused campaign has left and how much waits, and what a mail
-// server still has after a cancel. Not asked during a send, when it would re-read
-// the queue on every mail.
+// How much of a paused campaign has left and how much waits. Asked only while
+// it is paused: during a send it would re-read the queue on every mail.
 const { data: unsentMail } = useConvexQuery(api.campaigns.sendPause.getUnsentMail, () =>
-	sendHold.value?.kind === 'paused' ||
-	(sendHold.value?.kind === 'cancelled' && campaign.value?.status === 'sending')
-		? { campaignId: campaignId.value }
-		: 'skip'
+	sendHold.value?.kind === 'paused' ? { campaignId: campaignId.value } : 'skip'
 );
 
 // Fetch opens timeline

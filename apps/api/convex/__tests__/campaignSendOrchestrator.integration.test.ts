@@ -2279,6 +2279,8 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 					cancelledByName: null,
 					sent: 2,
 					audienceSize: 6,
+					atMailServer: 0,
+					isAtMailServerFloor: false,
 					notSent: { count: 4, isComplete: true },
 				};
 				expect(await report()).toEqual(cancelled);
@@ -2381,8 +2383,9 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				const notSent = async () =>
 					(await t.query(api.campaigns.sendHold.getCampaignSendHold, { campaignId })) as unknown;
 				// The tried one may still arrive, so nobody can say yet that it did not.
-				const counted = { audienceSize: 5, notSent: { count: 4, isComplete: false } };
+				const counted = { atMailServer: 1, notSent: { count: 4, isComplete: false } };
 				expect(await notSent()).toMatchObject(counted);
+				expect(await notSent()).not.toHaveProperty('audienceSize');
 				await withdrawQueue(t, campaignId);
 				expect((await campaignOf(t, campaignId)).status).toBe('sending');
 				expect(await notSent()).toMatchObject(counted);
@@ -2395,7 +2398,10 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				await settle(attempted!);
 				expect((await campaignOf(t, campaignId)).status).toBe('sent');
 				expect(await statuses(t)).toEqual([...Array(4).fill('cancelled'), 'sent', 'sent']);
-				expect(await notSent()).toMatchObject({ notSent: { count: 4, isComplete: true } });
+				expect(await notSent()).toMatchObject({
+					atMailServer: 0,
+					notSent: { count: 4, isComplete: true },
+				});
 			});
 
 			it('sends no winner of an A/B test, and still counts whom the test never reached', async () => {

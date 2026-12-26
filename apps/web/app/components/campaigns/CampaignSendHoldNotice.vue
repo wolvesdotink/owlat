@@ -28,7 +28,7 @@ type UnsentMail = FunctionReturnType<typeof api.campaigns.sendPause.getUnsentMai
 
 const props = defineProps<{
 	hold: SendHold | null | undefined;
-	/** What of a paused or cancelled campaign has left and what waits; absent while it loads. */
+	/** What of a paused campaign has left and what waits; absent while it loads. */
 	unsentMail?: UnsentMail;
 	isResuming?: boolean;
 	isCancelling?: boolean;
@@ -76,37 +76,45 @@ function pausedCounts(): string | null {
 	if (!mail || !waiting.value) return null;
 	const { count, isFloor } = waiting.value;
 	const numbers = { sent: formatNumber(mail.sent), waiting: formatNumber(count) };
-	if (!isFloor) return withMailInTransit(t(`${prefix}.pausedCounts`, numbers));
-	return withMailInTransit(
-		t(count === 0 ? `${prefix}.pausedCounting` : `${prefix}.pausedCountsAtLeast`, numbers)
-	);
+	const floorKey = count === 0 ? 'pausedCounting' : 'pausedCountsAtLeast';
+	const counts = t(`${prefix}.${isFloor ? floorKey : 'pausedCounts'}`, numbers);
+	return withMailInTransit(counts, mail, 'pausedInTransit');
 }
 
-function cancelledCounts({ sent = 0, audienceSize, notSent }: CancelledHold): string {
+function cancelledCounts(hold: CancelledHold): string {
+	const { sent = 0, audienceSize, notSent } = hold;
 	const { count, isComplete } = notSent;
 	const numbers = { sent: formatNumber(sent), count: formatNumber(count) };
-	const inTransit = `${prefix}.cancelledInTransit`;
+	let counts: string;
 	if (!isComplete) {
-		const key = count === 0 ? 'cancelledCounting' : 'cancelledCountsAtLeast';
-		return withMailInTransit(t(`${prefix}.${key}`, numbers), inTransit);
+		counts = t(
+			`${prefix}.${count === 0 ? 'cancelledCounting' : 'cancelledCountsAtLeast'}`,
+			numbers
+		);
+	} else if (audienceSize === undefined) {
+		counts = t(`${prefix}.cancelledCountsOnly`, numbers, count);
+	} else {
+		const total = formatNumber(audienceSize);
+		counts = t(`${prefix}.cancelledCounts`, { ...numbers, total }, count);
 	}
-	const counts =
-		audienceSize === undefined
-			? t(`${prefix}.cancelledCountsOnly`, numbers, count)
-			: t(`${prefix}.cancelledCounts`, { ...numbers, total: formatNumber(audienceSize) }, count);
-	return withMailInTransit(counts, inTransit);
+	return withMailInTransit(counts, hold, 'cancelledInTransit');
 }
 
-/** `key`: the sentence about mail a mail server has; with `AtLeast` appended, its floor. */
-function withMailInTransit(counts: string, key = `${prefix}.pausedInTransit`): string {
-	const mail = props.unsentMail;
-	if (!mail || mail.atMailServer === 0) return counts;
-	const atMailServer = t(
-		mail.isAtMailServerFloor ? `${key}AtLeast` : key,
-		{ count: formatNumber(mail.atMailServer) },
-		mail.atMailServer
+function withMailInTransit(
+	counts: string,
+	{
+		atMailServer = 0,
+		isAtMailServerFloor,
+	}: { atMailServer?: number; isAtMailServerFloor?: boolean },
+	key: 'pausedInTransit' | 'cancelledInTransit'
+): string {
+	if (atMailServer === 0) return counts;
+	const inTransit = t(
+		`${prefix}.${isAtMailServerFloor ? `${key}AtLeast` : key}`,
+		{ count: formatNumber(atMailServer) },
+		atMailServer
 	);
-	return `${counts} ${atMailServer}`;
+	return `${counts} ${inTransit}`;
 }
 
 const copy = computed(() => {

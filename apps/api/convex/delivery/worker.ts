@@ -30,6 +30,7 @@ import {
 import { sendWorkerOutcomeValidator, type SendWorkerOutcome } from './workerOutcome';
 import {
 	marketingDispatchRecipient,
+	refusedOutcome,
 	sendingHoldOutcome,
 	transactionalDispatchRecipient,
 	type MarketingDispatchVerdict,
@@ -385,7 +386,7 @@ export const sendSingleEmail = internalAction({
 				internal.delivery.marketingDispatchGate.checkMarketingDispatch,
 				gateRecipient
 			);
-			if (verdict?.kind === 'suppressed') return verdict;
+			if (verdict?.kind === 'suppressed') return refusedOutcome(verdict, retryState);
 			if (verdict?.kind === 'held') {
 				return sendingHoldOutcome({
 					hold: verdict.hold,
