@@ -669,6 +669,7 @@ import type * as delivery_unsubscribeOutcome from "../delivery/unsubscribeOutcom
 import type * as delivery_unsubscribeQueries from "../delivery/unsubscribeQueries.js";
 import type * as delivery_warmingCapacity from "../delivery/warmingCapacity.js";
 import type * as delivery_warmingSync from "../delivery/warmingSync.js";
+import type * as delivery_warmupWait from "../delivery/warmupWait.js";
 import type * as delivery_worker from "../delivery/worker.js";
 import type * as delivery_workerEnvelope from "../delivery/workerEnvelope.js";
 import type * as delivery_workerOutcome from "../delivery/workerOutcome.js";
@@ -2941,6 +2942,7 @@ declare const fullApi: ApiFromModules<{
 	"delivery/unsubscribeQueries": typeof delivery_unsubscribeQueries;
 	"delivery/warmingCapacity": typeof delivery_warmingCapacity;
 	"delivery/warmingSync": typeof delivery_warmingSync;
+	"delivery/warmupWait": typeof delivery_warmupWait;
 	"delivery/worker": typeof delivery_worker;
 	"delivery/workerEnvelope": typeof delivery_workerEnvelope;
 	"delivery/workerOutcome": typeof delivery_workerOutcome;

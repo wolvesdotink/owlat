@@ -50,6 +50,7 @@ type Hold =
 			since: number;
 			expiresAt: number;
 	  }
+	| { kind: 'warming'; reason: 'pace' | 'day_used' }
 	| {
 			kind: 'cancelled';
 			cancelledAt: number;
@@ -97,6 +98,17 @@ describe('CampaignSendHoldNotice', () => {
 	it('renders nothing for a campaign that is not held', () => {
 		expect(render(null).text()).toBe('');
 		expect(render(undefined).text()).toBe('');
+	});
+
+	it.each([
+		['pace' as const, 'en' as const, 'spreads it over the day'],
+		['pace' as const, 'de' as const, 'verteilt sie über den Tag'],
+		['day_used' as const, 'en' as const, 'from midnight UTC'],
+		['day_used' as const, 'de' as const, 'ab Mitternacht UTC'],
+	])('says why mail waits at a server that is warming up (%s, %s)', (reason, locale, text) => {
+		const notice = render({ kind: 'warming', reason }, undefined, locale);
+		expect(notice.text()).toContain(text);
+		expect(notice.find('button').exists()).toBe(false);
 	});
 
 	it.each([

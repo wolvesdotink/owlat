@@ -2,10 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
 	evaluateIntradayPacing,
 	INTRADAY_PACING_POLICY,
-	pacedAllowance,
 	utcDayElapsedFraction,
 } from '../warmingPacing.js';
-import { ADAPTIVE_WARMING_POLICY, bulkDailyCeiling } from '@owlat/shared/warming';
+import { ADAPTIVE_WARMING_POLICY, bulkDailyCeiling, pacedAllowance } from '@owlat/shared/warming';
 
 const HOUR = 1 / 24;
 

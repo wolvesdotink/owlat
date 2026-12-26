@@ -18,24 +18,21 @@
  *    exhaustively testable.
  */
 
-import { BULK_DAILY_CEILING_POLICY, bulkDailyCeiling } from '@owlat/shared/warming';
+import {
+	BULK_DAILY_CEILING_POLICY,
+	BULK_DAY_PACE_POLICY,
+	bulkDailyCeiling,
+	clampFraction,
+	pacedAllowance,
+} from '@owlat/shared/warming';
 import type { IpPoolType } from '../types.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export const INTRADAY_PACING_POLICY = Object.freeze({
 	...BULK_DAILY_CEILING_POLICY,
-	/** Share of the bulk ceiling available immediately at the start of the day. */
-	initialBurstFraction: 0.1,
-	/**
-	 * Floor on the bulk ALLOWANCE at any instant. This is what keeps a small
-	 * campaign from being stretched: the first `immediateAllowanceFloor` bulk
-	 * sends of a UTC day are never paced.
-	 */
-	immediateAllowanceFloor: 100,
+	...BULK_DAY_PACE_POLICY,
 	minimumPacingRetryDelayMs: 60_000,
-	/** Longest a paced bulk attempt waits before it is re-evaluated. */
-	maximumPacingRetryDelayMs: 900_000,
 });
 
 export type IntradayPacingReason =
@@ -75,22 +72,6 @@ export function utcDayElapsedFraction(nowMs: number): number {
 	if (!Number.isFinite(nowMs)) return 0;
 	const sinceMidnight = ((nowMs % MS_PER_DAY) + MS_PER_DAY) % MS_PER_DAY;
 	return clampFraction(sinceMidnight / MS_PER_DAY);
-}
-
-function clampFraction(value: number): number {
-	if (!Number.isFinite(value) || value <= 0) return 0;
-	return value >= 1 ? 1 : value;
-}
-
-/** Sends the bulk pool may have consumed by `elapsedFraction` of the UTC day. */
-export function pacedAllowance(ceiling: number, elapsedFraction: number): number {
-	if (!Number.isFinite(ceiling)) return Infinity;
-	const burst = INTRADAY_PACING_POLICY.initialBurstFraction;
-	const curve = burst + (1 - burst) * clampFraction(elapsedFraction);
-	return Math.min(
-		ceiling,
-		Math.max(INTRADAY_PACING_POLICY.immediateAllowanceFloor, Math.ceil(ceiling * curve))
-	);
 }
 
 /**

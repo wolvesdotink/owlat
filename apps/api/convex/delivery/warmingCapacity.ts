@@ -65,7 +65,7 @@ import { narrowedProviderShares, type ProviderShares } from './providerShares';
 type Ctx = MutationCtx | QueryCtx;
 
 /** One entry of `warmingState.ips` — the per-IP warming row the MTA syncs. */
-type WarmingIp = Doc<'warmingState'>['ips'][number];
+export type WarmingIp = Doc<'warmingState'>['ips'][number];
 
 /** How many days of capacity the projection covers. */
 const CAPACITY_PROJECTION_DAYS = 30;
@@ -217,6 +217,38 @@ function projectedScheduleDay(ip: WarmingIp, daysAhead: number): number {
 }
 
 /**
+ * The IPs campaign mail leaves from, when every one of them is still held to a
+ * warming cap; `null` when none is, or when the row is too old to say so.
+ */
+export function warmingCampaignIps(
+	warmingState: Doc<'warmingState'>,
+	now: number
+): WarmingIp[] | null {
+	// Stale state: the MTA sync has stopped. Unknown, not zero.
+	if (
+		!Number.isFinite(warmingState.syncedAt) ||
+		now - warmingState.syncedAt > WARMING_STATE_MAX_AGE_MS
+	) {
+		return null;
+	}
+
+	const { rows: sendingIps, isBorrowed } = campaignIps(warmingState);
+	if (sendingIps.length === 0) return null;
+	// Graduated deployments have no warming cap at all — nothing to bind against.
+	// The overall phase is rolled up from the CAMPAIGN pool's rows only, so it
+	// says nothing about borrowed transactional IPs: a deployment with no
+	// campaign IP reports `graduated` while those are still warming. Borrowed IPs
+	// are judged by their own phases below.
+	if (!isBorrowed && warmingState.phase === 'graduated') return null;
+	// Any graduated campaign IP ⇒ effectively unbounded capacity (see above).
+	if (sendingIps.some((ip) => ip.phase === 'graduated')) return null;
+
+	// One unplaceable IP makes the whole population unprojectable (see above).
+	if (sendingIps.some((ip) => !Number.isFinite(ip.currentDay))) return null;
+	return sendingIps;
+}
+
+/**
  * Project sendable campaign volume per day. Returns `null` whenever capacity
  * is UNKNOWN or effectively unbounded.
  *
@@ -257,27 +289,8 @@ export async function loadWarmingCapacity(
 			: await ctx.db.query('warmingState').first();
 	if (!warmingState) return null;
 
-	// Stale state: the MTA sync has stopped. Unknown, not zero.
-	if (
-		!Number.isFinite(warmingState.syncedAt) ||
-		options.now - warmingState.syncedAt > WARMING_STATE_MAX_AGE_MS
-	) {
-		return null;
-	}
-
-	const { rows: sendingIps, isBorrowed } = campaignIps(warmingState);
-	if (sendingIps.length === 0) return null;
-	// Graduated deployments have no warming cap at all — nothing to bind against.
-	// The overall phase is rolled up from the CAMPAIGN pool's rows only, so it
-	// says nothing about borrowed transactional IPs: a deployment with no
-	// campaign IP reports `graduated` while those are still warming. Borrowed IPs
-	// are judged by their own phases below.
-	if (!isBorrowed && warmingState.phase === 'graduated') return null;
-	// Any graduated campaign IP ⇒ effectively unbounded capacity (see above).
-	if (sendingIps.some((ip) => ip.phase === 'graduated')) return null;
-
-	// One unplaceable IP makes the whole population unprojectable (see above).
-	if (sendingIps.some((ip) => !Number.isFinite(ip.currentDay))) return null;
+	const sendingIps = warmingCampaignIps(warmingState, options.now);
+	if (sendingIps === null) return null;
 
 	// Whole UTC days between now and the anchor. Clock skew (an anchor in the
 	// past, a non-finite anchor) collapses to 0 — i.e. "starts today".
