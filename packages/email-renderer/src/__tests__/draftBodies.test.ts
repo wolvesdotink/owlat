@@ -272,7 +272,7 @@ describe('a design in a reply or a forward', () => {
 		const { html } = renderDraftBodies(
 			design('<div class="gmail_quote"><p onclick="x()">Hi</p><script>x()</script></div>', divider)
 		);
-		expect(html).toContain('<p>Hi</p>');
+		expect(html).toContain('<p style="margin:1em 0">Hi</p>');
 		expect(html).not.toMatch(/<script|onclick/);
 	});
 
