@@ -66,24 +66,28 @@ export const isMailStillWanted = internalQuery({
 		if (await isFormTokenDisabled(ctx, token)) return false;
 		const signups = await waitingSignups(ctx, token).take(MAX_SIGNUPS_PER_TOKEN);
 		if (signups.length === 0) return true;
-		// A signup that got its own mail under an earlier token does not wait for
-		// this one. When all did, the mail is a resend, which is for all of them.
+		// The signup that got the token issued was made then, or waits for a mail due
+		// then. Signups carried over from an earlier token had a mail of their own.
+		// Without such a signup the mail is a resend, which is for all of them.
 		const issuedAt = (contact.doiTokenExpiresAt ?? 0) - DOI_TOKEN_TTL_MS;
-		const current = signups.filter((signup) => (signup.confirmationEmailSentAt ?? 0) >= issuedAt);
-		const waiting = current.length > 0 ? current : signups;
+		const isResend = !signups.some(
+			(signup) => signup.submittedAt === issuedAt || signup.confirmationEmailSentAt === issuedAt
+		);
+		const waiting = signups.filter(
+			(signup) =>
+				isResend || signup.submittedAt >= issuedAt || signup.confirmationEmailSentAt === issuedAt
+		);
 		const forms = await batchGet(
 			ctx,
 			waiting.map((signup) => signup.formEndpointId)
 		);
-		return waiting.some((signup) => {
-			// A signup carried over by a resend waits for a mail asked for later than
-			// the signup, so only a form turned off after the resend ends it.
-			const askedAt =
-				signup.confirmationEmailSentAt === issuedAt
-					? signup.submittedAt
-					: Math.max(signup.submittedAt, issuedAt);
-			return isOnSince(forms.get(signup.formEndpointId), askedAt);
-		});
+		// Only a form turned off after the resend ends a resent mail.
+		return waiting.some((signup) =>
+			isOnSince(
+				forms.get(signup.formEndpointId),
+				isResend ? Math.max(signup.submittedAt, issuedAt) : signup.submittedAt
+			)
+		);
 	},
 });
 
