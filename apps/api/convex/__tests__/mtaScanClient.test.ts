@@ -74,6 +74,17 @@ describe('scanAttachmentBytes', () => {
 		expect(calls[0]?.auth).toBe('Bearer secret');
 	});
 
+	it('asks for the policy of received files only when told to', async () => {
+		const policies: Array<string | null> = [];
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+			policies.push(new Headers(init?.headers).get('X-File-Policy'));
+			return new Response(JSON.stringify({ clean: true }));
+		});
+		await scanAttachmentBytes(MTA, 'invoice.pdf', DATA);
+		await scanAttachmentBytes(MTA, 'winmail.dat', DATA, 'received');
+		expect(policies).toEqual([null, 'received']);
+	});
+
 	it('SUCCESS: an infected verdict surfaces the reason and does NOT throw', async () => {
 		mockScan({ clean: false, virus: 'Eicar-Signature' });
 

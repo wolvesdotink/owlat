@@ -15,6 +15,9 @@
  *   Content-Type: application/octet-stream
  *   X-Filename: invoice.pdf   (percent-encoded and bounded to ~1 KiB by the
  *                              caller; see decodeFilenameHeader)
+ *   X-File-Policy: received   (optional: a file out of received mail that is
+ *                              forwarded. Refuses programs and scripts only,
+ *                              where uploads must be on the type allowlist)
  *
  * Response:
  *   200: { clean: true }
@@ -34,7 +37,11 @@ import {
 	type MtaContentScreeningRequest,
 } from '@owlat/mta-protocol/contentScreening';
 import type { MtaConfig } from '../config.js';
-import { lazyClamClient, validateFileBytes } from '../intelligence/attachmentScan.js';
+import {
+	lazyClamClient,
+	programFileReason,
+	validateFileBytes,
+} from '../intelligence/attachmentScan.js';
 import { previewScreening } from '../intelligence/contentScreening.js';
 import { MAX_ATTACHMENT_BYTES } from '@owlat/shared/attachments';
 import { logger } from '../monitoring/logger.js';
@@ -133,8 +140,12 @@ export function createScanRoutes(config: MtaConfig, redis: Redis): Hono {
 
 		// Step 1: File type validation (fast, pure TS)
 		const fileValidation = validateFileBytes(filename, buffer);
+		const isRefusedType =
+			c.req.header('X-File-Policy') === 'received'
+				? programFileReason(filename, buffer) !== null
+				: !fileValidation.allowed;
 
-		if (!fileValidation.allowed) {
+		if (isRefusedType) {
 			logger.warn(
 				{ filename, reason: fileValidation.reason, detectedType: fileValidation.detectedType },
 				'Attachment blocked by file type validation'

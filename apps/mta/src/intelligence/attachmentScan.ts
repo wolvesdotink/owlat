@@ -44,25 +44,31 @@ export function validateFileBytes(filename: string, bytes: Buffer): FileValidati
 	return validateFile(filename, firstBytes, undefined, bytes.length, isoProbe);
 }
 
+/**
+ * Why a file of someone's mail is a program or script, or null. A type that is
+ * merely not on the upload allowlist is fine: that list has no room for what mail
+ * carries besides documents, such as an S/MIME or PGP signature.
+ */
+export function programFileReason(filename: string, bytes: Buffer): string | null {
+	const type = validateFileBytes(filename, bytes);
+	// An installer shares its first bytes with Outlook messages (.msg), slide
+	// shows (.pps) and Visio drawings (.vsd), so there the name decides.
+	const isOtherOle2 =
+		type.detectedType === 'application/x-msi' &&
+		/\.[a-z0-9]+$/i.test(filename) &&
+		!isExecutableExtension(filename);
+	return type.dangerousType && !isOtherOle2 ? (type.reason ?? 'Dangerous file type') : null;
+}
+
 /** Why a file must not be sent, or null. */
 export type FileCheck = (filename: string, bytes: Buffer) => Promise<string | null>;
 
-/**
- * The check for a person's own mail client. It refuses executables and malware.
- * A type that is merely not on the upload allowlist goes out: that list has no
- * room for a mail client's own parts, such as an S/MIME or PGP signature.
- */
+/** The check for a person's own mail client. It refuses programs and malware. */
 export function createFileCheck(config: Pick<MtaConfig, 'clamav'>): FileCheck {
 	const clam = lazyClamClient(config);
 	return async (filename, bytes) => {
-		const type = validateFileBytes(filename, bytes);
-		// An installer shares its first bytes with Outlook messages (.msg), slide
-		// shows (.pps) and Visio drawings (.vsd), so there the name decides.
-		const isOtherOle2 =
-			type.detectedType === 'application/x-msi' &&
-			/\.[a-z0-9]+$/i.test(filename) &&
-			!isExecutableExtension(filename);
-		if (type.dangerousType && !isOtherOle2) return type.reason ?? 'Dangerous file type';
+		const programReason = programFileReason(filename, bytes);
+		if (programReason) return programReason;
 		const scan = await clam().scan(bytes);
 		if (scan.skipped) logger.warn({ error: scan.error }, 'ClamAV scan skipped — failing open');
 		return scan.skipped || scan.clean ? null : `Malware detected: ${scan.virus}`;

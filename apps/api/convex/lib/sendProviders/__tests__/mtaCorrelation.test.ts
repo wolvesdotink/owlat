@@ -160,6 +160,8 @@ describe('the Postbox forward', () => {
 				mailboxAddress: 'me@owlat.test',
 				fromAddress: 'alice@external.example',
 				subject: 'Hello',
+				content: { html: '<p>hi</p>', files: [] },
+				since: 0,
 			},
 			'forward-target@elsewhere.example',
 			'fwd_abc'

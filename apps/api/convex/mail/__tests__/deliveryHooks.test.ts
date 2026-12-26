@@ -16,6 +16,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { shouldAutoReply, autoReplyRecipient, autoReplyThreadingHeaders } from '../deliveryHooks';
+import { forwardedHtml } from '../forwardContent';
 import { forwardToTarget } from '../forwardDelivery';
 import { FETCH_TIMEOUTS } from '../../lib/fetchWithTimeout';
 
@@ -56,8 +57,8 @@ describe('forwardToTarget', () => {
 		mailboxAddress: 'me@owlat.test',
 		fromAddress: 'alice@external.example',
 		subject: 'Hello',
-		bodyText: 'plain body',
-		bodyHtml: '<p>hi</p>',
+		content: { html: '<p>hi</p>', text: 'plain body', files: [] },
+		since: 0,
 	};
 
 	it('re-originates under the mailbox domain and sets Reply-To to the original sender', async () => {
@@ -85,18 +86,14 @@ describe('forwardToTarget', () => {
 		expect(body.subject).toBe('Fwd: Hello');
 	});
 
-	it('strips scripts from the forwarded HTML body', async () => {
-		const { calls } = captureSend();
+	it('strips scripts from the forwarded HTML body', () => {
+		expect(forwardedHtml({ html: '<p>ok</p><script>alert(1)</script>' })).toBe('<p>ok</p>');
+	});
 
-		await forwardToTarget(
-			mta,
-			{ ...baseArgs, bodyHtml: '<p>ok</p><script>alert(1)</script>' },
-			'forward-target@elsewhere.example'
+	it('shows the text when no HTML is left', () => {
+		expect(forwardedHtml({ html: '<style>p{}</style>', text: 'a <b> & c' })).toBe(
+			'<pre>a &lt;b&gt; &amp; c</pre>'
 		);
-
-		const body = calls[0]!.body;
-		expect(body.html).not.toContain('<script>');
-		expect(body.html).toContain('ok');
 	});
 
 	it('gives up on an MTA that never answers instead of hanging the hook', async () => {

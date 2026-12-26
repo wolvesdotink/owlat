@@ -324,11 +324,17 @@ export type AttachmentScanVerdict =
  *
  * Pure over its `mta` arg (no Convex ctx), so it can be unit-tested with a
  * `fetch` spy — mirroring `mail/delivery.scanInboundAttachments`.
+ *
+ * `policy: 'received'` is for files out of received mail that go out again: the
+ * type gate then refuses programs and scripts only, because received mail holds
+ * many types nobody uploads (signatures, attached messages, `winmail.dat`). An
+ * MTA that does not know it applies the upload allowlist.
  */
 export async function scanAttachmentBytes(
 	mta: MtaConfig | null,
 	filename: string,
-	data: Uint8Array
+	data: Uint8Array,
+	policy: 'upload' | 'received' = 'upload'
 ): Promise<AttachmentScanVerdict> {
 	if (!mta) return { kind: 'skipped' }; // scanner not configured → fail-open, silent
 
@@ -341,6 +347,7 @@ export async function scanAttachmentBytes(
 					Authorization: `Bearer ${mta.apiKey}`,
 					'Content-Type': 'application/octet-stream',
 					'X-Filename': encodeFilenameHeader(filename),
+					...(policy === 'received' ? { 'X-File-Policy': policy } : {}),
 				},
 				body: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
 			},

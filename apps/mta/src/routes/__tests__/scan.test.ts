@@ -172,6 +172,39 @@ describe('POST /scan/attachment', () => {
 		expect(json).toMatchObject({ clean: true, skipped: true });
 	});
 
+	describe('with the policy for received files', () => {
+		const received = { 'X-File-Policy': 'received' };
+
+		it.each(['holiday.heic', 'original.eml', 'winmail.dat', 'smime.p7s', 'README'])(
+			'scans %s, which the upload list refuses',
+			async (name) => {
+				const bytes = Buffer.from('not a known signature');
+				const upload = (await (await post(bytes, { 'X-Filename': name })).json()) as ScanBody;
+				expect(upload.stage).toBe('file_type_validation');
+				expect(scanMock).not.toHaveBeenCalled();
+				const res = await post(bytes, { 'X-Filename': name, ...received });
+				expect(await res.json()).toEqual({ clean: true });
+				expect(scanMock).toHaveBeenCalledOnce();
+			}
+		);
+
+		it('reports malware in such a file', async () => {
+			scanMock.mockResolvedValue({ clean: false, virus: 'Eicar-Signature' });
+			const res = await post(Buffer.from('x'), { 'X-Filename': 'winmail.dat', ...received });
+			expect(await res.json()).toMatchObject({ clean: false, stage: 'clamav' });
+		});
+
+		it.each([
+			['invoice.pdf.exe', 'text'],
+			['script.js', 'text'],
+			['photo.heic', 'MZ\x90\x00executable'],
+		])('still refuses the program %s', async (name, bytes) => {
+			const res = await post(Buffer.from(bytes, 'latin1'), { 'X-Filename': name, ...received });
+			expect(await res.json()).toMatchObject({ clean: false, stage: 'file_type_validation' });
+			expect(scanMock).not.toHaveBeenCalled();
+		});
+	});
+
 	it('returns clean for a clean scan', async () => {
 		const res = await post(pdfBytes);
 		const json = (await res.json()) as ScanBody;
