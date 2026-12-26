@@ -73,8 +73,16 @@ function getSesClient(transport: SendTransportRecord): SESClient {
 const statusOf = (error: Error): number | undefined =>
 	(error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
 
+/**
+ * A 503 is read by its status, because a load balancer in front of SES writes
+ * one without an SES error code. Every other answer is read by its code: SES
+ * reports a throttle under several statuses.
+ */
 const codeOf = (error: Error): EmailErrorCode =>
-	sesSendProvider.categorizeError(`${error.name}: ${error.message}`);
+	sesSendProvider.categorizeError(
+		`${error.name}: ${error.message}`,
+		statusOf(error) === 503 ? 503 : undefined
+	);
 
 /** Did AWS answer, and provably decline? An SDK error without an answer has no status. */
 function isDefiniteAwsRefusal(error: Error): boolean {

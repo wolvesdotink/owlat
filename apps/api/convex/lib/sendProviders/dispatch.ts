@@ -190,9 +190,8 @@ export async function sendProviderDispatch(
  * Does the kind-agnostic extras object carry a non-empty idempotency key?
  *
  * Read structurally: `ResendExtras`, `EmailitExtras` and the plugin tier all
- * name it `idempotencyKey`. A dedup-capable kind without a key (a system mail
- * whose caller supplied none, a test send) cannot dedup a retry, so its
- * ambiguous timeout is never retried blind.
+ * name it `idempotencyKey`. A dedup-capable kind without a key cannot dedup a
+ * retry, so its ambiguous timeout is never retried blind.
  */
 function carriesIdempotencyKey(extras: unknown): boolean {
 	if (typeof extras !== 'object' || extras === null) return false;

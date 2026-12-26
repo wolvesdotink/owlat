@@ -302,7 +302,7 @@ export const CORE_SEND_PROVIDER_CATALOG = [
 		// Emailit keeps the answer to a successful send under its `Idempotency-Key`
 		// for 24 hours and gives it back instead of sending again
 		// (https://emailit.com/docs/api-reference/idempotency/). A failed request
-		// releases the key.
+		// releases the key. A key may hold letters, digits, `-` and `_` only.
 		deduplicatesOnIdempotencyKey: true,
 		tagsFeedbackProvenance: false,
 		setupProbe: { validator: 'validateEmailitKey', label: 'Test API key' },

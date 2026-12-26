@@ -29,7 +29,8 @@
  *
  * What the two inputs share is the only fact providers actually branch on: a
  * stable idempotency key. Here it is the CALLER's (an alert that must not
- * re-mail when its caller retries), and absent when the caller had none.
+ * re-mail when its caller retries), or one minted for this single call, which
+ * covers the retries inside the call only.
  */
 export interface SystemMailExtrasInput {
 	readonly idempotencyKey?: string | undefined;

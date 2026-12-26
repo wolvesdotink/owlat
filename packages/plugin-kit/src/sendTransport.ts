@@ -451,7 +451,7 @@ export interface PluginSendDispatchContext {
 /**
  * The same question for SYSTEM/AUTH mail (password resets, invitations, double
  * opt-in), which has no durable Send row and therefore none of the governance
- * facts above — just the caller's idempotency key, and only when it had one.
+ * facts above, just an idempotency key: the caller's, or one minted per call.
  */
 export interface PluginSendSystemMailContext {
 	readonly idempotencyKey?: string;

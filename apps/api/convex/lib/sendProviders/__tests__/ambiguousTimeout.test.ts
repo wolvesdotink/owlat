@@ -419,6 +419,9 @@ describe('the attempts the AWS SDK makes on its own', () => {
 	});
 	const throttle = answer(400, 'Throttling', 'Daily message quota exceeded.');
 	const fault = answer(500, 'InternalFailure', 'unknown error');
+	const unavailable = (body: string) => () => ({
+		response: { statusCode: 503, headers: {}, body: Readable.from([body]) },
+	});
 	const unreadable = () => ({
 		response: { statusCode: 200, headers: {}, body: Readable.from(['<SendRawEmailRes']) },
 	});
@@ -433,6 +436,12 @@ describe('the attempts the AWS SDK makes on its own', () => {
 	it.each([
 		{ label: 'a throttle', wire: throttle, errorCode: EmailErrorCode.RATE_LIMIT },
 		{ label: 'a refused connection', wire: refuse, errorCode: EmailErrorCode.SERVER_ERROR },
+		{
+			label: 'a 503 page from a load balancer',
+			wire: unavailable('<html><body>try later</body></html>'),
+			errorCode: EmailErrorCode.SERVER_ERROR,
+		},
+		{ label: 'an empty 503', wire: unavailable(''), errorCode: EmailErrorCode.SERVER_ERROR },
 	])('repeat $label and keep the proof', async ({ wire, errorCode }) => {
 		const handle = scriptSesWire(wire);
 
