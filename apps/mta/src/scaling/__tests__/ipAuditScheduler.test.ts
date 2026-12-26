@@ -114,6 +114,33 @@ describe('startIpAuditor', () => {
 		clearInterval(second);
 	});
 
+	it('audits again at boot when the stored audit names a retired blocklist', async () => {
+		const { redis, store, writes } = fakeRedis();
+		const clock = 1_700_000_000_000;
+		store.set(
+			`mta:ip-audit:${IP}`,
+			JSON.stringify({
+				ip: IP,
+				checkedAt: clock,
+				findings: [],
+				zones: [
+					{ zoneId: 'spamhaus', status: 'clean', sublists: [], answers: [] },
+					{ zoneId: 'sorbs', status: 'listed', sublists: [], answers: ['127.0.0.10'] },
+				],
+			})
+		);
+		const interval = startIpAuditor(
+			redis,
+			config(),
+			() => false,
+			deps(() => clock)
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(writes()).toBe(1);
+		expect(store.get(`mta:ip-audit:${IP}`)).not.toContain('sorbs');
+		clearInterval(interval);
+	});
+
 	it('leader-gates the periodic tick', async () => {
 		const { redis, writes } = fakeRedis();
 		let clock = 1_700_000_000_000;

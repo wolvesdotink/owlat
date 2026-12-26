@@ -268,10 +268,24 @@ export async function storeIpAuditRecord(redis: Redis, record: IpAuditRecord): P
 	await redis.set(ipAuditKey(record.ip), JSON.stringify(record), 'PX', AUDIT_RECORD_TTL_MS);
 }
 
+const AUDITED_ZONE_IDS: ReadonlySet<unknown> = new Set(IP_AUDIT_ZONES.map((zone) => zone.id));
+
+function isAuditedZone(value: unknown): boolean {
+	return (
+		!!value &&
+		typeof value === 'object' &&
+		AUDITED_ZONE_IDS.has((value as Record<string, unknown>)['zoneId'])
+	);
+}
+
 /**
  * Shape check for a stored blob. Our own writes are still untrusted input: a
  * record written by an older build must read as absent, never as a half-typed
  * object that throws on the first iteration.
+ *
+ * A record that asked a blocklist missing from `IP_AUDIT_ZONES` is absent too.
+ * Its listing could never clear and has no removal guidance; reading it as
+ * absent makes the address due, so the boot sweep replaces it.
  */
 function isStoredAuditRecord(value: unknown): value is IpAuditRecord {
 	if (!value || typeof value !== 'object') return false;
@@ -280,7 +294,8 @@ function isStoredAuditRecord(value: unknown): value is IpAuditRecord {
 		typeof record['ip'] === 'string' &&
 		typeof record['checkedAt'] === 'number' &&
 		Array.isArray(record['findings']) &&
-		Array.isArray(record['zones'])
+		Array.isArray(record['zones']) &&
+		record['zones'].every(isAuditedZone)
 	);
 }
 

@@ -18,14 +18,7 @@
 import { DNSBL_LISTS, type DnsblListId } from './dnsbl';
 import type { FcrdnsFailureReason, FcrdnsVerdict } from './fcrdns';
 
-const IP_AUDIT_ZONE_IDS = [
-	'spamhaus',
-	'barracuda',
-	'spamcop',
-	'sorbs',
-	'invaluement',
-	'abusix',
-] as const;
+const IP_AUDIT_ZONE_IDS = ['spamhaus', 'barracuda', 'spamcop', 'invaluement', 'abusix'] as const;
 export type IpAuditZoneId = (typeof IP_AUDIT_ZONE_IDS)[number];
 
 export interface IpAuditZoneDefinition {
@@ -52,20 +45,17 @@ function fromDnsblList(id: DnsblListId): IpAuditZoneDefinition {
 
 /**
  * Audit zones. Four of them mirror the shipped DNSBL checker exactly (same zone
- * definitions, same client); SORBS and Invaluement are audit-only additions
- * that never feed routing.
+ * definitions, same client); Invaluement is an audit-only addition that never
+ * feeds routing.
+ *
+ * List only services that still run. A closed one is not harmless: its zone
+ * stops answering, which lowers the confidence of every audit, and whoever
+ * holds the domain next can list every address.
  */
 export const IP_AUDIT_ZONES: readonly IpAuditZoneDefinition[] = [
 	fromDnsblList('spamhaus'),
 	fromDnsblList('barracuda'),
 	fromDnsblList('spamcop'),
-	{
-		id: 'sorbs',
-		name: 'SORBS',
-		zone: 'dnsbl.sorbs.net',
-		requiresCredential: false,
-		addressFamilies: ['ipv4'],
-	},
 	{
 		id: 'invaluement',
 		name: 'Invaluement ivmSIP',
