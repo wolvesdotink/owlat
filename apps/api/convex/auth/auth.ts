@@ -55,7 +55,9 @@ const editor = ac.newRole({ ...memberAc.statements });
 // organization plugin tables for full organization support
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
-// Factory function to create auth options (used by adapter)
+// Factory function to create auth options. The betterAuth component does not load
+// it: a plugin that adds a unique field also goes into `uniquenessOptions` in
+// betterAuth/schema.ts.
 export const createAuthOptions = (
 	ctx: ActionCtx,
 	// Set by a caller that charged its own limit for the mail it is about to send.
@@ -114,11 +116,11 @@ export const createAuthOptions = (
 		// publicly-known default, which would let anyone forge session cookies.
 		// Real deploys always set it (quickstart generates it); this throws loudly
 		// on a misconfigured deploy instead of silently signing with a weak key.
-		// Lazy getter: the betterAuth component calls createAuthOptions at import
-		// time purely to derive its table schema, and Convex components cannot see
-		// deployment env vars — an eager getRequired there fails module analysis
-		// on every push. Reading on first access keeps the fail-closed throw for
-		// real auth flows (app context, env available) without breaking the push.
+		// Lazy getter: http.ts builds these options at import time to register the
+		// auth routes, so an eager getRequired would fail module analysis on every
+		// push to a deployment that has not set the secret yet. Reading on first
+		// access keeps the fail-closed throw for real auth flows without breaking
+		// the push.
 		get secret() {
 			return getRequired('BETTER_AUTH_SECRET');
 		},
@@ -291,8 +293,8 @@ export const createAuthOptions = (
 		},
 		// Deferred to request time (a function, not an eager array): in production
 		// this REQUIRES SITE_URL rather than silently trusting the loopback
-		// fallback, and evaluating it at import time — the component schema-analysis
-		// path, where env vars are unavailable — would throw and fail every push.
+		// fallback, and evaluating it at import time (http.ts builds these options
+		// there to register the routes) would fail a push that comes before SITE_URL.
 		trustedOrigins: () => resolveTrustedOrigins(),
 		plugins: [
 			// Mints the short-lived token the desktop app redeems on the

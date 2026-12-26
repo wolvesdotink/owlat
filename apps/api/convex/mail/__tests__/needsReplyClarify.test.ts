@@ -29,10 +29,8 @@ vi.mock('../../lib/llmProvider', () => ({
 	resolveLanguageModel: mocks.resolveLanguageModel,
 }));
 
-import {
-	sanitizeClarificationQuestions,
-	isCredentialSolicitation,
-} from '../../inbox/clarificationSlots';
+import { sanitizeClarificationQuestions } from '../../inbox/clarificationSlots';
+import { isCredentialSolicitation } from '../../inbox/credentialSolicitation';
 import { refineClarification } from '../ai/needsReplyRefine';
 
 // The mocked dispatch records no provider request, so no ledger write reads ctx.
