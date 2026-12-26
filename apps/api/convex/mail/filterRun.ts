@@ -20,9 +20,10 @@
  * filter that says the sender never goes to Spam: its run brings that sender's
  * mail back, for the messages the same rule would have let through on arrival.
  *
- * A body too long for its row is in a blob, which only an action can open. When
- * such a body decides, the page is put off: `filterRunBodies.readLongBodies`
- * evaluates those messages and hands the page back with its answers.
+ * The headers, and a body too long for its row, are in blobs, which only an
+ * action can open. When one of them decides, the page is put off:
+ * `filterRunBodies.readLongBodies` evaluates those messages and hands the page
+ * back with its answers.
  */
 
 import { v } from 'convex/values';
@@ -291,12 +292,12 @@ async function moveOutOfSpam(
 }
 
 /**
- * When a page goes on without the bodies it asked for. An action that dies
+ * When a page goes on without the answers it asked for. An action that dies
  * reports nothing, and Convex ends one after ten minutes.
  */
 const LONG_BODY_WAIT_MS = 11 * 60_000;
 
-/** What the action says about the messages of ONE page whose long body decides. */
+/** What the action says about the messages of ONE page whose headers or long body decide. */
 const longBodyAnswersValidator = v.object({
 	/** The run and the page they belong to: the job's `startedAt` and cursor. */
 	startedAt: v.number(),
@@ -321,6 +322,7 @@ export const loadUndecided = internalQuery({
 			messages.push({
 				messageId,
 				evalMessage: await evalMessageFromRow(ctx.db, message, filter),
+				rawBlobId: message.rawStorageId,
 				textBlobId: message.textBodyStorageId,
 				htmlBlobId: message.htmlBodyStorageId,
 			});

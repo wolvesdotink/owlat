@@ -5739,6 +5739,7 @@
 				"hidePreview": "Hide preview",
 				"previewRunning": "Checking recent mail…",
 				"previewSummary": "Matches {count} of the last {scanned} messages.",
+				"previewUndecided": "Not checked: {count}. This preview cannot read headers or very long emails.",
 				"previewNeedsValue": "Fill in a condition value to preview what this rule would catch.",
 				"sectionNamePlaceholder": "Section name (e.g. Deploys)",
 				"a11y": {
@@ -20719,6 +20720,7 @@
 		},
 		"gmailFilterImport": {
 			"reason": {
+				"alternatives": "combines alternatives (OR) in a way one Owlat rule can't hold",
 				"neverSpamCriteria": "never goes to Spam only for some of a sender's mail, by size, mailing list or a word it must not contain, which Owlat can't check the same way",
 				"neverSpamSender": "never goes to Spam, which needs one full sender address or one domain that is not shared by everyone, like gmail.com",
 				"noActions": "does nothing Owlat can do",

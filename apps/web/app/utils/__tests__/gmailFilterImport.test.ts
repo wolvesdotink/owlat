@@ -193,6 +193,67 @@ describe('parseGmailFiltersXml', () => {
 		}
 	);
 
+	it.each([
+		['a@example.com OR b@example.com', ['a@example.com', 'b@example.com']],
+		['(a@example.com  OR  b@example.com)', ['a@example.com', 'b@example.com']],
+		['{a@example.com b@example.com}', ['a@example.com', 'b@example.com']],
+		['&quot;Ann Lee&quot; OR *@example.com', ['Ann Lee', '*@example.com']],
+	])('brings the alternatives of %s as an "any" rule', (from, values) => {
+		const plan = parseGmailFiltersXml(feed(entry({ from, label: 'Team' })));
+		expect(plan.untranslated).toEqual([]);
+		expect(plan.filters).toMatchObject([
+			{
+				matchType: 'any',
+				conditions: values.map((value) => ({ field: 'from', op: 'contains', value })),
+				actions: [{ type: 'addLabel', labelName: 'Team' }],
+			},
+		]);
+	});
+
+	it('excludes each of the alternatives a filter leaves out', () => {
+		const plan = parseGmailFiltersXml(
+			feed(entry({ from: 'a@example.com', doesNotHaveTheWord: 'draft OR test', label: 'Team' }))
+		);
+		expect(plan.filters).toEqual([
+			{
+				name: 'from: a@example.com, doesNotHaveTheWord: draft OR test',
+				conditions: [
+					{ field: 'from', op: 'contains', value: 'a@example.com' },
+					{ field: 'body', op: 'notContains', value: 'draft' },
+					{ field: 'body', op: 'notContains', value: 'test' },
+				],
+				actions: [{ type: 'addLabel', labelName: 'Team' }],
+			},
+		]);
+	});
+
+	it.each<Record<string, string>>([
+		{ from: 'a@example.com OR b@example.com', subject: 'Invoice' },
+		{ subject: 'Invoice', hasTheWord: 'paid OR due' },
+		{ from: 'a@example.com OR b@example.com', hasAttachment: 'true' },
+		{ from: 'a@example.com OR b@example.com', doesNotHaveTheWord: 'draft' },
+		{ subject: 'Invoice paid OR due' },
+		{ from: '-(a@example.com OR b@example.com)' },
+		{ from: 'a@example.com OR -b@example.com' },
+		{ hasTheWord: 'from:a@example.com OR to:b@example.com' },
+		{ hasTheWord: '(a OR b) (c OR d)' },
+		{ hasTheWord: 'a OR' },
+	])('reports alternatives one rule cannot hold: %o', (criteria) => {
+		const plan = parseGmailFiltersXml(feed(entry({ ...criteria, label: 'Team' })));
+		expect(plan.filters).toEqual([]);
+		expect(plan.untranslated.map((rule) => rule.reasonKey)).toEqual([
+			'shared.gmailFilterImport.reason.alternatives',
+		]);
+	});
+
+	it('takes "or" inside a word or in small letters as text', () => {
+		const plan = parseGmailFiltersXml(feed(entry({ subject: 'ORDER this or that', label: 'X' })));
+		expect(plan.filters[0]?.conditions).toEqual([
+			{ field: 'subject', op: 'contains', value: 'ORDER this or that' },
+		]);
+		expect(plan.filters[0]).not.toHaveProperty('matchType');
+	});
+
 	it('reports a rule whose only criterion Owlat cannot express', () => {
 		const plan = parseGmailFiltersXml(
 			feed(entry({ size: '1048576', sizeOperator: 's_sl', label: 'Big' }))

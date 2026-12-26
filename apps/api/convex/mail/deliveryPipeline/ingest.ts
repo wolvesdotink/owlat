@@ -31,6 +31,7 @@ import { base64ToBytes, bytesToBinaryString, utf8Bytes } from '../../lib/bytes';
 import { buildSnippet } from './insert';
 import { buildSearchBody } from '../searchBody';
 import { longBodyOf } from '../filtersEval';
+import { headerBlockOf } from '../filterHeaders';
 import { scanInboundAttachments } from './scan';
 import { parseDispositionNotification } from '@owlat/mail-message/parse/mdn';
 
@@ -220,6 +221,7 @@ export async function prepareInboundMessage(
 		rawSize,
 		rawStorageId,
 		antiLoopHeaders,
+		headerBlock: headerBlockOf(rawBinary),
 		unsubscribe,
 		readReceipt,
 		// Restored real subject when the message was opened; the outer

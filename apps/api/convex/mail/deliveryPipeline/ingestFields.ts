@@ -75,6 +75,9 @@ export const mailboxDeliveryFields = {
 	...deliveredEnvelopeFields,
 	...storedBodyFields,
 	...longBodyField,
+	// The raw header block for the filters (`mail/filterHeaders.ts`). Never stored.
+	// Absent from an older action.
+	headerBlock: v.optional(v.object({ text: v.string(), isCut: v.boolean() })),
 	antiLoopHeaders: v.optional(v.record(v.string(), v.string())),
 	// Parsed List-Unsubscribe target (extracted at ingest by the caller).
 	unsubscribe: v.optional(mailUnsubscribeValidator),
