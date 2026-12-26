@@ -1316,7 +1316,7 @@ describe('Campaign send walker — stuck-walk watchdog (redriveStuckSendJobs)', 
 // ─── The MULTI-DAY SEND PLAN, through the real walker ───────────────────────
 // The pure planner has its own suite (`campaigns/__tests__/multiDaySendPlan`).
 // What is asserted HERE is the half that only exists in `resolveCampaignPage`:
-// the page narrowed to today's slice, the park at the next UTC boundary, the
+// the enqueue narrowed to today's slice, the park at the next UTC boundary, the
 // checkpoint it writes, the watchdog's blindness to a parked walk, the resume
 // on the following day, and a capacity change mid-plan.
 describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
@@ -1374,11 +1374,11 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 		const t = convexTest(schema, modules);
 		const data = await setupWalker(t, 6);
 		await seedCapacity(t, 2);
-		// w0..w5 alphabetically; the day-1 page is the first two candidates, and
-		// within the page the better-engaged recipient goes first.
+		// w0..w5 in index order. The high pass finds w1, the medium one w2.
 		await scoreContacts(t, [10, 90, 50, 40, 30, 20]);
 
 		await t.action(internal.campaigns.send.startCampaignSend, { campaignId: data.campaignId });
+		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });
 
 		// EXACTLY today's slice — not the page size, and not the audience.
@@ -1399,8 +1399,7 @@ describe('Campaign send walker — the multi-day send plan (P3-7)', () => {
 				.collect();
 			return sends.map((s) => s.contactEmail);
 		});
-		expect(order[0]).toBe('w1@example.com');
-		expect(order[1]).toBe('w0@example.com');
+		expect(order).toEqual(['w1@example.com', 'w2@example.com']);
 
 		// The NEXT hop finds the budget spent and parks at the UTC boundary.
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId: data.campaignId });

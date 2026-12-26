@@ -392,6 +392,7 @@ const handleAcceptPlan = async () => {
 			v-if="capacitySchedule"
 			role="alert"
 			:plan="capacitySchedule"
+			:is-ab-test="data.abTestEnabled"
 			acceptable
 			@accept="handleAcceptPlan"
 		/>

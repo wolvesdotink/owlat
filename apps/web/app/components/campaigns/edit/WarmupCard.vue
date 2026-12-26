@@ -23,6 +23,7 @@ const props = defineProps<{
 	capacityPlan: CampaignCapacitySchedulePlan | null;
 	/** The plan came from a refused send, so it can be accepted or dismissed. */
 	capacityRefused: boolean;
+	isAbTest: boolean;
 	/** `isTruncated`: the projection stopped before reaching everyone, so `days` is a floor. */
 	sendEstimate: { days: number; isTruncated: boolean } | null;
 	/** The exact eligible count, or `null` while it is only a lower bound. */
@@ -153,6 +154,7 @@ const remainingToday = computed(() =>
 				:plan="capacityPlan"
 				:acceptable="capacityRefused"
 				:dismissible="capacityRefused"
+				:is-ab-test="isAbTest"
 				@accept="emit('acceptCapacity')"
 				@dismiss="emit('dismissCapacity')"
 			/>

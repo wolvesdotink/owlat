@@ -413,6 +413,7 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 						:readiness="sendingReadiness"
 						:capacity-plan="shownCapacityPlan"
 						:capacity-refused="Boolean(capacitySchedule)"
+						:is-ab-test="abTest.abTestEnabled.value"
 						:send-estimate="sendEstimate"
 						:audience-size="exactAudienceSize"
 						@dismiss-capacity="dismissCapacitySchedule"
@@ -420,9 +421,8 @@ const { presend: sendBlocker, refusal: refusalBlocker } = useCampaignSendBlocker
 					/>
 
 					<!-- Sending readiness, immediately above the send/schedule buttons: the
-					     ramp cap belongs where the decision is made, not in a pre-flight
-					     refusal after it. Renders nothing when
-					     capacity is unmeasured or uncapped-and-unremarkable. -->
+					     ramp cap belongs where the decision is made, not in a pre-flight refusal
+					     after it. Hidden when capacity is unmeasured or uncapped-and-unremarkable. -->
 					<CampaignsSendReadinessNote
 						:readiness="sendingReadiness"
 						:audience-size="exactAudienceSize"

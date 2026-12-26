@@ -31,6 +31,7 @@ import { campaignEnqueueEnvelopeFields, type CampaignEnqueueEmail } from '../del
 import { insertCampaignSends } from '../delivery/sends';
 import { applySendTransition } from '../delivery/sendLifecycle';
 import { abVariantValidator } from '../lib/literalValidators';
+import { engagementPassValidator } from '../lib/validators/campaigns';
 import { transitionCampaign } from './lifecycle';
 import { decideHopStart, decidePageEnd } from './pageDecision';
 import { bumpDailySendCount, freezeAudience } from './sendQueries';
@@ -125,8 +126,18 @@ export type CampaignPageCommit =
 export const commitCampaignPage = internalMutation({
 	args: {
 		campaignId: v.id('campaigns'),
-		/** The job the hop read its page at. */
-		read: v.object({ startedAt: v.number(), cursor: v.string() }),
+		/**
+		 * The job the hop read its page at. An ordered walk can commit a page and
+		 * keep its cursor, so the pass and the count are compared as well.
+		 * `enqueuedCount` is optional: a hop of the previous release still running
+		 * during the deploy does not send it. Required after release N+1.
+		 */
+		read: v.object({
+			startedAt: v.number(),
+			cursor: v.string(),
+			engagementPass: v.optional(engagementPassValidator),
+			enqueuedCount: v.optional(v.number()),
+		}),
 		buckets: v.array(pageBucketValidator),
 		// Optional: a hop of the previous release still running during the deploy
 		// does not send it. Required after release N+1.
@@ -136,6 +147,7 @@ export const commitCampaignPage = internalMutation({
 		page: v.object({
 			nextCursor: v.union(v.string(), v.null()),
 			pageCandidates: v.number(),
+			engagementPass: v.optional(engagementPassValidator),
 			isAudienceLost: v.optional(v.literal(true)),
 		}),
 		/** Today's plan line as it stood before this page. */
@@ -147,7 +159,12 @@ export const commitCampaignPage = internalMutation({
 		if (start.kind === 'stop') {
 			return { kind: 'stale', reason: 'The walk stopped during the hop' };
 		}
-		if (start.job.startedAt !== read.startedAt || start.job.cursor !== read.cursor) {
+		if (
+			start.job.startedAt !== read.startedAt ||
+			start.job.cursor !== read.cursor ||
+			start.job.engagementPass !== read.engagementPass ||
+			(read.enqueuedCount !== undefined && start.job.enqueuedCount !== read.enqueuedCount)
+		) {
 			return { kind: 'stale', reason: 'Another hop moved the walk during this one' };
 		}
 
@@ -162,8 +179,9 @@ export const commitCampaignPage = internalMutation({
 			args.unsendableReason ?? 'template'
 		);
 
+		const { isAudienceLost, ...page } = args.page;
 		const end = decidePageEnd({
-			page: args.page,
+			page,
 			pageEnqueued,
 			slice: { enqueuedToday: args.planDay.enqueuedToday },
 			planCheckpoint: args.planDay,
@@ -176,7 +194,7 @@ export const commitCampaignPage = internalMutation({
 			pageEnqueued: pageEnqueued + pageFailed,
 		});
 		await writeSendPlanDay(ctx, campaignId, end.planDay, undefined);
-		if (args.page.isAudienceLost) {
+		if (isAudienceLost) {
 			await ctx.db.patch(start.job._id, { audienceLostAt: Date.now() });
 		}
 

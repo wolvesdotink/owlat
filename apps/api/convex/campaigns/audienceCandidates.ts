@@ -163,6 +163,8 @@ export const COUNT_CEILING = 25_000;
  * instead — does not work: the next day re-reads the identical page, orders it
  * identically, selects the identical prefix, and `createBatch`'s idempotency
  * guard makes the hop a no-op. The walk stops advancing rather than resuming.
+ * An ordered walk reads larger pages and does hold the cursor, because its read
+ * leaves out contacts that already have a send row (`engagementPasses.ts`).
  *
  * WHY PAGES AT ALL: each page is one `.paginate()` (topic:
  * `contactTopics.by_topic`; segment: `contacts.by_deleted_at` pinned to

@@ -113,6 +113,7 @@ convex/transactional/sendCapsPolicy.ts
 convex/campaigns/pageDecision.ts
 convex/campaigns/sendPlanning.ts
 convex/campaigns/multiDaySendPlan.ts
+convex/campaigns/engagementPasses.ts
 convex/campaigns/sendVariantSplit.ts
 convex/campaigns/sendTimeOptimization.ts
 convex/delivery/sendComposition/listId.ts

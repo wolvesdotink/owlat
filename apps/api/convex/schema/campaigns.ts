@@ -10,6 +10,7 @@ import {
 	campaignShardedStatFields,
 	campaignStartHoldValidator,
 	campaignStartRefusalValidator,
+	engagementPassValidator,
 } from '../lib/validators/campaigns';
 import { sendTrackingFields } from '../lib/validators/send';
 import {
@@ -70,6 +71,12 @@ const campaignSendJobs = defineTable({
 	winningVariant: v.optional(abVariantValidator),
 	// Opaque Convex pagination cursor for the NEXT page. `''` = start.
 	cursor: v.string(),
+	// The pass over the audience an ORDERED walk is on (`engagementPasses.ts`);
+	// `cursor` is the position within it. Absent: a plain walk, one pass in index
+	// order. Set by the walk's first committed page and never removed while the
+	// walk runs, because a plain walk goes on from its cursor and would miss
+	// everyone an ordered one has only passed over.
+	engagementPass: v.optional(engagementPassValidator),
 	// Frozen Audience snapshot — captured once, never re-read from the campaign.
 	audience: audienceValidator,
 	// Running total of emailSends rows enqueued across committed pages.

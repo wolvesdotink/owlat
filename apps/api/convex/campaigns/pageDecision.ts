@@ -20,6 +20,7 @@ import { nextUtcDayStart, utcDayKey } from '../lib/clock';
 import { governedDeliveryDeadlineAt } from '@owlat/shared';
 import { SENDING_HOLD_RECHECK_MS } from '../workspaces/abuseGate';
 import type { CampaignRecipient } from './audienceCandidates';
+import { engagementPassFor, type EngagementPass, type PageAdvance } from './engagementPasses';
 import { planTodaysSlice, remainingRecipients } from './multiDaySendPlan';
 import {
 	buildPlanCheckpoint,
@@ -151,16 +152,23 @@ export function decideHopPlan(input: {
 	| { readonly kind: 'park'; readonly resumeAt: number; readonly planDay: SendPlanDay }
 	| {
 			readonly kind: 'page';
-			/** `undefined` reads a full page. Never 0: a spent budget parks. */
+			/**
+			 * What the hop may enqueue; `undefined` is a full page. Never 0: a spent
+			 * budget parks. A plain walk also reads no more than this, because its
+			 * cursor moves past everything it reads.
+			 */
 			readonly pageSize: number | undefined;
+			/** The pass an ordered walk reads; `undefined` is a plain walk. */
+			readonly engagementPass: EngagementPass | undefined;
 			readonly slice: SendPlanSlice;
 			readonly planCheckpoint: SendPlanCheckpoint;
 	  } {
 	const { job, capacity, now } = input;
 	const state = buildSendPlanState(job, capacity);
+	const remaining = remainingRecipients(state, job.enqueuedCount);
 	const slice = planTodaysSlice({
 		state,
-		remaining: remainingRecipients(state, job.enqueuedCount),
+		remaining,
 		capacityByDay: capacity.capacityByDay,
 		...(capacity.carriedOver === undefined ? {} : { carriedOver: capacity.carriedOver }),
 		now,
@@ -177,6 +185,7 @@ export function decideHopPlan(input: {
 	return {
 		kind: 'page',
 		pageSize: pageSizeForSlice(slice, input.fullPageSize),
+		engagementPass: engagementPassFor(job, remaining, slice.remainingToday),
 		slice,
 		planCheckpoint,
 	};
@@ -399,24 +408,20 @@ export function bucketContent(
  * which is why this is a second stage the commit calls after its inserts.
  */
 export function decidePageEnd(input: {
-	readonly page: { readonly nextCursor: string | null; readonly pageCandidates: number };
+	readonly page: PageAdvance;
 	readonly pageEnqueued: number;
 	readonly slice: Pick<SendPlanSlice, 'enqueuedToday'>;
 	readonly planCheckpoint: SendPlanCheckpoint;
 }): {
 	readonly dailySendCount: number | undefined;
-	readonly advance: {
-		readonly nextCursor: string | null;
-		readonly pageEnqueued: number;
-		readonly pageCandidates: number;
-	};
+	readonly advance: PageAdvance & { readonly pageEnqueued: number };
 	readonly planDay: SendPlanDay;
 	readonly isLastPage: boolean;
 } {
 	const { page, pageEnqueued } = input;
 	return {
 		dailySendCount: pageEnqueued > 0 ? pageEnqueued : undefined,
-		advance: { nextCursor: page.nextCursor, pageEnqueued, pageCandidates: page.pageCandidates },
+		advance: { ...page, pageEnqueued },
 		planDay: { ...input.planCheckpoint, enqueuedToday: input.slice.enqueuedToday + pageEnqueued },
 		isLastPage: page.nextCursor === null,
 	};
