@@ -32,7 +32,7 @@ import {
 	SCRIPTS_TYPECHECK_INPUTS,
 	gateCommand,
 	gatesOf,
-	listCommands,
+	listSmokes,
 } from '../ci/gates';
 import { gateSelected, matchesAny } from '../ci/selection';
 
@@ -204,19 +204,8 @@ describe('root gate manifest', () => {
 		}
 	});
 
-	it('prints one command of plain words per line for ci-gate.sh', () => {
-		expect(listCommands('smokes').split('\n')).toEqual(
-			PLUGIN_SMOKES.map((smoke) => smoke.command.join(' '))
-		);
-		expect(listCommands('gates').split('\n')).toEqual(
-			ROOT_GATES.map((entry) => gateCommand(entry).join(' '))
-		);
-		expect(listCommands('gates').split('\n')[0]).toBe('bun run lint:warnings');
-		expect(listCommands('gates').split('\n').at(-1)).toBe(
-			'bun packages/plugin-codegen/src/cli.ts --boundaries-only'
-		);
-		expect(() => listCommands('other')).toThrow(/usage/);
-		expect(() => listCommands('gates', 'other')).toThrow(/usage/);
+	it('prints the smokes for ci-gate.sh, one command of plain words per line', () => {
+		expect(listSmokes().split('\n')).toEqual(PLUGIN_SMOKES.map((smoke) => smoke.command.join(' ')));
 	});
 });
 
@@ -226,10 +215,10 @@ describe('scripts/ci-gate.sh', () => {
 		try {
 			const log = join(bin, 'calls.log');
 			const realBun = execFileSync('bash', ['-c', 'command -v bun'], { encoding: 'utf8' }).trim();
-			// The manifest listing runs for real; every step only records itself.
+			// The smoke list and the gate runner are real; every step only records itself.
 			writeFileSync(
 				join(bin, 'bun'),
-				`#!/usr/bin/env bash\nif [[ "$1" == scripts/ci/gates.ts ]]; then exec "${realBun}" "$@"; fi\necho "bun $*" >> "${log}"\n`,
+				`#!/usr/bin/env bash\nif [[ "$1" == scripts/ci/gates.ts || "$1" == scripts/ci/run-gates.ts ]]; then exec "${realBun}" "$@"; fi\necho "bun $*" >> "${log}"\n`,
 				{ mode: 0o755 }
 			);
 			for (const tool of ['bunx', 'node'])
@@ -248,12 +237,17 @@ describe('scripts/ci-gate.sh', () => {
 		}
 	};
 
-	it('runs every smoke, the turbo lint pass and every gate, in manifest order', () => {
-		expect(runGate('lint')).toEqual([
+	it('runs every smoke and the turbo lint pass in order, then every gate', () => {
+		const calls = runGate('lint');
+		const before = [
 			...PLUGIN_SMOKES.map((smoke) => smoke.command.join(' ')),
 			'bunx turbo lint --filter=!@owlat/desktop',
-			...ROOT_GATES.map((entry) => gateCommand(entry).join(' ')),
-		]);
+		];
+		expect(calls.slice(0, before.length)).toEqual(before);
+		// The gates run side by side, so they record themselves in any order.
+		expect(calls.slice(before.length).sort()).toEqual(
+			ROOT_GATES.map((entry) => gateCommand(entry).join(' ')).sort()
+		);
 	});
 
 	it('runs in the legs of the CI lint job, together, what the whole gate runs', () => {
@@ -281,7 +275,9 @@ describe('scripts/ci-gate.sh', () => {
 			'bunx turbo lint typecheck test --concurrency=4 --filter=!@owlat/desktop'
 		);
 		expect(calls[turbo + 1]).toBe('bun run typecheck:scripts');
-		expect(calls.slice(turbo + 2)).toEqual(ROOT_GATES.map((entry) => gateCommand(entry).join(' ')));
+		expect(calls.slice(turbo + 2).sort()).toEqual(
+			ROOT_GATES.map((entry) => gateCommand(entry).join(' ')).sort()
+		);
 	});
 });
 

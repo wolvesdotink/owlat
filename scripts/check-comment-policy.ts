@@ -7,7 +7,8 @@
  * plus untracked files git does not ignore, so a new file counts before it is
  * staged. It reads every line, not only the lines a change adds, so a change to
  * the rules applies to the comments already in the tree, and a run never needs
- * a base commit or the history behind one.
+ * a base commit or the history behind one. Only a file whose raw text could
+ * hold a violation is parsed.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,6 +16,7 @@ import { join } from 'node:path';
 import {
 	RULE_ADVICE,
 	isCheckedPath,
+	mayBreakRules,
 	piecesOfFile,
 	ruleHits,
 	wrappedNarrationHits,
@@ -102,7 +104,14 @@ export function checkCommentPolicy(root: string): GateResult {
 		// A tracked file deleted from the working tree is still listed by --cached.
 		const absolute = join(root, path);
 		if (!existsSync(absolute)) continue;
-		const found = findingsInFile(path, readFileSync(absolute, 'utf8'));
+		const text = readFileSync(absolute, 'utf8');
+		// Parsing takes nearly all of the gate's time, and most files hold
+		// nothing a rule could match.
+		if (!mayBreakRules(text)) {
+			checked += 1;
+			continue;
+		}
+		const found = findingsInFile(path, text);
 		if (!found) {
 			messages.push(`check-comment-policy: ${path} does not parse; its comments were not checked.`);
 			continue;

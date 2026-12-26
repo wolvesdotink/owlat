@@ -20,6 +20,7 @@ import { checkCommentPolicy, findingsInFile } from '../check-comment-policy';
 import {
 	type TextPiece,
 	isCheckedPath,
+	mayBreakRules,
 	piecesOfFile,
 	ruleHits,
 	scriptPieces,
@@ -57,6 +58,7 @@ describe('ruleHits', () => {
 		['* differently from the pre-D8 implementation', 'decision-tag:D8'],
 	])('rejects %j', (text, expected) => {
 		expect(rulesOf(text)).toEqual([expected]);
+		expect(mayBreakRules(`const a = 1;\n${text}\n`)).toBe(true);
 	});
 
 	it.each([
@@ -90,6 +92,20 @@ describe('ruleHits', () => {
 			'dangling-document:SPEC §',
 			'decision-tag:D13',
 		]);
+	});
+});
+
+describe('mayBreakRules', () => {
+	it('clears a file with nothing a rule could match, so it is not parsed', () => {
+		expect(mayBreakRules('// The cap holds for one tick.\nconst used = 1;\n')).toBe(false);
+	});
+
+	it('sees an issue number that opens a shell comment behind an operator', () => {
+		const text = 'true &#1234 is still open\n';
+		expect(findingsInFile('a.sh', text)!.map((finding) => finding.rule)).toEqual([
+			'issue-reference',
+		]);
+		expect(mayBreakRules(text)).toBe(true);
 	});
 });
 
@@ -447,6 +463,7 @@ describe('narration wrapped across the lines of one comment', () => {
 		],
 	])('flags a phrase wrapped in %s on the line it starts', (_style, path, text, expected) => {
 		expect(narration(path, text)).toEqual([expected]);
+		expect(mayBreakRules(text)).toBe(true);
 	});
 
 	it.each([

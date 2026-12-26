@@ -397,7 +397,8 @@ manual dispatch run the full set as a safety valve.
     legs, `bun run test:ramp standalone` one.
   - **Lint** and **Typecheck**, on separate runners. `bun run ci:lint` (`scripts/ci-gate.sh lint`: the
     plugin codegen and Convex bundle smokes, `turbo lint`, then every
-    `lint:*` ratchet and repo gate in the order that script lists them) and
+    `lint:*` ratchet and repo gate, up to four at a time as memory allows;
+    `GATE_CONCURRENCY=1` runs them one by one) and
     `bun run ci:typecheck`. CI splits `ci:lint` over three
     runners, **Lint (workspaces | gates | script-tests)**; locally,
     `bun run ci:lint gates` runs one of them.
