@@ -10,7 +10,6 @@ import type {
 	ColumnsBlockContent,
 	TableBlockContent,
 	GradientBackground,
-	ImageUploadResult,
 } from '../../types';
 
 // Field sub-components
@@ -44,10 +43,7 @@ import {
 	DEFAULT_CONDITION_OPERATOR,
 } from '../../utils/blockCondition';
 import { normalizeRepeat, DEFAULT_ITEM_ALIAS } from '../../utils/blockRepeat';
-import {
-	mediaAssetIdentityKeyForImageSource,
-	storageIdentityKeyForImageSource,
-} from '../../utils/imageStorage';
+import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { isHeadingBlock } from '../../utils/blocks';
 import { withColumnOrder } from '../../utils/tableColumns';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
@@ -75,24 +71,12 @@ const isDecorative = computed(
 const numberValue = computed(() => (props.value as number) ?? 0);
 const booleanValue = computed(() => (props.value as boolean) ?? false);
 
-function updateImageUrl(value: string) {
-	emit('update', value);
-	const storageIdentityKey = storageIdentityKeyForImageSource(props.field.key);
-	if (storageIdentityKey) {
-		emit('update-keyed', storageIdentityKey, undefined);
+/** Write a picture's address together with the fields that name its library file. */
+function updatePicture(patch: Record<string, unknown>) {
+	for (const [key, value] of Object.entries(patch)) {
+		if (key === props.field.key) emit('update', value);
+		else emit('update-keyed', key, value);
 	}
-	const mediaAssetIdentityKey = mediaAssetIdentityKeyForImageSource(props.field.key);
-	if (mediaAssetIdentityKey) emit('update-keyed', mediaAssetIdentityKey, undefined);
-}
-
-function selectStoredImage(result: ImageUploadResult) {
-	emit('update', result.url);
-	const storageIdentityKey = storageIdentityKeyForImageSource(props.field.key);
-	if (storageIdentityKey) {
-		emit('update-keyed', storageIdentityKey, result.storageId);
-	}
-	const mediaAssetIdentityKey = mediaAssetIdentityKeyForImageSource(props.field.key);
-	if (mediaAssetIdentityKey) emit('update-keyed', mediaAssetIdentityKey, result.mediaAssetId);
 }
 
 /** `order` is set when items were added, removed or moved, and not on a text edit. */
@@ -332,8 +316,11 @@ function emitDate(raw: string) {
 		<ImageField
 			v-else-if="field.type === 'image'"
 			:value="stringValue"
-			@update="updateImageUrl"
-			@select="selectStoredImage"
+			:label="fieldLabel"
+			:placeholder="fieldPlaceholder"
+			:is-srcset="field.descriptor !== undefined"
+			@update="(url) => updatePicture(typedPicture(field, url))"
+			@select="(result) => updatePicture(pickedPicture(field, result))"
 		/>
 
 		<!-- Alignment selector -->

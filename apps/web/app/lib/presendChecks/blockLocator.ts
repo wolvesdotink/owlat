@@ -27,16 +27,26 @@ function variants(needle: string): string[] {
 	return [...new Set([needle, escaped])].map((value) => JSON.stringify(value).slice(1, -1));
 }
 
+/** What follows an address inside a `srcset` value. */
+const SRCSET_SIZE = /^ [\d.]+[wx][",\\']/;
+
 /**
  * Whether `form` sits in `own` as a whole value: opened by a quote (a JSON
  * string, or an attribute in a Block's HTML, `href=\"…\"` once serialized)
- * and closed by one (`"`, the `\` of an escaped `\"`, or `'`).
+ * and closed by one (`"`, the `\` of an escaped `\"`, or `'`). An address in a
+ * `srcset` is whole too when its size follows (`… 2x`).
  */
 function holdsValue(own: string, form: string): boolean {
 	for (let at = own.indexOf(form); at !== -1; at = own.indexOf(form, at + 1)) {
 		const before = own[at - 1];
 		const after = own[at + form.length];
 		if ((before === '"' || before === "'") && (after === '"' || after === '\\' || after === "'")) {
+			return true;
+		}
+		if (
+			/["' ,]/.test(before ?? '') &&
+			SRCSET_SIZE.test(own.slice(at + form.length, at + form.length + 12))
+		) {
 			return true;
 		}
 	}

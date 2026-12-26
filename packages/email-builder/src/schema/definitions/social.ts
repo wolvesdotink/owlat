@@ -28,7 +28,7 @@ export const socialSchema: BlockAttributeSchema = {
 						{
 							key: 'iconUrl',
 							label: 'Custom Icon',
-							type: 'url',
+							type: 'image',
 							placeholder: 'Optional custom icon URL',
 						},
 					],

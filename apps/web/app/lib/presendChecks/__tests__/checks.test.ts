@@ -4,6 +4,7 @@
  * wrong key, or a key that lost its words, fails here.
  */
 import { describe, expect, it } from 'vitest';
+import { renderEmailHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { createTestI18n, localizedWith } from '~/__tests__/i18n';
@@ -279,6 +280,61 @@ describe('images', () => {
 		);
 		expect(check.items.map((item) => item.blockId)).toEqual(['i1', 'h1']);
 		expect(scanForPresend(html).images).toContain(hero);
+	});
+
+	it('finds the picture of every block, and the block it is in', () => {
+		const at = (name: string) => `https://files.example/${name}?a=1&b=2`;
+		const blocks = [
+			block('hero', 'hero', { backgroundImage: at('hero'), height: 200, items: [] }),
+			block('box', 'container', { backgroundImage: at('box'), items: [text('t', '<p>Hi</p>')] }),
+			block('slides', 'carousel', {
+				thumbnailWidth: 60,
+				images: [
+					{ src: at('slide-1'), alt: 'One', thumbnailSrc: at('thumb-1') },
+					{ src: at('slide-2'), alt: 'Two' },
+				],
+			}),
+			block('list', 'list', { listType: 'icon', iconUrl: at('bullet'), items: ['One'] }),
+			block('video', 'video', {
+				thumbnailUrl: at('still'),
+				videoUrl: 'https://example.com/v',
+				alt: 'Video',
+				width: 100,
+				align: 'center',
+			}),
+			block('social', 'social', {
+				links: [
+					{ platform: 'github', url: 'https://example.com', enabled: true, iconUrl: at('icon') },
+				],
+				iconSize: 32,
+				iconSpacing: 8,
+				align: 'center',
+			}),
+			block('image', 'image', {
+				src: at('photo'),
+				srcset: `${at('photo-1x')} 1x, ${at('photo-2x')} 2x`,
+				alt: 'Photo',
+				width: 100,
+				align: 'center',
+			}),
+		];
+		const html = renderEmailHtml(blocks, { theme: DEFAULT_EMAIL_THEME });
+		const { images } = scanForPresend(html);
+		const svg = done({ images: images.map((url) => probe(url, 'image/svg+xml')) });
+		const check = find(run(html, { blocks, remote: svg }), 'imageFormat');
+		expect(check.items.map((item) => `${item.blockId} ${words(item.label)}`).sort()).toEqual([
+			'box box',
+			'hero hero',
+			'image photo',
+			'image photo-1x',
+			'image photo-2x',
+			'list bullet',
+			'slides slide-1',
+			'slides slide-2',
+			'slides thumb-1',
+			'social icon',
+			'video still',
+		]);
 	});
 
 	it('says it plainly for a format most mail apps do not show', () => {
