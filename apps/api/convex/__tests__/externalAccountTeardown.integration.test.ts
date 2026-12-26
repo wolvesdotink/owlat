@@ -415,6 +415,43 @@ describe('what a purge takes with the mailbox', () => {
 	});
 });
 
+describe('what a purge takes with the mailbox: drafts', () => {
+	it('drains more drafts than one transaction can read', async () => {
+		const MIB = 1024 * 1024;
+		const t = convexTest({ schema, modules, transactionLimits: { bytesRead: 16 * MIB } });
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		for (let batch = 0; batch < 3; batch++) {
+			await t.run(async (ctx) => {
+				for (let i = 0; i < 8; i++) {
+					await ctx.db.insert('mailDrafts', {
+						mailboxId,
+						toAddresses: ['friend@example.com'],
+						ccAddresses: [],
+						bccAddresses: [],
+						fromAddress: 'me@example.com',
+						subject: 'Long letter',
+						bodyHtml: 'x'.repeat(MIB / 2),
+						attachments: [],
+						state: 'draft',
+						lastEditedAt: batch,
+						createdAt: batch,
+					});
+				}
+			});
+		}
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			draft: await ctx.db.query('mailDrafts').first(),
+		}));
+		expect(left).toEqual({ mailbox: null, draft: null });
+	});
+});
+
 describe('what a purge takes with the mailbox: read on arrival', () => {
 	it('deletes every arrival table’s rows of the mailbox and no other mailbox’s', async () => {
 		const t = convexTest(schema, modules);

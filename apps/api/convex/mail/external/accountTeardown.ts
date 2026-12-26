@@ -50,6 +50,12 @@ import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
 const PURGE_CHUNK = 200;
 
 /**
+ * Drafts deleted per purge step. A draft holds its whole body, so bytes count
+ * too, and twice: a delete reads the row again.
+ */
+const DRAFT_PAGE = { numItems: 100, maximumBytesRead: 4 * 1024 * 1024 } as const;
+
+/**
  * WHO ended the connection. The three answers differ in what else has to happen,
  * and each difference is decided here, not at the call sites:
  *
@@ -252,11 +258,15 @@ export const _purgeChunk = internalMutation({
 		const drafts = await ctx.db
 			.query('mailDrafts')
 			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
-			.collect(); // bounded: per-mailbox drafts
-		for (const d of drafts) {
+			.paginate({ ...DRAFT_PAGE, cursor: null });
+		for (const d of drafts.page) {
 			// Ask sessions quote the mail and hold the owner's answers and draft stream.
 			await deleteAskSessionsForDraft(ctx, d._id);
 			await ctx.db.delete(d._id);
+		}
+		if (!drafts.isDone) {
+			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
+			return;
 		}
 
 		const labels = await ctx.db

@@ -423,6 +423,53 @@ describe('sample data — status and removal', () => {
 		expect(after.myAutomation).not.toBeNull();
 	});
 
+	it('takes a demo topic the operator filled with their own contacts, page by page', async () => {
+		vi.useFakeTimers();
+		try {
+			const PAGE = 1000;
+			const t = convexTest({
+				schema,
+				modules,
+				transactionLimits: { documentsWritten: PAGE + 100, documentsRead: 2 * PAGE + 200 },
+			});
+			rateLimiterTest.register(t);
+			await install(t);
+			const { topicId, contactId } = await t.run(async (ctx) => {
+				const topic = await ctx.db.query('topics').first();
+				if (!topic) throw new Error('sample topic fixture missing');
+				const now = Date.now();
+				const contact = await ctx.db.insert('contacts', {
+					email: 'real.customer@example.com',
+					source: 'api' as const,
+					doiStatus: 'confirmed' as const,
+					searchableText: 'real.customer@example.com',
+					createdAt: now,
+					updatedAt: now,
+				});
+				return { topicId: topic._id, contactId: contact };
+			});
+			// Membership rows are all that counts here, so one contact stands in for all.
+			for (const seeded of [0, 1]) {
+				await t.run(async (ctx) => {
+					for (let i = 0; i < PAGE; i++) {
+						await ctx.db.insert('contactTopics', { contactId, topicId, addedAt: seeded + i });
+					}
+				});
+			}
+
+			const res = await post(t, '/sample-data/remove', SECRET);
+			expect(res.status).toBe(200);
+			expect(((await res.json()) as { deleted: Record<string, number> }).deleted['topics']).toBe(3);
+			expect(await t.run((ctx) => ctx.db.get(topicId))).toBeNull();
+
+			await t.finishAllScheduledFunctions(vi.runAllTimers);
+			expect(await t.run((ctx) => ctx.db.query('contactTopics').first())).toBeNull();
+			expect(await t.run((ctx) => ctx.db.get(contactId))).not.toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('leaves the cached contact count alone — the loaders never raised it', async () => {
 		const t = harness();
 		await t.run(async (ctx) => {
