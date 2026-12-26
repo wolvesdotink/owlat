@@ -54,8 +54,8 @@ interface OutboundHtmlSanitizeResult {
  * backstop in case a draft ever carries markup (e.g. a future rich draft or a
  * signature-adjacent fragment).
  *
- *   - Any `<img>` with a remote `src` (http/https/protocol-relative) is removed
- *     whole — that covers 1×1 tracking pixels and remote images alike.
+ *   - Every remote image reference (`src`, `srcset`, `poster`, CSS, …) is
+ *     removed: that covers 1×1 tracking pixels and remote images alike.
  *   - Any `<a href>` whose host is not on `allowedHosts` has its `href` dropped
  *     (the visible text is preserved) so the link can't navigate off-allowlist.
  *
@@ -73,14 +73,14 @@ export function sanitizeOutboundHtml(
 
 	let neutralizedLinks = 0;
 
-	// Remove <img> tags whose src is remote (absolute http(s) or protocol-relative)
-	// via the shared privacy-strip primitive so outbound + inbound neutralize
-	// remote images identically (covers 1×1 tracking pixels and remote images).
-	const { html: withoutRemoteImages, strippedRemoteImages } = stripRemoteImages(html);
+	// Remove every remote image reference via the shared privacy-strip primitive
+	// so outbound + inbound neutralize remote images identically (covers 1×1
+	// tracking pixels and remote images).
+	const images = stripRemoteImages(html);
 
 	// Neutralize <a href="..."> whose host is not allow-listed: drop the href
 	// attribute, keep the tag (and its inner text) intact.
-	const sanitized = withoutRemoteImages.replace(
+	const sanitized = images.html.replace(
 		/(<a\b[^>]*?)\bhref\s*=\s*(["'])([^"']*)\2([^>]*>)/gi,
 		(match, pre: string, _quote: string, url: string, post: string) => {
 			const host = linkHost(url);
@@ -92,7 +92,17 @@ export function sanitizeOutboundHtml(
 		}
 	);
 
-	return { html: sanitized, strippedRemoteImages, neutralizedLinks };
+	if (neutralizedLinks === 0) {
+		return { html: sanitized, strippedRemoteImages: images.strippedRemoteImages, neutralizedLinks };
+	}
+	// The link regex does not tokenize, so what it drops can hold a quote or a
+	// `>` that kept an `<img>` in an attribute's value. Strip what that freed.
+	const freed = stripRemoteImages(sanitized);
+	return {
+		html: freed.html,
+		strippedRemoteImages: images.strippedRemoteImages + freed.strippedRemoteImages,
+		neutralizedLinks,
+	};
 }
 
 /**

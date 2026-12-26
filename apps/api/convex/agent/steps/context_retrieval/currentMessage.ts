@@ -48,7 +48,10 @@ export async function inboundBodyForContext(
 	// sees it as written; only the HTML part has its hidden elements removed.
 	const { text, html } = await openInboundMessageBody(message, storage);
 	if (text != null) return stripHiddenContent(text);
-	if (html != null) return stripHiddenContent(stripRemoteImages(html).html, { html: true });
+	// Hidden content goes first: the image strip drops text whose reading is
+	// ambiguous, and with it could go the start of a hidden element, whose
+	// content the model would then see.
+	if (html != null) return stripRemoteImages(stripHiddenContent(html, { html: true })).html;
 	return undefined;
 }
 

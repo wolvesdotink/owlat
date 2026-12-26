@@ -64,6 +64,32 @@ describe('inboundBodyForContext', () => {
 		expect(body).not.toContain('tracker.evil');
 	});
 
+	it('strips remote references outside <img src> and keeps hidden text hidden', async () => {
+		const body = await inboundBodyForContext(
+			{
+				textBody: null,
+				htmlBody:
+					'<p>Hello</p><img srcset="https://tracker.evil/a 2x"><picture><source srcset="//tracker.evil/b"></picture>' +
+					'<div style="background:url(https://tracker.evil/c);display:none">HIDDENPAYLOAD</div>',
+			},
+			null
+		);
+		expect(body).toContain('<p>Hello</p>');
+		expect(body).not.toContain('tracker.evil');
+		expect(body).not.toContain('HIDDENPAYLOAD');
+	});
+
+	it('keeps text hidden whose hiding tag the image strip drops', async () => {
+		for (const htmlBody of [
+			'<p>Hi</p><svg></svg><![CDATA[><div style="display:none">]]>HIDDENPAYLOAD</div>',
+			'<p>Hi</p><select><title><option hidden></title>HIDDENPAYLOAD</select>',
+		]) {
+			const body = await inboundBodyForContext({ textBody: null, htmlBody }, null);
+			expect(body, htmlBody).toContain('<p>Hi</p>');
+			expect(body, htmlBody).not.toContain('HIDDENPAYLOAD');
+		}
+	});
+
 	it('prefers the plain-text part verbatim (no images to strip)', async () => {
 		const body = await inboundBodyForContext(
 			{

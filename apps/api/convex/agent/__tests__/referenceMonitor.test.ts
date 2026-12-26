@@ -14,7 +14,7 @@ import {
 describe('deriveAuthenticatedRecipient', () => {
 	it('extracts the address from a "Name <addr>" inbound From', () => {
 		expect(deriveAuthenticatedRecipient('Alice Customer <alice@customer.example>')).toBe(
-			'alice@customer.example',
+			'alice@customer.example'
 		);
 	});
 	it('returns undefined when nothing address-shaped is present', () => {
@@ -25,12 +25,35 @@ describe('deriveAuthenticatedRecipient', () => {
 
 describe('sanitizeOutboundHtml', () => {
 	it('strips remote images / tracking pixels', () => {
-		const html =
-			'<div>Hi<img src="https://tracker.evil/pixel.gif" width="1" height="1"></div>';
+		const html = '<div>Hi<img src="https://tracker.evil/pixel.gif" width="1" height="1"></div>';
 		const out = sanitizeOutboundHtml(html, ['customer.example']);
 		expect(out.strippedRemoteImages).toBe(1);
 		expect(out.html).not.toContain('<img');
 		expect(out.html).toContain('Hi');
+	});
+
+	it('strips a remote reference that is not in an <img src>', () => {
+		const out = sanitizeOutboundHtml(
+			'<div>Hi<img srcset="https://tracker.evil/a 1x">' +
+				'<picture><source srcset="https://tracker.evil/b"><img src="cid:logo"></picture>' +
+				'<p style="background:url(https://tracker.evil/c)">text</p></div>',
+			['customer.example']
+		);
+		expect(out.strippedRemoteImages).toBe(3);
+		expect(out.html).not.toContain('tracker.evil');
+		expect(out.html).toContain('<img src="cid:logo">');
+	});
+
+	it('does not turn quoted text into markup when it neutralizes a link', () => {
+		for (const html of [
+			`<a x=' href='https://evil.example' y='><img src=https://tracker.evil/a>'>`,
+			'<a b=href="https://evil.example/><b title="><img src=//tracker.evil/a>">x</a>',
+		]) {
+			const out = sanitizeOutboundHtml(html, []);
+			expect(out.neutralizedLinks, html).toBe(1);
+			expect(out.strippedRemoteImages, html).toBe(1);
+			expect(out.html, html).not.toContain('tracker.evil');
+		}
 	});
 
 	it('neutralizes off-allowlist link hosts but keeps allow-listed and relative links', () => {

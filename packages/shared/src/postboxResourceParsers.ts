@@ -1,7 +1,8 @@
 /**
- * The linear parsers behind the Postbox remote-resource gate
- * (`postboxRemoteResources.ts`): inline-style declarations, the CSS functions
- * inside them, and `srcset` candidates.
+ * The linear parsers that find the URLs a mail body would fetch: inline-style
+ * declarations, the CSS functions inside them, and `srcset` candidates. Shared
+ * by the web reader's remote-resource gate (`postboxRemoteResources.ts`) and
+ * the DOM-less strip (`stripRemoteImages`), so both read a value the same way.
  *
  * Every input here is attacker-controlled mail, so each parser is a single
  * forward pass (no anchored or backtracking regex over the input), and the CSS
@@ -11,7 +12,7 @@
  * hold hostile input to linear work by counting instead of timing.
  */
 
-import type { ScanWork } from '@owlat/shared/postboxTrackers';
+import type { ScanWork } from './postboxTagScan';
 
 /**
  * Split an inline style into declarations on top-level `;`, honouring quotes,
@@ -154,8 +155,16 @@ function readCssIdent(value: string, at: number): { name: string; next: number }
  * decoded the way the browser decodes them, so `\75 rl(…)` is a `url(…)` and
  * `\23 000` is just a colour. Comments are skipped; an unterminated string,
  * comment or function runs to the end.
+ *
+ * `topLevelStrings` also reports each quoted string outside every function as a
+ * unit of its own: a custom property can hold the URL that an `image-set()`
+ * elsewhere reads through `var()`.
  */
-export function cssFunctionUnits(value: string, work?: ScanWork): CssFunctionUnit[] {
+export function cssFunctionUnits(
+	value: string,
+	work?: ScanWork,
+	topLevelStrings = false
+): CssFunctionUnit[] {
 	const units: CssFunctionUnit[] = [];
 	// Characters visited: one per main-loop pass plus the span of every
 	// sub-read (comment, string, identifier, url token) from where it started.
@@ -187,7 +196,11 @@ export function cssFunctionUnits(value: string, work?: ScanWork): CssFunctionUni
 		} else if (ch === '"' || ch === "'") {
 			const string = readCssString(value, i);
 			visits += string.next - i;
-			if (current.unit && stack[stack.length - 1] !== 'type') {
+			if (!current.unit) {
+				if (topLevelStrings) {
+					units.push({ start: i, end: string.next, urls: [string.text.trim()] });
+				}
+			} else if (stack[stack.length - 1] !== 'type') {
 				current.unit.urls.push(string.text.trim());
 			}
 			i = string.next;
@@ -237,49 +250,62 @@ export function cssFunctionUnits(value: string, work?: ScanWork): CssFunctionUni
 	return units;
 }
 
+/** One `srcset` candidate: its URL, its full text and where that text sits. */
+export interface SrcsetCandidate {
+	url: string;
+	/** The URL plus its descriptors. */
+	text: string;
+	/** Offsets in the `srcset` value; `end` stops before the closing comma. */
+	start: number;
+	end: number;
+}
+
+// HTML's ASCII whitespace. `\s` is wider: a no-break space would end the URL
+// here and not in the browser, and the parenthesis after it could then hide the
+// next candidate.
+const SRCSET_SPACE = /[\t\n\f\r ]/;
+const SRCSET_GAP = /[\t\n\f\r ,]/;
+
 /**
- * The `srcset` candidates: each one's URL and its full text (URL plus
- * descriptors). A candidate's URL runs to the next whitespace (so a `data:`
- * URL keeps its comma); trailing commas end it.
+ * The `srcset` candidates, split where the browser splits them. A candidate's
+ * URL runs to the next whitespace (so a `data:` URL keeps its comma); trailing
+ * commas end it. Parentheses in a descriptor do not nest: the first `)` closes
+ * them, and the next comma ends the candidate.
  */
-export function srcsetCandidates(
-	srcset: string,
-	work?: ScanWork
-): Array<{ url: string; text: string }> {
-	const candidates: Array<{ url: string; text: string }> = [];
+export function srcsetCandidates(srcset: string, work?: ScanWork): SrcsetCandidate[] {
+	const candidates: SrcsetCandidate[] = [];
 	// Characters visited by every loop below, the backward comma scan included.
 	let visits = 0;
 	let i = 0;
 	while (i < srcset.length) {
 		const gap = i;
-		while (i < srcset.length && /[\s,]/.test(srcset[i]!)) i++;
+		while (i < srcset.length && SRCSET_GAP.test(srcset[i]!)) i++;
 		visits += i - gap + 1;
 		if (i >= srcset.length) break;
 		const start = i;
-		let end = i;
-		while (end < srcset.length && !/\s/.test(srcset[end]!)) end++;
-		visits += end - i;
-		let url = srcset.slice(i, end);
-		i = end;
-		if (url.endsWith(',')) {
-			// A backward scan: `/,+$/` rescans every inner run of commas.
-			let stop = url.length;
-			while (stop > 0 && url[stop - 1] === ',') stop--;
-			visits += url.length - stop + 1;
-			url = url.slice(0, stop);
-			if (url) candidates.push({ url, text: url });
+		while (i < srcset.length && !SRCSET_SPACE.test(srcset[i]!)) i++;
+		visits += i - start;
+		if (srcset[i - 1] === ',') {
+			// A backward scan: `/,+$/` rescans every inner run of commas. The URL
+			// starts with something other than a comma, so it never runs empty.
+			let end = i;
+			while (srcset[end - 1] === ',') end--;
+			visits += i - end + 1;
+			const url = srcset.slice(start, end);
+			candidates.push({ url, text: url, start, end });
 			continue;
 		}
+		const url = srcset.slice(start, i);
 		// The descriptors run up to the comma that ends this candidate.
-		let depth = 0;
+		let inParens = false;
 		const descriptors = i;
-		while (i < srcset.length && !(srcset[i] === ',' && depth === 0)) {
-			if (srcset[i] === '(') depth++;
-			else if (srcset[i] === ')') depth = Math.max(0, depth - 1);
+		while (i < srcset.length && (inParens || srcset[i] !== ',')) {
+			if (srcset[i] === '(') inParens = true;
+			else if (srcset[i] === ')') inParens = false;
 			i++;
 		}
 		visits += i - descriptors + 1;
-		if (url) candidates.push({ url, text: srcset.slice(start, i).trim() });
+		candidates.push({ url, text: srcset.slice(start, i).trim(), start, end: i });
 	}
 	if (work) work.chars += visits;
 	return candidates;
