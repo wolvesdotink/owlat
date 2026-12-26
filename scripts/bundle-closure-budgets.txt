@@ -226,7 +226,8 @@ route 345 pages/dashboard/send/emails/[id]/edit.vue
 # client simulators behind `targetClient`.
 # The dark mode select is part of the form.
 # Saving also looks up the web fonts the email's blocks use, so its HTML loads them.
-# The renderer holds the advice on each mail client in full sentences.
+# The chunk it shares with the editor also holds the send's code for conditions
+# and repeats, which the editor's preview runs.
 route 160 pages/dashboard/send/emails/[id]/settings.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
