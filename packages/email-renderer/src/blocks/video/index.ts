@@ -166,7 +166,7 @@ export const videoModule: BlockModule<'video'> = {
 				description: 'Rounded corners on video thumbnail',
 				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook on Windows — acceptable for video thumbnails',
+				recommendation: 'The corners stay square',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 			},

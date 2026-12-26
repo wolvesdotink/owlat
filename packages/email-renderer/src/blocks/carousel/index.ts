@@ -190,7 +190,7 @@ export const carouselModule: BlockModule<'carousel'> = {
 				description: 'Rounded corners on carousel images',
 				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook on Windows',
+				recommendation: 'The corners stay square',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 			},

@@ -262,7 +262,17 @@
 			"companyNameAddressAndSocialLinks": "Firmenname, Adresse und Social-Media-Links",
 			"savedBlock": "Gespeicherter Block",
 			"brandLogo": "Logo aus dem Markenkit",
-			"brandFooter": "Fußzeile aus dem Markenkit"
+			"brandFooter": "Fußzeile aus dem Markenkit",
+			"columnBackgrounds": "Hintergrund der Spalten",
+			"darkColumnBackgrounds": "Hintergrund der Spalten im Dunkelmodus",
+			"darkColumnTextColors": "Textfarbe der Spalten im Dunkelmodus",
+			"largeNegativeValuesLookDifferent": "Stark negative Werte sehen anders aus",
+			"theCornersStaySquare": "Die Ecken bleiben eckig",
+			"theCornersStaySquareIfTheyMatterThereUseAPictureThatAlreadyHasRoundCorners": "Die Ecken bleiben eckig. Wenn das dort wichtig ist, nimm ein Bild, das schon runde Ecken hat.",
+			"dottedAndDashedLinesCanLookDifferentASolidLineIsTheSafest": "Gepunktete und gestrichelte Linien können anders aussehen. Eine durchgezogene Linie ist am sichersten.",
+			"thePictureMayFillTheWholeAreaInstead": "Das Bild füllt dort möglicherweise die ganze Fläche",
+			"thePositionHasNoEffectThePictureFillsTheWholeArea": "Die Position wirkt nicht, das Bild füllt die ganze Fläche",
+			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "Das Bild erscheint ohne die Überlagerung. Prüfe, ob der Text auf beiden lesbar ist."
 		},
 		"analysis": {
 			"title": "Analyse",
@@ -759,6 +769,14 @@
 			"hiddenColumns": {
 				"column": "Spalte {index}",
 				"help": "Angehakte Spalten sind auf dem Smartphone ausgeblendet. Eine Spalte bleibt immer sichtbar."
+			},
+			"columnColor": {
+				"column": "Spalte {index}",
+				"field": "{field}, Spalte {index}"
+			},
+			"compatibility": {
+				"hint": "{clients}: {advice}",
+				"fallbackFont": "Stattdessen erscheint {font}."
 			}
 		},
 		"paste": {

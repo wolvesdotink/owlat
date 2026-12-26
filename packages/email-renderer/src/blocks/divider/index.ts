@@ -70,8 +70,7 @@ export const dividerModule: BlockModule<'divider'> = {
 				description: 'Border style (dotted rendering varies)',
 				support: { ...fullSupport, outlookDesktop: 'buggy' },
 				severity: 'info',
-				recommendation:
-					'Dotted and dashed styles may render differently in Outlook — solid is most reliable',
+				recommendation: 'Dotted and dashed lines can look different. A solid line is the safest.',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 			},

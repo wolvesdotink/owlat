@@ -206,8 +206,7 @@ export const heroModule: BlockModule<'hero'> = {
 				description: 'Background image sizing (cover/contain)',
 				support: { ...fullSupport, gmailApp: 'partial', outlookDesktop: 'partial' },
 				severity: 'info',
-				recommendation:
-					'VML approximates cover behavior. Center your subject in the image for best results.',
+				recommendation: 'The picture may fill the whole area instead',
 				owlatHandled: false,
 			},
 			{
@@ -215,7 +214,7 @@ export const heroModule: BlockModule<'hero'> = {
 				description: 'Background image positioning',
 				support: { ...fullSupport, outlookDesktop: 'none' },
 				severity: 'info',
-				recommendation: 'VML centers by default — design around centered positioning',
+				recommendation: 'The position has no effect, the picture fills the whole area',
 				owlatHandled: false,
 			},
 			{
@@ -224,7 +223,7 @@ export const heroModule: BlockModule<'hero'> = {
 				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
 				recommendation:
-					'Outlook on Windows shows the image without the overlay. Ensure text is readable on both.',
+					'The picture is shown without the overlay. Check that the text is readable on both.',
 				owlatHandled: false,
 			},
 		],

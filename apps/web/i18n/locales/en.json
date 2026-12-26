@@ -10405,7 +10405,7 @@
 						"subtitle": "Fonts for headings and body text, and the shape every new button starts with.",
 						"systemDefault": "System default",
 						"title": "Typography and buttons",
-						"webFontHelp": "Web fonts show in Apple Mail, iOS Mail and Thunderbird. Gmail and Outlook use the email-safe font named after them."
+						"webFontHelp": "Web fonts show in Apple Mail and iOS Mail. Gmail and Outlook use the email-safe font named after them."
 					},
 					"unsaved": "Unsaved"
 				},

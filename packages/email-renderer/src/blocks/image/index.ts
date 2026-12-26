@@ -217,7 +217,8 @@ export const imageModule: BlockModule<'image'> = {
 				description: 'Rounded corners on images',
 				support: roundedCorners.support,
 				severity: 'warning',
-				recommendation: 'Use a PNG with baked-in corners if Outlook on Windows is critical',
+				recommendation:
+					'The corners stay square. If they matter there, use a picture that already has round corners.',
 				owlatHandled: false,
 				degradationImpact: 'visual',
 				fixes: [

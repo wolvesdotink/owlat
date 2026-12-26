@@ -262,8 +262,8 @@ export const textModule: BlockModule<'text'> = {
 				feature: 'line-height',
 				description: 'CSS line-height property',
 				support: { ...fullSupport, outlookDesktop: 'buggy' },
-				fallback: 'Outlook may add extra spacing',
-				owlatHandled: false,
+				fallback: 'Outlook on Windows misreads only em and px values; Owlat writes neither',
+				owlatHandled: true,
 				canIEmailSlug: 'css-line-height',
 			},
 			{
@@ -315,7 +315,7 @@ export const textModule: BlockModule<'text'> = {
 				description: 'CSS letter-spacing property',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
-				recommendation: 'May render differently in Outlook — test critical headings',
+				recommendation: 'Large negative values look different',
 				owlatHandled: false,
 			},
 			{
@@ -323,9 +323,8 @@ export const textModule: BlockModule<'text'> = {
 				description: 'CSS line-height property',
 				support: { ...fullSupport, outlookDesktop: 'buggy' },
 				severity: 'warning',
-				recommendation:
-					'Outlook may add extra spacing. Use unitless values (e.g., 1.5) for best results.',
-				owlatHandled: false,
+				recommendation: 'Outlook on Windows misreads only em and px values; Owlat writes neither',
+				owlatHandled: true,
 			},
 			{
 				property: 'textTransform',
@@ -357,7 +356,7 @@ export const textModule: BlockModule<'text'> = {
 				description: 'Border radius on text block wrapper',
 				support: roundedCorners.support,
 				severity: 'info',
-				recommendation: 'Square corners in Outlook on Windows — acceptable for most designs',
+				recommendation: 'The corners stay square',
 				owlatHandled: false,
 			},
 		],

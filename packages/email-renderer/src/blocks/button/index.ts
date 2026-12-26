@@ -328,7 +328,7 @@ export const buttonModule: BlockModule<'button'> = {
 				description: 'Letter spacing on button text',
 				support: { ...fullSupport, outlookDesktop: 'partial' },
 				severity: 'info',
-				recommendation: 'Outlook on Windows may space the letters differently',
+				recommendation: 'Large negative values look different',
 				owlatHandled: false,
 			},
 		],

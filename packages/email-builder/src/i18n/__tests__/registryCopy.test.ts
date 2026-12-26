@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { getPropertyCompatibility } from '@owlat/email-renderer';
 import { getAllEditorModules } from '../../blocks';
 import { EDITOR_SHORTCUTS, EDITOR_SHORTCUT_GROUPS } from '../../composables/editorShortcuts';
 import { useSlashCommands } from '../../composables/useSlashCommands';
 import { emailClients } from '../../preview/data/clients';
 import { devicePresets } from '../../preview/data/devices';
 import type { PropertyField } from '../../schema/types';
+import type { BlockType } from '../../types';
 import { conditionOperatorOptions } from '../../utils/blockCondition';
 import { translateLabel } from '../useBuilderI18n';
 
@@ -100,6 +102,14 @@ function fieldCopy(field: PropertyField): string[] {
 	];
 }
 
+/** What the compatibility hint of a field says. */
+function adviceBeside(type: BlockType, key: string): string[] {
+	return getPropertyCompatibility(type, key)
+		.filter((entry) => !entry.owlatHandled && key !== 'fontFamily')
+		.filter((entry) => Object.values(entry.support).some((level) => level !== 'full'))
+		.map((entry) => entry.recommendation);
+}
+
 function registryCopy(): string[] {
 	const slash = useSlashCommands();
 	slash.setBrandBlocks(['logo', 'footer']);
@@ -114,6 +124,7 @@ function registryCopy(): string[] {
 						...module.schema.groups.flatMap((group) => [
 							group.label,
 							...group.fields.flatMap(fieldCopy),
+							...group.fields.flatMap((field) => adviceBeside(module.type, field.key)),
 						]),
 					]
 				: []),
