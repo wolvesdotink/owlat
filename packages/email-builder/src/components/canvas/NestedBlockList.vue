@@ -120,9 +120,10 @@ function handleDoubleClick(item: { id: string; type: string }) {
 		<div
 			v-else
 			data-canvas-only
-			class="flex items-center justify-center min-h-[60px] border-2 border-dashed border-border-subtle rounded text-2xs px-2 text-center text-text-tertiary bg-bg-surface"
+			class="flex items-center justify-center min-h-[60px] border-2 border-dashed border-border-subtle rounded text-2xs p-2 text-center text-text-tertiary"
 		>
-			{{ emptyText }}
+			<!-- Only the text has a fill, so the background of the list's block shows. -->
+			<span class="px-1.5 py-1 rounded bg-bg-surface">{{ emptyText }}</span>
 		</div>
 	</div>
 </template>

@@ -48,7 +48,7 @@ const googleFont = (family: string) =>
 /**
  * The fonts on offer, in the brand kit and on every Block. The email-safe
  * stacks render the same everywhere; the web fonts load in clients that fetch
- * remote fonts (Apple Mail, iOS, Thunderbird, Samsung Mail) and fall back to the
+ * remote fonts (Apple Mail on macOS and iOS) and fall back to the
  * safe font named after them elsewhere (Gmail, Outlook). The first eight stacks are the ones the email theme page
  * offered before the brand kit, spelled identically so stored themes still
  * match an option.

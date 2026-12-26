@@ -34,7 +34,9 @@ export type FieldType =
 	/** Custom per-column widths of a columns Block (`columnWidths`) */
 	| 'columnWidths'
 	/** The columns a table Block hides on mobile (`hideOnMobileColumns`) */
-	| 'hiddenColumns';
+	| 'hiddenColumns'
+	/** One colour of every column; the key is `columnStyles.<property>` */
+	| 'columnColor';
 
 /**
  * A single property field in the panel.

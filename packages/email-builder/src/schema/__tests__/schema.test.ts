@@ -180,7 +180,7 @@ describe('schema registry', () => {
 			const fields = contentFields(type);
 			expect(fields.length).toBeGreaterThan(0);
 			const written = getSchema(type)!.groups.flatMap((group) =>
-				group.fields.flatMap((field) => COMPOSITE[field.key] ?? [field.key])
+				group.fields.flatMap((field) => COMPOSITE[field.key] ?? [field.key.split('.')[0]!])
 			);
 			expect(written.filter((key) => !fields.includes(key))).toEqual([]);
 		});
