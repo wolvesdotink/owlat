@@ -79,4 +79,28 @@ describe('GET /ip-audit/:ip', () => {
 
 		expect(res.status).toBe(404);
 	});
+
+	it('drops a stored listing from a blocklist the audit no longer asks', async () => {
+		// SORBS shut down, so a listing recorded by an older build can never clear.
+		const listed = {
+			...record('203.0.113.10'),
+			verdict: 'action_required',
+			findings: [
+				{
+					id: 'zone_listed',
+					severity: 'fixable',
+					zoneId: 'sorbs',
+					message: 'SORBS lists this address.',
+					nextAction: 'Use the SORBS removal form after fixing the cause.',
+				},
+			],
+			zones: [{ zoneId: 'sorbs', status: 'listed', sublists: [], answers: ['127.0.0.10'] }],
+		};
+		await redis.set('mta:ip-audit:203.0.113.10', JSON.stringify(listed));
+
+		expect((await get('/203.0.113.10')).status).toBe(404);
+		const all = await get('/');
+		expect(all.status).toBe(200);
+		expect(await all.json()).toEqual({ audits: [] });
+	});
 });

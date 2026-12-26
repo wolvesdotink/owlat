@@ -61,12 +61,12 @@ describe('zone-specific removal guidance', () => {
 
 	it('differs for a non-Spamhaus zone', () => {
 		const barracuda = delistingGuidanceFor({ zoneId: 'barracuda' }, CONTEXT);
-		const sorbs = delistingGuidanceFor({ zoneId: 'sorbs' }, CONTEXT);
+		const spamcop = delistingGuidanceFor({ zoneId: 'spamcop' }, CONTEXT);
 		expect(barracuda.key).toBe('barracuda');
 		expect(barracuda.removalUrl).toContain('barracudacentral.org');
-		expect(sorbs.removalUrl).toContain('sorbs.net');
-		expect(barracuda.likelyCause).not.toBe(sorbs.likelyCause);
-		expect(barracuda.label).not.toBe(sorbs.label);
+		expect(spamcop.removalUrl).toContain('spamcop.net');
+		expect(barracuda.likelyCause).not.toBe(spamcop.likelyCause);
+		expect(barracuda.label).not.toBe(spamcop.label);
 	});
 });
 
