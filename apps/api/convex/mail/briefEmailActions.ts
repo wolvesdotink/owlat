@@ -332,6 +332,20 @@ async function renderLoop(
 }
 
 /**
+ * The workspace's look. A brief is due for one tick a day, so a theme that
+ * cannot be read costs the look and not the brief.
+ */
+async function readTheme(ctx: ActionCtx): Promise<BriefEmailTheme> {
+	try {
+		const theme = await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {});
+		return briefEmailTheme(theme ?? undefined);
+	} catch (err) {
+		logError('[Daily Brief] email theme unavailable, using the default look', err);
+		return briefEmailTheme(undefined);
+	}
+}
+
+/**
  * Deliver every brief that is due in this tick.
  *
  * Per-user failures are logged and skipped, never thrown: one unrenderable brief
@@ -353,9 +367,7 @@ export const deliverDueBriefs = internalAction({
 		const pass: Pass = {
 			listedAt,
 			baseUrl: (getOptional('SITE_URL') ?? '').replace(/\/+$/, ''),
-			theme: briefEmailTheme(
-				(await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {})) ?? undefined
-			),
+			theme: await readTheme(ctx),
 		};
 		let delivered = 0;
 		for (const entry of due) {

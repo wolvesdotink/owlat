@@ -1406,6 +1406,7 @@ import type * as mail_bodySearchBackfill from "../mail/bodySearchBackfill.js";
 import type * as mail_brief from "../mail/brief.js";
 import type * as mail_briefEmail from "../mail/briefEmail.js";
 import type * as mail_briefEmailActions from "../mail/briefEmailActions.js";
+import type * as mail_briefEmailTheme from "../mail/briefEmailTheme.js";
 import type * as mail_category from "../mail/category.js";
 import type * as mail_categoryArrival from "../mail/categoryArrival.js";
 import type * as mail_commitments from "../mail/commitments.js";
@@ -3694,6 +3695,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/brief": typeof mail_brief;
 	"mail/briefEmail": typeof mail_briefEmail;
 	"mail/briefEmailActions": typeof mail_briefEmailActions;
+	"mail/briefEmailTheme": typeof mail_briefEmailTheme;
 	"mail/category": typeof mail_category;
 	"mail/categoryArrival": typeof mail_categoryArrival;
 	"mail/commitments": typeof mail_commitments;

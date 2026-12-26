@@ -12,6 +12,8 @@
 
 import { convexTest, type TestConvex } from 'convex-test';
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import type * as brandKit from '@owlat/shared/brandKit';
+import { resolveBrandKitDesign } from '@owlat/shared/brandKit';
 import { contrastRatio, parseCssColor } from '@owlat/shared/cssColor';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
@@ -36,6 +38,11 @@ vi.mock('../../lib/sessionOrganization', async () => {
 			activeOrganizationId: 'org-1',
 		})),
 	};
+});
+
+vi.mock('@owlat/shared/brandKit', async (importActual) => {
+	const actual = await importActual<typeof brandKit>();
+	return { ...actual, resolveBrandKitDesign: vi.fn(actual.resolveBrandKitDesign) };
 });
 
 /** 2026-03-01T06:00:00Z. */
@@ -308,11 +315,20 @@ describe('briefEmailTheme', () => {
 			{ backgroundColor: '#ffffff', bodyTextColor: '#00000033', linkColor: 'transparent' },
 		],
 		['colours that do not parse', { backgroundColor: 'nope', bodyTextColor: 'x', linkColor: 'y' }],
-	])('gives readable text and links for %s', (_name, theme) => {
-		const { bodyTextColor, linkColor } = briefEmailTheme(theme);
-		const background = theme?.backgroundColor === 'nope' ? '#ffffff' : theme?.backgroundColor;
-		expect(contrast(bodyTextColor, background ?? '#ffffff')).toBeGreaterThanOrEqual(4.5);
-		expect(contrast(linkColor, background ?? '#ffffff')).toBeGreaterThanOrEqual(4.5);
+		['a see-through background', { backgroundColor: 'rgba(0, 0, 0, 0.5)' }],
+		['a background only a browser reads', { backgroundColor: '#000000 !important' }],
+		['a system colour behind the text', { backgroundColor: 'windowtext' }],
+		[
+			'system colours on a dark background',
+			{ backgroundColor: '#14213d', bodyTextColor: 'canvas', linkColor: 'canvas' },
+		],
+	])('gives readable solid colours for %s', (_name, theme) => {
+		const { backgroundColor, bodyTextColor, linkColor } = briefEmailTheme(theme);
+		// The mail paints the very background the contrast was checked on.
+		for (const color of [backgroundColor, bodyTextColor, linkColor])
+			expect(color).toMatch(/^#[0-9a-f]{6}$/);
+		expect(contrast(bodyTextColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+		expect(contrast(linkColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
 	});
 
 	it('finds a readable text colour for every shade of grey', () => {
@@ -378,6 +394,14 @@ describe('the look of the delivered brief', () => {
 		const inks = [...html.matchAll(/style="[^"]*?(?<![\w-])color:([^;"]+)/g)].map((m) => m[1]!);
 		expect(inks.length).toBeGreaterThan(0);
 		for (const ink of inks) expect(contrast(ink, '#14213d')).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('goes out in the default look when the theme cannot be read', async () => {
+		vi.mocked(resolveBrandKitDesign).mockImplementationOnce(() => {
+			throw new Error('unreadable theme');
+		});
+		const html = await deliveredHtml({ emailTheme });
+		expect(html).toContain('background-color:#ffffff');
 	});
 
 	it('has no dark styles in a workspace that sends light mail only', async () => {

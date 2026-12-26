@@ -15,27 +15,48 @@
 
 import type { EmailTheme } from '@owlat/shared';
 import { DEFAULT_BRAND_KIT_DESIGN } from '@owlat/shared/brandKit';
-import { composite, contrastRatio, parseCssColor, WHITE } from '@owlat/shared/cssColor';
+import {
+	composite,
+	contrastRatio,
+	parseCssColor,
+	systemColorHex,
+	toCss,
+	WHITE,
+	type Rgba,
+} from '@owlat/shared/cssColor';
 
 /** WCAG AA for text of any size. */
 const MIN_CONTRAST = 4.5;
 
-export type BriefEmailTheme = EmailTheme & { bodyTextColor: string; linkColor: string };
+/** The colours are solid `#rrggbb`, so a mail app paints the ones that were checked. */
+export type BriefEmailTheme = EmailTheme & {
+	backgroundColor: string;
+	bodyTextColor: string;
+	linkColor: string;
+};
+
+/** A stored colour painted over `under`, or `null` for one that mail apps read differently. */
+const solid = (value: string | undefined, under: Rgba): Rgba | null => {
+	const color = value && !systemColorHex(value) ? parseCssColor(value) : null;
+	return color && composite(color, under);
+};
 
 export function briefEmailTheme(theme: EmailTheme | undefined): BriefEmailTheme {
-	const { textColor, linkColor, backgroundColor } = DEFAULT_BRAND_KIT_DESIGN;
-	const page = composite(parseCssColor(theme?.backgroundColor ?? backgroundColor) ?? WHITE, WHITE);
-	const contrast = (color: string | undefined): number => {
-		const ink = color ? parseCssColor(color) : null;
-		return ink ? contrastRatio(composite(ink, page), page) : 0;
+	const { textColor, linkColor } = DEFAULT_BRAND_KIT_DESIGN;
+	const page = solid(theme?.backgroundColor, WHITE) ?? WHITE;
+	const readable = (...values: Array<string | undefined>): string | undefined => {
+		for (const value of values) {
+			const ink = solid(value, page);
+			if (ink && contrastRatio(ink, page) >= MIN_CONTRAST) return toCss(ink);
+		}
+		return undefined;
 	};
-	const readable = (...colors: Array<string | undefined>) =>
-		colors.find((color) => contrast(color) >= MIN_CONTRAST);
 
 	// One of black and white reads on every background.
 	const text = readable(theme?.bodyTextColor, textColor, '#000000') ?? '#ffffff';
 	return {
 		...theme,
+		backgroundColor: toCss(page),
 		bodyTextColor: text,
 		// Links are underlined, so they are still links in the colour of the text.
 		linkColor: readable(theme?.linkColor, linkColor) ?? text,
