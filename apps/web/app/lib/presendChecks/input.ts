@@ -1,13 +1,17 @@
 /** What the pre-send checks are run on. */
+import type { DEFAULT_THEME } from '@owlat/email-renderer';
 import type { EditorBlock, EmailTheme } from '@owlat/shared';
 import type { ImagePlan, LinkPlan } from './links';
 import type { PresendRemote } from './remote';
 import type { ScannedHtml } from './scanHtml';
 
+/** What the email was rendered with: no key filled in that the renderer leaves out. */
+export type RenderedTheme = typeof DEFAULT_THEME & EmailTheme;
+
 export interface PresendInput {
 	blocks: EditorBlock[];
 	subject: string;
-	theme: Required<EmailTheme>;
+	theme: RenderedTheme;
 	/**
 	 * Set for a transactional email. It needs no unsubscribe link or postal
 	 * address, and its send adds the footer alone, when `showUnsubscribe` says so.

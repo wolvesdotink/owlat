@@ -20,7 +20,7 @@ export interface BlockText {
 }
 
 /** What the renderer writes where neither Block nor theme names a colour. */
-const DEFAULT_INK = '#333333';
+export const DEFAULT_INK = '#333333';
 
 /** What a mail client writes where the email names no colour. */
 const CLIENT_INK = '#000000';
@@ -37,7 +37,7 @@ const isFilled = (text: unknown): boolean => String(text ?? '').trim() !== '';
 /** The texts of a Block that has the theme's defaults in it. */
 export function blockTexts(
 	{ type, content }: EditorBlock,
-	theme: Required<EmailTheme>,
+	theme: EmailTheme,
 	mode: 'light' | 'dark'
 ): BlockText[] {
 	const bodyInk = theme.bodyTextColor || DEFAULT_INK;
@@ -96,8 +96,8 @@ export function blockTexts(
 				fill: content.headerBackgroundColor || '#f5f5f5',
 				kind: 'text' as const,
 			};
-			// Only the dark styles give a cell a colour of its own.
-			const cellInk = mode === 'dark' ? bodyInk : CLIENT_INK;
+			// Without a theme colour, only the dark styles give a cell one.
+			const cellInk = mode === 'dark' ? bodyInk : theme.bodyTextColor || CLIENT_INK;
 			const cells = listOf(content.cells).map((row) => listOf(row ?? undefined));
 			const plain = listOf(content.rows).map((row) =>
 				listOf(row ?? undefined).map((cell) => ({ content: cell, backgroundColor: undefined }))

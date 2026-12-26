@@ -12,7 +12,7 @@
  * A newer run always wins over an older one still in flight.
  */
 import { api } from '@owlat/api';
-import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
+import { DEFAULT_THEME } from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { buildPresendChecks, scanForPresend, summarizePresend } from '~/lib/presendChecks/checks';
 import type { PresendInput } from '~/lib/presendChecks/input';
@@ -145,7 +145,7 @@ export function usePresendChecks(source: () => PresendSource | null) {
 				blocks: current.blocks,
 				subject: current.subject,
 				...(current.transactional ? { transactional: current.transactional } : {}),
-				theme: { ...DEFAULT_EMAIL_THEME, ...emailTheme.value },
+				theme: { ...DEFAULT_THEME, ...emailTheme.value },
 				...(senderAddress.value ? { senderAddress: senderAddress.value } : {}),
 				...(current.blockedReason !== undefined ? { blockedReason: current.blockedReason } : {}),
 				remote: remote.value,

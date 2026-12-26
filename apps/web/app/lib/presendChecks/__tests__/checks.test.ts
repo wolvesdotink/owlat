@@ -4,7 +4,12 @@
  * wrong key, or a key that lost its words, fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { moduleFor, registeredBlockTypes, renderEmailHtml } from '@owlat/email-renderer';
+import {
+	DEFAULT_THEME,
+	moduleFor,
+	registeredBlockTypes,
+	renderEmailHtml,
+} from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { createTestI18n, localizedWith } from '~/__tests__/i18n';
@@ -468,6 +473,26 @@ describe('contrast', () => {
 		];
 		const light = find(run(doc(ADDRESS), { blocks }), 'contrastLight');
 		expect(light.items.map((item) => item.blockId)).toEqual(['page']);
+	});
+
+	it("measures table cells in the theme's text colour, or in the client's black without one", () => {
+		const blocks = [
+			block('table', 'table', {
+				headers: ['Plan'],
+				rows: [['Basic'], ['Pro']],
+				striped: true,
+				stripeColor: '#808080',
+			}),
+		];
+		const labels = (theme: PresendInput['theme']) =>
+			find(run(doc(ADDRESS), { blocks, theme }), 'contrastLight').items.map(({ label }) => label);
+		expect(labels({ ...DEFAULT_THEME, bodyTextColor: '#dddddd' })).toEqual([
+			'#dddddd / #ffffff',
+			'#dddddd / #808080',
+		]);
+		expect(labels({ ...DEFAULT_THEME, bodyTextColor: '#1f2937' })).toEqual(['#1f2937 / #808080']);
+		// Black on this grey is readable, the renderer's own dark grey would not be.
+		expect(labels(DEFAULT_THEME)).toEqual([]);
 	});
 
 	it('skips a text colour it cannot measure', () => {

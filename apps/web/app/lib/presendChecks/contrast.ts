@@ -37,8 +37,9 @@ import {
 	type Placement,
 } from '@owlat/email-renderer';
 import { childBlockLists } from '@owlat/shared/blockTree';
-import type { EditorBlock, EmailTheme } from '@owlat/shared';
-import { blockTexts, type BlockText } from './blockTexts';
+import type { EditorBlock } from '@owlat/shared';
+import { blockTexts, DEFAULT_INK, type BlockText } from './blockTexts';
+import type { RenderedTheme } from './input';
 import type { PresendItem } from './types';
 import { WCAG_AA_CONTRAST } from './types';
 
@@ -165,7 +166,7 @@ function sectionContent(node: EditorBlock): Record<string, unknown> {
 function walkSurfaces(
 	blocks: readonly EditorBlock[],
 	page: Surface,
-	theme: Required<EmailTheme>,
+	theme: RenderedTheme,
 	visit: (node: EditorBlock, surface: Surface) => void
 ) {
 	const dark = page.forcedText !== undefined;
@@ -211,11 +212,13 @@ function item(label: string, ratio: number, blockId?: string): PresendItem {
 function textItem(
 	node: EditorBlock,
 	{ background, forcedText }: Surface,
-	theme: Required<EmailTheme>
+	theme: RenderedTheme
 ): PresendItem[] {
 	if (node.type !== 'text' || !background) return [];
 	const color =
-		forcedText === undefined ? solid(node.content.textColor || theme.bodyTextColor) : forcedText;
+		forcedText === undefined
+			? solid(node.content.textColor || theme.bodyTextColor || DEFAULT_INK)
+			: forcedText;
 	if (!color) return [];
 	const ratio = getContrastRatio(color, background);
 	return ratio < WCAG_AA_CONTRAST ? [item(`${color} / ${background}`, ratio, node.id)] : [];
@@ -224,7 +227,7 @@ function textItem(
 /** The pairs that fail AA in the light rendering. */
 export function lightContrastItems(
 	blocks: readonly EditorBlock[],
-	theme: Required<EmailTheme>
+	theme: RenderedTheme
 ): PresendItem[] {
 	const items: PresendItem[] = [];
 	walkSurfaces(blocks, { background: solid(theme.backgroundColor) }, theme, (node, surface) => {
@@ -261,7 +264,7 @@ function pairOf(text: BlockText, surface: Surface): { color: string; background:
 function blockItems(
 	node: EditorBlock,
 	surface: Surface,
-	theme: Required<EmailTheme>,
+	theme: RenderedTheme,
 	mode: 'light' | 'dark'
 ): PresendItem[] {
 	const items = new Map<string, PresendItem>();
@@ -278,7 +281,7 @@ function blockItems(
 /** The dark-mode pairs that fail AA: the theme's own, then the Blocks' texts on their surfaces. */
 export function darkContrastItems(
 	blocks: readonly EditorBlock[],
-	theme: Required<EmailTheme>
+	theme: RenderedTheme
 ): PresendItem[] {
 	const items: PresendItem[] = [];
 	const darkBg = solid(theme.darkModeBackgroundColor);
