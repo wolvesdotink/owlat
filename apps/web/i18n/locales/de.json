@@ -21625,10 +21625,6 @@
 					"label": "Chat"
 				},
 				"domains": {
-					"dkimRotation": {
-						"description": "DKIM-Schlüssel markieren, die zur Rotation anstehen, und einen vom Betreiber angestoßenen neuen Schlüssel automatisch aktivieren, sobald sein DNS-Eintrag veröffentlicht ist.",
-						"label": "Automatische DKIM-Rotation"
-					},
 					"verification": {
 						"description": "SPF-, DKIM- und DMARC-Einträge prüfen, bevor eine Domain senden darf.",
 						"label": "Domain-Verifizierung"

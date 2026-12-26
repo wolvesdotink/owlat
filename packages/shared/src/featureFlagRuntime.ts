@@ -57,7 +57,6 @@ export type CoreFeatureFlagKey =
 	// Analytics & deliverability
 	| 'analytics.posthog'
 	| 'domains.verification'
-	| 'domains.dkimRotation'
 	// Hosted-mode only (set by control plane, hidden from self-host wizard)
 	| 'billing.stripe'
 	| 'multiTenancy'
@@ -273,10 +272,6 @@ export const FEATURE_FLAG_RULES: { readonly [Key in CoreFeatureFlagKey]: Feature
 	},
 	'domains.verification': {
 		key: 'domains.verification',
-		default: true,
-	},
-	'domains.dkimRotation': {
-		key: 'domains.dkimRotation',
 		default: true,
 	},
 

@@ -6,7 +6,21 @@ import { PARALLEL_GATE_TIMEOUT_MS } from '../../vitest.timeouts';
 import { localWorkers, packageCoverage } from '../../vitest.shared';
 
 export default defineConfig({
-	plugins: [vue(), directBarrelImports(['@coolicons/vue', 'reka-ui'])],
+	plugins: [
+		vue({
+			template: {
+				// `src="/owlat.svg"` names a file in `public/`, so it stays a plain URL.
+				// By default the plugin turns it into an import with the id `/owlat.svg`,
+				// which Vite's file guard refuses unless it transformed the importing
+				// component in the same process. A component served from Vitest's disk
+				// cache skips that step, and `vitest related` fills the cache with
+				// components but not with such an import, so the next run could not load
+				// any test file that reaches the logo.
+				transformAssetUrls: { includeAbsolute: false },
+			},
+		}),
+		directBarrelImports(['@coolicons/vue', 'reka-ui']),
+	],
 	test: {
 		...localWorkers(),
 		include: [
