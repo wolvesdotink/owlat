@@ -42,6 +42,7 @@ export const PREFLIGHT_MESSAGE_KEYS = {
 	no_template: {
 		missing: 'shared.campaignRefusal.noTemplate',
 		deleted: 'shared.campaignRefusal.templateDeleted',
+		variantBDeleted: 'shared.campaignRefusal.variantBTemplateDeleted',
 	},
 	no_audience: { default: 'shared.campaignRefusal.noAudience' },
 	no_from_email: { default: 'shared.campaignRefusal.noFromEmail' },

@@ -158,6 +158,19 @@ describe('marketing templates', () => {
 		expect((await rowOf(t, id))?.content).toContain('See you soon');
 	});
 
+	it.each(['scheduled', 'sending'] as const)(
+		'refuses to delete the template a %s campaign uses',
+		async (status) => {
+			const t = setupTest();
+			const { key } = await seedKey(t, FULL);
+			const { id } = await createTemplate(t, key);
+			await insertCampaign(t, id, status);
+			const res = await request(t, key, 'DELETE', `/api/v1/templates/${id}`);
+			await refusal('deleteTemplate', res, 422, 'template_in_use');
+			expect((await rowOf(t, id))?.deletedAt).toBeUndefined();
+		}
+	);
+
 	it('answers a preview link that expires', async () => {
 		const t = setupTest();
 		const { key } = await seedKey(t, DRAFT_ONLY);

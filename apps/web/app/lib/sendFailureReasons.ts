@@ -24,6 +24,7 @@ export const SEND_FAILURE_CLASSES = [
 	'automationPaused',
 	'campaignPaused',
 	'content',
+	'templateUnavailable',
 	'providerRefused',
 	'providerUnavailable',
 	'deliveryHold',
@@ -62,6 +63,8 @@ export const SEND_FAILURE_CODE_CLASSES: Readonly<Record<string, SendFailureClass
 	AUTOMATION_PAUSED: 'automationPaused',
 	// The campaign paused itself and nobody resumed it before the deadline.
 	CAMPAIGN_PAUSED: 'campaignPaused',
+	// The campaign's template was deleted or had no HTML when its page was walked.
+	TEMPLATE_UNAVAILABLE: 'templateUnavailable',
 	CONTENT_REJECTED: 'content',
 	PROVIDER_REJECTED: 'providerRefused',
 	PROVIDER_FAILED: 'providerRefused',

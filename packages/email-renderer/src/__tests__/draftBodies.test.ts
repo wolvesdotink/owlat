@@ -196,6 +196,11 @@ describe('renderDraftBodies as person-to-person mail', () => {
 		expect(renderDraftBodies(draft).html).not.toMatch(/\slang=/);
 	});
 
+	it('titles a design with its subject', () => {
+		const draft = { ...design(text('Hallo'), divider), subject: 'Angebot <A & B>' };
+		expect(renderDraftBodies(draft).html).toContain('<title>Angebot &lt;A &amp; B&gt;</title>');
+	});
+
 	it('lets the text decide the direction of simple mail', () => {
 		const { html } = renderDraftBodies({ composerMode: 'simple', bodyHtml: '<p>שלום</p>' });
 		expect(html).toContain('<body><div dir="auto"');
@@ -267,7 +272,7 @@ describe('a design in a reply or a forward', () => {
 		const { html } = renderDraftBodies(
 			design('<div class="gmail_quote"><p onclick="x()">Hi</p><script>x()</script></div>', divider)
 		);
-		expect(html).toContain('<p>Hi</p>');
+		expect(html).toContain('<p style="margin:1em 0">Hi</p>');
 		expect(html).not.toMatch(/<script|onclick/);
 	});
 

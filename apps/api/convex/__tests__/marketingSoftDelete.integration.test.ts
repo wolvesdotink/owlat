@@ -492,6 +492,42 @@ describe('email templates', () => {
 		expect(relations?.emailTemplate).toBeNull();
 	});
 
+	it.each([
+		['sending', 'main'],
+		['scheduled', 'main'],
+		['sending', 'variant B'],
+		['scheduled', 'variant B'],
+	] as const)('refuses to delete the template a %s campaign uses as %s', async (status, use) => {
+		const t = await freshT();
+		const templateId = await seedTemplate(t);
+		const otherId = await seedTemplate(t);
+		const campaignId = await seedCampaign(t, {
+			name: 'Spring sale',
+			status,
+			emailTemplateId: use === 'main' ? templateId : otherId,
+			...(use === 'main'
+				? {}
+				: {
+						isABTest: true,
+						abTestConfig: {
+							testType: 'content',
+							variantBTemplateId: templateId,
+							splitPercentage: 20,
+							winnerCriteria: 'manual',
+						},
+					}),
+		});
+
+		await expect(t.mutation(api.emailTemplates.emails.remove, { templateId })).rejects.toThrow(
+			/Spring sale/
+		);
+		expect((await t.run((ctx) => ctx.db.get(templateId)))?.deletedAt).toBeUndefined();
+
+		await t.run((ctx) => ctx.db.patch(campaignId, { status: 'sent' }));
+		await t.mutation(api.emailTemplates.emails.remove, { templateId });
+		expect((await t.run((ctx) => ctx.db.get(templateId)))?.deletedAt).toBeDefined();
+	});
+
 	it('restore needs templates:manage, like delete', async () => {
 		const t = await freshT();
 		const templateId = await seedTemplate(t);

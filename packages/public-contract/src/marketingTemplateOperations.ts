@@ -171,7 +171,7 @@ export const MARKETING_TEMPLATE_OPERATIONS = [
 		path: '/api/v1/templates/{id}',
 		tag: 'Templates',
 		summary:
-			'Move a template to Recently deleted, where it can be restored in the app for 30 days. A template that is published or in use also needs the templates:publish scope.',
+			'Move a template to Recently deleted, where it can be restored in the app for 30 days. A template that a scheduled or sending campaign uses is refused. A template that is published or in use also needs the templates:publish scope.',
 		scope: 'templates:write',
 		pathParameters: [TEMPLATE_ID],
 		queryParameters: [],
@@ -179,7 +179,7 @@ export const MARKETING_TEMPLATE_OPERATIONS = [
 		request: null,
 		success: DELETED,
 		errors: [404, 422],
-		reasons: ['template_write_rate_limited', ...WRITE_REFUSAL_REASONS],
+		reasons: ['template_in_use', 'template_write_rate_limited', ...WRITE_REFUSAL_REASONS],
 	},
 	{
 		operationId: 'editTemplateBlocks',

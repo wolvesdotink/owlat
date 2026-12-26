@@ -334,6 +334,37 @@ const CASES: Record<string, LayoutCase> = {
 	},
 };
 
+describe('the spacing of a text block', () => {
+	const html =
+		'<p>A</p><p>B</p><ul><li>C<ul><li>D</li></ul></li><li>E</li></ul>' +
+		'<ol><li>F</li></ol><p style="margin:0 0 8px">G</p><p style="margin-top:4px">H</p>';
+	const nested = columns('X Y', { columns: [[text(html)], [text('Y')]] });
+
+	/** Where each line of the lists and paragraphs starts. */
+	const tops = (page: Document) =>
+		Array.from(page.querySelectorAll('p, li'), (el) => el.getBoundingClientRect().top);
+
+	it('is the same under a webmail stylesheet, and as the browser shows it in the editor', async () => {
+		const page = await showEmail([text(html), nested], 'gmailOtherAccount', DESKTOP_WIDTH);
+		const sent = tops(page);
+		expect(sent).toHaveLength(16);
+
+		const webmail = page.createElement('style');
+		webmail.textContent = 'p,ul,ol{margin:0 0 5px}ul ul{margin:9px 0}';
+		page.head.prepend(webmail);
+		expect(tops(page)).toEqual(sent);
+		webmail.remove();
+
+		// The editor shows the stored text, which holds only the author's margins.
+		for (const block of page.querySelectorAll<HTMLElement>('p, ul, ol')) {
+			if (block.textContent === 'G') continue;
+			block.style.margin = '';
+			if (block.textContent === 'H') block.style.marginTop = '4px';
+		}
+		expect(tops(page)).toEqual(sent);
+	});
+});
+
 describe.each(Object.entries(CASES))('%s', (_name, layout) => {
 	const { blocks, options, desktop, phone = desktop, fills } = layout;
 	const { noQueries = phone, noCalc = noQueries, noCalcNarrow = noCalc } = layout;

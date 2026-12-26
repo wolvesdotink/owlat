@@ -354,11 +354,11 @@ export interface LanguageContent {
 }
 
 /**
- * The subject and body a bucket is enqueued with, or `null` to skip a bucket
- * whose template has no content in its language. A content test's variant B
- * keeps its own template's subject; a subject test's variant B uses the
- * alternate subject over the campaign's override over the template's; every
- * other bucket uses the campaign's override over the template's.
+ * The subject and body a bucket is enqueued with, or `null` when its template is
+ * gone or has no HTML; the hop then records its recipients as failed. A content
+ * test's variant B keeps its own template's subject; a subject test's variant B
+ * uses the alternate subject over the campaign's override over the template's;
+ * every other bucket uses the campaign's override over the template's.
  */
 export function bucketContent(
 	variant: 'A' | 'B' | undefined,

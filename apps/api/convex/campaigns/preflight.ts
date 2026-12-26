@@ -16,6 +16,7 @@ import { assessCampaignMailServer, type MailServerBlock } from './mailServerPref
 import { MAX_PLAN_DAYS, type CampaignCapacitySchedule } from './capacityPlan';
 import { getLive } from '../lib/softDelete';
 import { campaignsQuery } from './_helpers';
+import { resolveVariantBSource } from './sendPlanning';
 import {
 	preflightMessageKey,
 	type PreflightFailureReason,
@@ -204,6 +205,18 @@ export async function validateReadyToSend(
 	// another, clears this.
 	if (!(await getLive(ctx, campaign.emailTemplateId))) {
 		return refuse('no_template', 'deleted', "The campaign's email template was deleted");
+	}
+	// A content test sends variant B's template to half of its test group.
+	const variantB = resolveVariantBSource(campaign).templateId;
+	if (variantB !== undefined) {
+		const variantBId = ctx.db.normalizeId('emailTemplates', variantB);
+		if (!variantBId || !(await getLive(ctx, variantBId))) {
+			return refuse(
+				'no_template',
+				'variantBDeleted',
+				"The A/B test's variant B template was deleted"
+			);
+		}
 	}
 
 	if (!campaign.audience) {
