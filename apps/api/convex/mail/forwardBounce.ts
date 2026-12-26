@@ -35,10 +35,12 @@ async function failedForward(ctx: ActionCtx, providerMessageId: string, messageI
 	return { ...failure, target };
 }
 
-/** A message from a mail app that failed, or null when its mailbox is gone. */
+/** A message from a mail app that failed, or null when nobody can be told. */
 async function failedSubmission(ctx: ActionCtx, mailboxId: string, target: string | undefined) {
+	// An older MTA does not name the recipient, and the API has no record of it.
+	if (!target) return null;
 	const mailbox = await ctx.runQuery(internal.mail.forwardFailure.loadSubmitter, { mailboxId });
-	return mailbox && target ? { ...mailbox, target } : null;
+	return mailbox && { ...mailbox, target };
 }
 
 /**

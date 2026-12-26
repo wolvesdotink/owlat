@@ -19,7 +19,9 @@ export function applyDeliveryDomainPolicy(
 					...effect,
 					event: {
 						...effect.event,
-						...submittedRecipient(ctx.job),
+						...(effect.event.event === 'bounced' || effect.event.event === 'failed'
+							? submittedRecipient(ctx.job)
+							: {}),
 						deliveryDomain,
 						...correlation,
 					},

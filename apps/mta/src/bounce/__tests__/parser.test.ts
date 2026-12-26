@@ -1,6 +1,8 @@
+import type * as ClassifierModule from '../classifier.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../classifier.js', () => ({
+vi.mock('../classifier.js', async (importOriginal) => ({
+	...(await importOriginal<typeof ClassifierModule>()),
 	classifyBounce: vi.fn().mockReturnValue({
 		type: 'bounced',
 		bounceType: 'hard',

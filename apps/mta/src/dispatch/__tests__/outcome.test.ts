@@ -284,12 +284,12 @@ describe('the recipient of a refused message', () => {
 		};
 		const job = makeJob({ messageId });
 		const { effects } = reduce(refused, makeCtx({ job }));
-		const bounced = effects.find(
-			(effect) => effect.kind === 'notify_convex' && effect.event.event === 'bounced'
+		const naming = effects.flatMap((effect) =>
+			effect.kind === 'notify_convex' && effect.event.recipient !== undefined
+				? [[effect.event.event, effect.event.recipient]]
+				: []
 		);
-		expect(bounced?.kind === 'notify_convex' && bounced.event.recipient).toBe(
-			isNamed ? job.to : undefined
-		);
+		expect(naming).toEqual(isNamed ? [['bounced', job.to]] : []);
 	});
 });
 

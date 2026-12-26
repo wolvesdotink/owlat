@@ -13,24 +13,21 @@
 
 import type Redis from 'ioredis';
 import { submittingMailboxOf } from '@owlat/shared/submittedMessageId';
-import type { EmailJob } from '../types.js';
+import type { EmailJob, FinalFailure } from '../types.js';
+import { reserveComplaint, type ComplaintDedupResult } from './complaintDedupStore.js';
 import type { BounceEffect } from './effects.js';
 import { FEEDBACK_RECORD_RETENTION_SECONDS } from './signedToken.js';
 import { TransientFeedbackProcessingError } from './transientFeedbackError.js';
 import type { BounceAttempt } from './types.js';
 
-type LateFailure = Pick<
-	Extract<BounceAttempt, { kind: 'dsn_attributed' }>['bounce'],
-	'bounceType' | 'bounceCause'
-> & { messageId: string; status?: string };
+type LateFailure = FinalFailure & { messageId: string };
 
 /** The message a verified report says has finally failed, or null. */
 export function lateFailureOf(attempt: BounceAttempt): LateFailure | null {
 	if (attempt.kind !== 'dsn_attributed') return null;
-	const { originalMessageId, finalFailure, feedbackProvenance, bounceType, bounceCause } =
-		attempt.bounce;
+	const { originalMessageId, finalFailure, feedbackProvenance } = attempt.bounce;
 	if (feedbackProvenance !== 'unknown' || !originalMessageId || !finalFailure) return null;
-	return { messageId: originalMessageId, bounceType, bounceCause, ...finalFailure };
+	return { ...finalFailure, messageId: originalMessageId };
 }
 
 /**
@@ -44,7 +41,6 @@ export function submittedRecipient(job: Pick<EmailJob, 'messageId' | 'to'>): {
 }
 
 const recipientKey = (messageId: string) => `mta:{feedback}:submitted-to:${messageId}`;
-const reportedKey = (messageId: string) => `mta:{feedback}:late-failure:${messageId}`;
 
 /** Keep that recipient for a late bounce, before the message leaves. */
 export async function recordSubmittedRecipient(redis: Redis, job: EmailJob): Promise<void> {
@@ -54,21 +50,25 @@ export async function recordSubmittedRecipient(redis: Redis, job: EmailJob): Pro
 }
 
 /**
- * The event for `failure`, or nothing when it was reported before. The report is
- * text from outside, so only its status code is passed on; the recipient comes
- * from our own record.
+ * Hold `failure` for this attempt, so that reports arriving together or again
+ * become one event. The store is the one complaints use, under names of its own.
+ */
+export function reserveLateFailure(
+	redis: Redis,
+	failure: LateFailure
+): Promise<ComplaintDedupResult> {
+	return reserveComplaint(redis, `late-failure:${failure.messageId}`);
+}
+
+/**
+ * The event for `failure`. The report is text from outside, so only its status
+ * code is passed on; the recipient comes from our own record.
  */
 export async function lateFailureEffects(
 	redis: Redis,
 	{ messageId, status, bounceType, bounceCause }: LateFailure
 ): Promise<BounceEffect[]> {
-	let recipient: string | null;
-	try {
-		if ((await redis.exists(reportedKey(messageId))) === 1) return [];
-		recipient = await redis.get(recipientKey(messageId));
-	} catch (error) {
-		throw new TransientFeedbackProcessingError('Reported late failures are unavailable', error);
-	}
+	const recipient = await readSubmittedRecipient(redis, messageId);
 	return [
 		{
 			kind: 'notify_convex',
@@ -85,7 +85,14 @@ export async function lateFailureEffects(
 	];
 }
 
-/** Called after the webhook is durable, so that a failed try is reported again. */
-export async function markLateFailureReported(redis: Redis, failure: LateFailure): Promise<void> {
-	await redis.setex(reportedKey(failure.messageId), FEEDBACK_RECORD_RETENTION_SECONDS, '1');
+async function readSubmittedRecipient(redis: Redis, messageId: string): Promise<string | null> {
+	if (!submittingMailboxOf(messageId)) return null;
+	try {
+		return await redis.get(recipientKey(messageId));
+	} catch (error) {
+		throw new TransientFeedbackProcessingError(
+			'The recipient of a submitted message is unavailable',
+			error
+		);
+	}
 }

@@ -5,7 +5,7 @@
  * using RFC 3464 DSN codes and heuristic pattern matching.
  */
 
-import type { BounceClassification } from '../types.js';
+import type { BounceClassification, FinalFailure } from '../types.js';
 // Hard/soft free-text patterns are shared with the Resend webhook adapter so the
 // two can't drift. The DSN-code precedence + complaint detection below stay local.
 import { classifyBounceMessage } from '@owlat/shared/bounceClassification';
@@ -49,26 +49,8 @@ export function classifyBounce(
 	// without one, so this must take precedence over the loose free-text scan.
 	const structured = parseStructuredDsn(bodyText);
 	const report = withoutReturnedMessage(bodyText);
-	if (structured.status) {
-		const classification = classifyByEnhancedCode(
-			structured.status,
-			bodyText,
-			structured.action,
-			structured.remoteReply
-		);
-		if (classification) return classification;
-	}
-	// An explicit `Action: failed` with no enhanced status code is still a
-	// permanent failure per RFC 3464 §2.3.3.
-	if (structured.action === 'failed') {
-		return {
-			type: 'bounced',
-			bounceType: 'hard',
-			...senderCause(undefined, structured.remoteReply ?? quotedReply(report)),
-			message: truncate(bodyText),
-			diagnosticCode: structured.diagnosticCode,
-		};
-	}
+	const byFields = classifyByFields(structured, bodyText, report);
+	if (byFields) return byFields;
 
 	// 3. Fall back to a loose enhanced-status-code scan over the whole body. With
 	// no fields to read, a report that quotes no reply is judged by its own words.
@@ -92,6 +74,60 @@ export function classifyBounce(
 		...senderCause(undefined, reportedReply),
 		message: truncate(bodyText),
 		diagnosticCode: enhancedCode ?? structured.diagnosticCode,
+	};
+}
+
+/**
+ * Classify by the machine-readable fields of one recipient, or null when they
+ * decide nothing.
+ */
+function classifyByFields(
+	structured: StructuredDsn,
+	bodyText: string,
+	report: string
+): BounceClassification | null {
+	if (structured.status) {
+		const classification = classifyByEnhancedCode(
+			structured.status,
+			bodyText,
+			structured.action,
+			structured.remoteReply
+		);
+		if (classification) return classification;
+	}
+	// An explicit `Action: failed` with no enhanced status code is still a
+	// permanent failure per RFC 3464 §2.3.3.
+	if (structured.action !== 'failed') return null;
+	return {
+		type: 'bounced',
+		bounceType: 'hard',
+		...senderCause(undefined, structured.remoteReply ?? quotedReply(report)),
+		message: truncate(bodyText),
+		diagnosticCode: structured.diagnosticCode,
+	};
+}
+
+/**
+ * What a delivery-status part says when the receiving side has given up, or
+ * undefined. Blank lines separate its recipients, and only the failed one is
+ * read: the others, the prose and our own subject say nothing about it.
+ */
+export function classifyFinalFailure(deliveryStatus: string): FinalFailure | undefined {
+	const failed = deliveryStatus
+		.split(/\r?\n[ \t]*\r?\n/)
+		.find((recipient) => /^Action:[ \t]*failed\b/im.test(recipient));
+	if (failed === undefined) return undefined;
+	const structured = parseStructuredDsn(failed);
+	const classification = classifyByFields(structured, failed, failed);
+	if (!classification) return undefined;
+	const { bounceType, bounceCause } = classification;
+	return {
+		bounceType,
+		...(bounceCause ? { bounceCause } : {}),
+		// A failed recipient with a 2.x.x code contradicts itself; the code is not passed on.
+		...(structured.status && !structured.status.startsWith('2')
+			? { status: structured.status }
+			: {}),
 	};
 }
 

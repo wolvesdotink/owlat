@@ -403,6 +403,10 @@ export interface DkimKeyConfig {
 
 // ============ Bounce Types ============
 
+export type FinalFailure = Pick<BounceClassification, 'bounceType' | 'bounceCause'> & {
+	status?: string;
+};
+
 export interface BounceClassification {
 	type: 'bounced' | 'complained';
 	bounceType: 'hard' | 'soft';
@@ -415,9 +419,9 @@ export interface BounceClassification {
 	diagnosticCode?: string;
 	/**
 	 * Set when the machine-readable part of an RFC 3464 report says `Action:
-	 * failed`: the receiving side has given up. `status` is that part's code.
+	 * failed`: what the fields of that one recipient say, as a report can name several.
 	 */
-	finalFailure?: { status?: string };
+	finalFailure?: FinalFailure;
 	originalMessageId?: string;
 	organizationId?: string;
 	/** Server-persisted production/test attribution for delayed feedback. */
