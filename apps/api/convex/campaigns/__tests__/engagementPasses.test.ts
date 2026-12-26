@@ -181,14 +181,19 @@ describe('takeOrderedPage', () => {
 		});
 	});
 
-	it('ends the walk on any pass when the audience is lost', () => {
-		const { advance } = takeOrderedPage({
-			pass: 'high',
-			cursor: 'c1',
-			recipients: [],
-			page: { nextCursor: null, pageCandidates: 0, isAudienceLost: true },
-			limit: 3,
-		});
-		expect(advance.nextCursor).toBeNull();
-	});
+	it.each(['high', 'everyone'] as const)(
+		'ends the walk on the %s pass when the audience is lost',
+		(pass) => {
+			const { advance } = takeOrderedPage({
+				pass,
+				cursor: 'c1',
+				recipients: [],
+				page: { nextCursor: null, pageCandidates: 0, isAudienceLost: true },
+				limit: 3,
+				heldBack: 'in_pass',
+			});
+			expect(advance.nextCursor).toBeNull();
+			expect(advance.heldBack).toBeUndefined();
+		}
+	);
 });

@@ -212,7 +212,7 @@ export function takeOrderedPage<
 			nextCursor: isPassOver ? '' : page.nextCursor,
 			pageCandidates: pass === 'everyone' ? page.pageCandidates : 0,
 			engagementPass: isPassOver ? next : pass,
-			...(isRepeated ? { heldBack: isPassOver ? 'pass_over' : 'in_pass' } : isWalkOver ? {} : note),
+			...(isWalkOver ? {} : isRepeated ? { heldBack: isPassOver ? 'pass_over' : 'in_pass' } : note),
 		},
 	};
 }
