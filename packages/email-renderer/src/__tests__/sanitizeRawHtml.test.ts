@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizeRawHtml } from '../sanitize';
+import { sanitizeForwardedHtml, sanitizePersonalHtml, sanitizeRawHtml } from '../sanitize';
 
 /**
  * XSS corpus for the raw-HTML sanitizer.
@@ -380,5 +380,70 @@ describe('sanitizeRawHtml — attacks on the email layout markup', () => {
 		const [property, value] = style.split(/:(.*)/) as [string, string];
 		expect(sanitizeRawHtml(`<p style="${property}:${value.repeat(500)}!">x</p>`)).toBe('<p>x</p>');
 		expect(sanitizeRawHtml(`<p style="${style}">x</p>`)).toBe(`<p style="${style}">x</p>`);
+	});
+});
+
+describe.each([
+	['sanitizePersonalHtml', sanitizePersonalHtml],
+	['sanitizeForwardedHtml', sanitizeForwardedHtml],
+])('%s', (_name, sanitize) => {
+	it.each([
+		'<scr<script>ipt>alert(1)</scr</script>ipt>',
+		'<img src=x onerror="alert(1)">',
+		'<a href="java\tscript:alert(1)">x</a>',
+		'<a href="data:text/html,<script>alert(1)</script>">x</a>',
+		'<svg><animate onbegin="alert(1)"></animate></svg>',
+		'<form action="//evil.example"><input name="x"></form>',
+		'<meta http-equiv="refresh" content="0;url=//evil.example">',
+		'<table background="data:text/html,<script>alert(1)</script>"><tr><td>x</td></tr></table>',
+		'<title></title><script>alert(1)</script></title>',
+	])('leaves no active content in: %s', (html) => {
+		assertNoDanger(sanitize(html));
+	});
+
+	it.each([
+		'background:url(javascript:alert(1))',
+		'background:url(cid:a) url(javascript:alert(1))',
+		'background:url(cid:a) expression(alert(1))',
+		'background-image:url(cid:a\\"b)',
+		'background-image:url("cid:a\')',
+		'background-image:url(data:image/svg+xml;base64,PHN2Zz4=)',
+		'color:url(cid:a)',
+		'position:fixed',
+		'z-index:9999',
+		'margin:-500px',
+	])('drops the style %s', (style) => {
+		expect(sanitize(`<p style='${style}'>x</p>`)).toBe('<p>x</p>');
+	});
+
+	it('gives nothing an id, and leaves the subject of a whole document out', () => {
+		expect(sanitize('<title>Subject</title><p id="app">x</p>')).toBe('<p>x</p>');
+	});
+});
+
+describe('sanitizePersonalHtml', () => {
+	it('keeps nothing that the sent mail would lose', () => {
+		const kept = sanitizePersonalHtml(
+			'<div dir="rtl" style="border-left:3px solid #ccc;margin:-8px"><font color="red">x</font></div>' +
+				'<img src="data:image/png;base64,AA=="><p style="background-image:url(cid:a)">y</p>'
+		);
+		expect(kept).toBe(
+			'<div dir="rtl" style="border-left:3px solid #ccc"><font color="red">x</font></div><img /><p>y</p>'
+		);
+		expect(sanitizeRawHtml(kept)).toBe(kept);
+	});
+});
+
+describe('sanitizeForwardedHtml', () => {
+	it('keeps the pictures that travel with the message', () => {
+		const html =
+			'<img src="data:image/png;base64,AA==" /><img src="cid:a@example.com" />' +
+			'<p style="background:#fff url(&quot;cid:a@example.com&quot;) no-repeat">x</p>';
+		expect(sanitizeForwardedHtml(html)).toBe(html);
+	});
+
+	it('refuses many repeats of a part without retrying each one', () => {
+		const hostile = 'url(cid:a) '.repeat(5000);
+		expect(sanitizeForwardedHtml(`<p style="background:${hostile}(">x</p>`)).toBe('<p>x</p>');
 	});
 });

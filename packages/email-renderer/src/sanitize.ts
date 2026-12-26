@@ -205,12 +205,27 @@ export const sanitizeCss = (css: string): string => {
  */
 import sanitizeHtmlLib from 'sanitize-html';
 import type { IOptions } from 'sanitize-html';
-import { RAW_HTML_SANITIZE_CONFIG } from './rawHtmlPolicy';
+import {
+	FORWARDED_HTML_SANITIZE_CONFIG,
+	PERSONAL_HTML_SANITIZE_CONFIG,
+	RAW_HTML_SANITIZE_CONFIG,
+} from './rawHtmlPolicy';
+
+/** For a caller that adds marks of its own editor, or takes something away. */
+export { PERSONAL_HTML_SANITIZE_CONFIG };
 
 export const sanitizeRawHtml = (html: string): string => {
 	if (!html) return '';
 	return sanitizeHtmlLib(html, RAW_HTML_SANITIZE_CONFIG);
 };
+
+/** Sanitize HTML that goes into personal mail later: a signature, or what the app shows of one. */
+export const sanitizePersonalHtml = (html: string): string =>
+	sanitizeHtmlLib(html, PERSONAL_HTML_SANITIZE_CONFIG);
+
+/** Sanitize a received message that is sent on without the renderer. */
+export const sanitizeForwardedHtml = (html: string): string =>
+	sanitizeHtmlLib(html, FORWARDED_HTML_SANITIZE_CONFIG);
 
 /**
  * Policy for text-block HTML as it is stored and edited: the raw-HTML policy

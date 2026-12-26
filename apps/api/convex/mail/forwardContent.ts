@@ -15,14 +15,13 @@
  * for all targets together.
  */
 
-import sanitizeHtml from 'sanitize-html';
 import { htmlToPlainText, type ComposeAttachment } from '@owlat/mail-message';
 import { decodeLocated, decodedLength, locateMimeTree } from '@owlat/mail-message/parse/locate';
 import { bodyLeafKind, partFilename, type MimeNode } from '@owlat/mail-message/parse/body';
 import { DEFAULT_CONTENT_MAX_SIZE_KB } from '@owlat/mta-protocol/contentScreening';
 import { MAX_SEND_CONTENT_BYTES } from '@owlat/mta-protocol/send';
+import { sanitizeForwardedHtml } from '@owlat/email-renderer/sanitize';
 import { escapeHtml } from '@owlat/shared/html';
-import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import type { ActionCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
@@ -74,12 +73,11 @@ const encodedFileSize = (bytes: number) => Math.ceil(bytes / 57) * 78;
  * Sanitize inbound HTML before re-emitting it through our outbound MTA.
  * The forwarded message ships out under the user's domain and may be
  * DKIM-signed by the MTA, which would launder the original sender's
- * phishing/XSS payload through the user's reputation. We re-run the
- * Postbox allowlist over the body to strip script tags, event handlers,
- * meta-refresh, base href, etc.
+ * phishing/XSS payload through the user's reputation. The allowlist strips
+ * script tags, event handlers, meta-refresh, base href, etc.
  */
 export function forwardedHtml(body: { text?: string; html?: string }): string {
-	const html = body.html ? sanitizeHtml(body.html, POSTBOX_SANITIZE_CONFIG) : '';
+	const html = body.html ? sanitizeForwardedHtml(body.html) : '';
 	// Never empty: the MTA refuses a message without HTML.
 	return html.trim() ? html : `<pre>${escapeHtml(body.text ?? '')}</pre>`;
 }

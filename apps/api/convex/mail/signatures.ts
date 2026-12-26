@@ -8,8 +8,7 @@
 
 import { v } from 'convex/values';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
-import sanitizeHtml from 'sanitize-html';
-import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
+import { sanitizePersonalHtml } from '@owlat/email-renderer/sanitize';
 import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
 import { requireMailboxAccess } from './permissions';
@@ -104,14 +103,12 @@ export function detectSignatureFromBodies(bodies: string[]): string | null {
 const SIGNATURE_MAX_CHARS = 64 * 1024;
 
 /**
- * Sanitize signature HTML on save (not on render). A signature is the
- * one piece of Postbox HTML that ships into a recipient's mail client
- * without an iframe sandbox, so the allowlist is the only defense at
- * that boundary. Running on save means we store known-good HTML and
- * don't pay the cost on every send.
+ * Sanitize signature HTML on save, with what the send would drop anyway: the
+ * stored signature is the one the settings show, the composer inserts and the
+ * recipient gets.
  */
 function sanitizeSignature(html: string): string {
-	const cleaned = sanitizeHtml(html, POSTBOX_SANITIZE_CONFIG);
+	const cleaned = sanitizePersonalHtml(html);
 	if (cleaned.length > SIGNATURE_MAX_CHARS) {
 		throw new Error(
 			`Signature HTML exceeds the maximum allowed size (${SIGNATURE_MAX_CHARS} characters). Reduce inline content or upload assets as attachments.`

@@ -90,6 +90,28 @@ describe('forwardToTarget', () => {
 		expect(forwardedHtml({ html: '<p>ok</p><script>alert(1)</script>' })).toBe('<p>ok</p>');
 	});
 
+	it('keeps the look of the original, with the pictures it carries', () => {
+		const html =
+			'<table dir="rtl" style="border-collapse:collapse"><tr><td style="border-top:1px solid #ccc">' +
+			'<font color="#cc0000"><s>9</s> 7</font></td></tr></table>' +
+			'<img src="data:image/png;base64,iVBORw0KGgo=" alt="logo" />' +
+			'<div style="background:#eee url(cid:bg@example.com) no-repeat">x</div>' +
+			'<div style="background-image:url(cid:bg@example.com)">x</div>';
+		expect(forwardedHtml({ html })).toBe(html);
+	});
+
+	it('forwards no title, id or code hidden in a background', () => {
+		expect(
+			forwardedHtml({
+				html:
+					'<title>Subject</title><p id="app" onclick="x()">a</p>' +
+					'<p style="background:url(javascript:alert(1))">b</p>' +
+					'<p style="background:url(cid:a) expression(alert(1))">c</p>' +
+					'<table background="data:text/html,x"><tr><td>d</td></tr></table>',
+			})
+		).toBe('<p>a</p><p>b</p><p>c</p><table><tr><td>d</td></tr></table>');
+	});
+
 	it('shows the text when no HTML is left', () => {
 		expect(forwardedHtml({ html: '<style>p{}</style>', text: 'a <b> & c' })).toBe(
 			'<pre>a &lt;b&gt; &amp; c</pre>'

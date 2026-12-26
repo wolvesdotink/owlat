@@ -51,8 +51,8 @@ their tests.
 | Session + role lookup          | `apps/api/convex/lib/sessionOrganization.ts`                                                                                                                                        | `getMutationContext`, `getUserIdFromSession`, `getBetterAuthSessionWithRole`                                                 |
 | Permission map                 | `apps/api/convex/lib/sessionOrganization.ts`                                                                                                                                        | `PERMISSION_MAP`, `hasPermission`, `requireAdminContext`                                                                     |
 | Open-redirect filter           | `apps/web/app/utils/safeRedirect.ts`                                                                                                                                                | `safeRedirect(value, fallback)`                                                                                              |
-| Raw-HTML sanitizer (emails)    | `packages/email-renderer/src/sanitize.ts`, `rawHtmlPolicy.ts` (its allowlist)                                                                                                       | `sanitizeRawHtml`, `sanitizeUrl`, `sanitizeCss`                                                                              |
-| Postbox/signature sanitizer    | `packages/shared/src/postboxSanitize.ts`                                                                                                                                            | `POSTBOX_SANITIZE_CONFIG`                                                                                                    |
+| Raw-HTML sanitizer (emails)    | `packages/email-renderer/src/sanitize.ts`, `rawHtmlPolicy.ts` (its allowlists)                                                                                                      | `sanitizeRawHtml`, `sanitizePersonalHtml`, `sanitizeUrl`, `sanitizeCss`                                                      |
+| Received-mail sanitizer        | `packages/shared/src/postboxSanitize.ts`                                                                                                                                            | `POSTBOX_SANITIZE_CONFIG`                                                                                                    |
 | Webhook signature verification | `apps/api/convex/webhooks/security.ts` (shared primitives), `apps/api/convex/webhooks/adapters/` (resend, twilio, meta, mta, mandrill, generic), `apps/api/convex/mail/authHttp.ts` | `constantTimeEqual`, `hmacSha256Hex` / `hmacSha256Base64`, `verifySvixHeaders`, `verifyTwilioRequest`, `verifyMetaSignature` |
 | RFC 5322 header construction   | `apps/api/convex/mail/outbound.ts`                                                                                                                                                  | `escapeHeader`, `encodeHeaderValue`, `safeAttachmentFilename`                                                                |
 | Outbound attachment scan       | `apps/api/convex/mail/outbound.ts`, `emailWorker.ts`                                                                                                                                | `scanAttachment`, the `/scan/attachment` MTA call                                                                            |
@@ -238,14 +238,14 @@ are the canonical wirings.
 
 ## When you render user-supplied HTML
 
-There are three boundaries with three different sanitizers — pick the
-right one:
+Pick the sanitizer of the boundary:
 
-| Use case                                  | Sanitizer                                                             | Notes                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Email body (`rawHtml` and text blocks)    | `sanitizeRawHtml` in `packages/email-renderer/src/sanitize.ts`        | Tight email-safe allowlist, `data:`/`javascript:`/`vbscript:` stripped. |
-| Postbox received email (iframe-sandboxed) | `POSTBOX_SANITIZE_CONFIG` in `packages/shared/src/postboxSanitize.ts` | Defense-in-depth — the iframe sandbox is the primary defense.           |
-| Postbox signature (no sandbox)            | `POSTBOX_SANITIZE_CONFIG` + the 64 KB cap in `mail/signatures.ts`     | Allowlist is the only defense; data: stripped from background-image.    |
+| Use case                                      | Sanitizer                                                                                             | Notes                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Email body (`rawHtml` and text blocks)        | `sanitizeRawHtml` in `packages/email-renderer/src/sanitize.ts`                                        | Tight email-safe allowlist, `data:`/`javascript:`/`vbscript:` stripped.                              |
+| Postbox received email (iframe-sandboxed)     | `POSTBOX_SANITIZE_CONFIG` in `packages/shared/src/postboxSanitize.ts`                                 | Defense-in-depth — the iframe sandbox is the primary defense.                                        |
+| Signature, saved reply, composer (no sandbox) | `sanitizePersonalHtml` / `PERSONAL_HTML_SANITIZE_CONFIG` in `packages/email-renderer/src/sanitize.ts` | The allowlist of the sent mail without `id`, and a 64 KB cap on save. Allowlist is the only defense. |
+| Automatic forward                             | `sanitizeForwardedHtml` in `packages/email-renderer/src/sanitize.ts`                                  | The same, plus `data:` and `cid:` pictures.                                                          |
 
 The builder canvas shows most blocks as the renderer's own HTML, in a shadow
 root on the editor page. A shadow root scopes styles; it is not a sandbox.

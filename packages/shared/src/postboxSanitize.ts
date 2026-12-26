@@ -1,31 +1,30 @@
 /**
- * Shared sanitize-html configuration for Postbox HTML.
+ * Shared sanitize-html configuration for received Postbox mail.
  *
- * Used at two boundaries:
- *   - Rendering received email bodies in `PostboxMessageBody.vue`. The
- *     iframe sandbox + inline CSP remain the load-bearing defenses;
- *     sanitization is defense-in-depth that closes residual privacy
- *     leaks (CSS exfiltration, meta-refresh, base href, srcset).
- *   - Saving user-authored signatures (`mailSignatures.ts`). A signature
- *     ships inside the recipient's HTML body without an iframe, so the
- *     allowlist is the *only* defense at that boundary.
+ * The reader shows it in a sandboxed iframe with an inline CSP, which remain
+ * the load-bearing defenses; sanitization is defense-in-depth that closes
+ * residual privacy leaks (CSS exfiltration, meta-refresh, base href). A quote
+ * goes through it before the reader's image consent, which knows only the
+ * image references this list keeps.
  *
- * Both consumers import sanitize-html separately (and call it directly).
- * This module is just the config object so the policy stays in lock-step.
+ * What a person sends has its own allowlist, the one the mail leaves through:
+ * `@owlat/email-renderer/sanitize`.
+ *
+ * Consumers import sanitize-html separately (and call it directly). This module
+ * is just the config object.
  */
 
 import type { IOptions } from 'sanitize-html';
 import { keepListStart } from './html';
 
-/** Subset of CSS properties safe to inline in email/signature HTML. */
+/** Subset of CSS properties safe to inline in received mail. */
 const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
 	color: [/^.+$/],
 	'background-color': [/^.+$/],
 	background: [/^(?!.*expression\().+$/i],
 	// `data:` URIs are intentionally NOT allowed here: sanitize-html has no
-	// length cap on style values, so a signature could embed a multi-MB
-	// `data:image/png;base64,...` and balloon outbound message size. `cid:`
-	// stays so users can reference inline attachments by content-id.
+	// length cap on style values. `cid:` stays, for a picture that is a part of
+	// the message.
 	'background-image': [/^url\(\s*['"]?(https?:|cid:).+/i],
 	'background-position': [/^.+$/],
 	'background-repeat': [/^(repeat|no-repeat|repeat-x|repeat-y|space|round)$/i],
