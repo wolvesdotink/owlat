@@ -158,9 +158,13 @@ function headerOf(job: EmailJob, lowerName: string): string | undefined {
 	return key ? job.headers?.[key] : undefined;
 }
 
-/** The fields that lead a reported message back to its send. */
+/**
+ * The opaque send id, for tracing a reported message by hand. Every recipient can
+ * read it, so it names no organization: bounces and complaints get that from the
+ * record `bounce/feedbackProvenance.ts` keeps for the send.
+ */
 function tracingHeaders(job: EmailJob): Record<string, string> {
-	return { 'X-Owlat-Message-Id': job.messageId, 'X-Owlat-Org-Id': job.organizationId };
+	return { 'X-Owlat-Message-Id': job.messageId };
 }
 
 /**

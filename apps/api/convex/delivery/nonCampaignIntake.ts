@@ -314,7 +314,7 @@ export const intake = internalMutation({
 			? normalizeEngagementScore((await ctx.db.get(args.contactId))?.engagementScore)
 			: undefined;
 
-		// Gmail FBL — singleton org id anchors the stable `txn`-stream
+		// Gmail FBL — singleton org id anchors the stable
 		// Feedback-ID SenderId for automation + agent-reply sends.
 		const organizationId = await ctx.runQuery(
 			internal.campaigns.sendQueries.getSingletonOrganizationId,

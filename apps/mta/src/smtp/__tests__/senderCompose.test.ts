@@ -190,7 +190,12 @@ describe('sendToMx message composition', () => {
 		expect(headerValueOf(0, 'Precedence')).toBe('auto_reply');
 		// The MTA's own tracing headers are added alongside, not replaced.
 		expect(headerValueOf(0, 'X-Owlat-Message-Id')).toBe('msg-001');
-		expect(headerValueOf(0, 'X-Owlat-Org-Id')).toBe('org-1');
+	});
+
+	it('does not show the organization id to the recipient', async () => {
+		await sendToMx(createJob({ organizationId: 'org-internal-7' }), config, redis, '10.0.0.1');
+
+		expect(rawOf()).not.toContain('org-internal-7');
 	});
 
 	it('always supplies a non-empty text part (falls back to stripped HTML when the job has no text)', async () => {
@@ -259,7 +264,7 @@ describe('sendToMx message composition', () => {
 
 		const raw = rawOf();
 		expect(raw).toMatch(/^DKIM-Signature: /);
-		expect(raw.endsWith(`X-Owlat-Org-Id: org-1\r\n${message}`)).toBe(true);
+		expect(raw.endsWith(`X-Owlat-Message-Id: msg-001\r\n${message}`)).toBe(true);
 		expect(headerValueOf(0, 'X-Owlat-Message-Id')).toBe('msg-001');
 		expect((headerBlockOf(0).match(/^Message-ID:/gim) ?? []).length).toBe(1);
 		const env = sendEnvelopeMock.mock.calls[0]![1] as { from: string; to: string[] };

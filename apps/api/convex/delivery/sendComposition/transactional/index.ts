@@ -31,8 +31,8 @@ export function composeTransactional(input: TransactionalComposeInput): Composer
 		vars
 	);
 
-	// Gmail FBL: the `txn` stream token keeps transactional + automation spam
-	// complaints in a separate Postmaster bucket from bulk `campaign` sends.
+	// Gmail FBL: the stream token keeps transactional and automation spam
+	// complaints in Postmaster buckets of their own, apart from `campaign` sends.
 	const headers: Record<string, string> = {};
 	// RFC 3834: machine-generated 1:1 mail is stamped Auto-Submitted so receiving
 	// auto-responders (incl. another Owlat instance via isAutomatedMail) suppress
@@ -44,7 +44,7 @@ export function composeTransactional(input: TransactionalComposeInput): Composer
 	headers['Auto-Submitted'] = input.autoSubmittedType ?? 'auto-generated';
 	if (input.organizationId) {
 		const feedbackId = buildFeedbackId({
-			streamType: 'txn',
+			streamType: input.feedbackStream ?? 'txn',
 			organizationId: input.organizationId,
 		});
 		if (feedbackId) {

@@ -23,9 +23,9 @@
  *
  *   <streamType>:<campaignId-or-empty>:<audienceType-or-empty>:<senderId>
  *
- *   field 1 — stream type token: `campaign` for bulk, `txn` for
- *             transactional / automation sends (distinct streams get distinct
- *             FBL buckets).
+ *   field 1 — stream type token: `campaign` for bulk, `automation` for
+ *             automation steps, `txn` for transactional sends and 1:1 replies
+ *             (distinct streams get distinct FBL buckets).
  *   field 2 — the `campaignId` for bulk sends (per-campaign granularity);
  *             the `EMPTY_FIELD` placeholder for transactional / automation.
  *   field 3 — the campaign `audienceType` (`topic` / `segment`) when known;
@@ -50,11 +50,11 @@ const MAX_FEEDBACK_ID_BYTES = 127;
 const EMPTY_FIELD = 'none';
 
 /**
- * Stream type token placed in field 1. `campaign` for bulk marketing sends,
- * `txn` for transactional + automation (1:1) sends — distinct streams get
- * distinct FBL aggregation buckets.
+ * Stream type token placed in field 1; each one is its own FBL aggregation
+ * bucket. The MTA reads a campaign id from `campaign` values only
+ * (`parseCampaignFromFeedbackId`) and treats every other token alike.
  */
-type FeedbackStreamType = 'campaign' | 'txn';
+export type FeedbackStreamType = 'campaign' | 'automation' | 'txn';
 
 type BuildFeedbackIdInput = {
 	streamType: FeedbackStreamType;

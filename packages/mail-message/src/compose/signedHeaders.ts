@@ -26,6 +26,18 @@
  * tag, the Mailbox Provider SHALL NOT send a report message". Uncovered, the
  * advertised complaint address is both inert (no provider will use it) and
  * rewritable in transit (an intermediary could redirect complaints).
+ *
+ * The last three are signed when present but not oversigned (see
+ * `OVERSIGNED_HEADERS` in `./dkim.ts`):
+ *
+ *   - `feedback-id`: Gmail reports complaints only for a Feedback-ID that a
+ *     signature of the sender's own domain covers.
+ *   - `list-id`: RFC 6376 §5.4.1 names it with the other List-* fields as content
+ *     to sign. §5.4 advises against signing what is changed in transit, and a
+ *     mailing list does replace it, but a list that does so replaces the signed
+ *     List-Unsubscribe too, so covering List-Id breaks no further mail.
+ *   - `auto-submitted`: it decides whether auto-responders answer, and relays
+ *     pass it through.
  */
 export const SIGNED_HEADERS: readonly string[] = [
 	'from',
@@ -45,4 +57,7 @@ export const SIGNED_HEADERS: readonly string[] = [
 	'list-unsubscribe-post',
 	'cfbl-address',
 	'cfbl-feedback-id',
+	'feedback-id',
+	'list-id',
+	'auto-submitted',
 ];

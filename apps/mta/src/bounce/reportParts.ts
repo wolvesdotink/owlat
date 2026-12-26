@@ -5,7 +5,7 @@
  * `message/delivery-status`, `message/feedback-report`, `message/rfc822` and
  * `text/rfc822-headers` sub-parts of a report — the parts that carry the
  * authoritative `Status:`/`Action:`/`Diagnostic-Code:`, the structured
- * feedback-report fields, and the echoed `X-Owlat-*` headers.
+ * feedback-report fields, and the returned message with its `Return-Path`.
  *
  * mailparser surfaced every non-text, non-multipart part as an `attachment` —
  * AND, quirkily, folded a disposition-less `message/delivery-status` into the

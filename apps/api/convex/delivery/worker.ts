@@ -257,6 +257,8 @@ export function buildComposeInput(envelopeInput: WorkerEnvelopeInput): ComposeIn
 			footerLanguage: envelopeInput.footerLanguage,
 			senderAddress: envelopeInput.senderAddress,
 			organizationId: envelopeInput.organizationId,
+			feedbackStream:
+				resolveWorkerMessageType(envelopeInput) === 'automation' ? 'automation' : 'txn',
 			// The join key between this send and the IMAP observation. Absent on
 			// every envelope bound for a real recipient; without it a scheduled
 			// probe would be mailed and never found again.
