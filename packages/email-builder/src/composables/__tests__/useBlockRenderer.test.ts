@@ -11,12 +11,7 @@ const { renderBlockFragment } = vi.hoisted(() => ({
 }));
 vi.mock('@owlat/email-renderer', () => ({ renderBlockFragment }));
 
-import {
-	getCachedHtml,
-	provideBlockRenderCache,
-	renderBlock,
-	useBlockRenderer,
-} from '../useBlockRenderer';
+import { provideBlockRenderCache, useBlockRenderer } from '../useBlockRenderer';
 
 type Theme = Required<EmailTheme>;
 
@@ -47,55 +42,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
-});
-
-describe('renderBlock (legacy helper)', () => {
-	it('settles every one of 1,000 rapid calls with the latest render and leaves no timer', async () => {
-		const theme = makeTheme('#111');
-		const calls = Array.from({ length: 1000 }, (_, i) =>
-			renderBlock(makeBlock('legacy-a', `v${i}`), theme, 100)
-		);
-		const settled = settledFlags(calls);
-
-		await vi.advanceTimersByTimeAsync(100);
-		const results = await Promise.all(calls);
-
-		expect(settled.every(Boolean)).toBe(true);
-		expect(new Set(results)).toEqual(new Set(['<p>legacy-a|v999|#111</p>']));
-		expect(renderBlockFragment).toHaveBeenCalledTimes(1);
-		expect(getCachedHtml('legacy-a')).toBe('<p>legacy-a|v999|#111</p>');
-		expect(vi.getTimerCount()).toBe(0);
-	});
-
-	it('keeps different Block IDs independent', async () => {
-		const theme = makeTheme('#111');
-		const a = renderBlock(makeBlock('legacy-b', 'one'), theme, 100);
-		const b = renderBlock(makeBlock('legacy-c', 'two'), theme, 100);
-		await vi.advanceTimersByTimeAsync(100);
-		expect(await a).toBe('<p>legacy-b|one|#111</p>');
-		expect(await b).toBe('<p>legacy-c|two|#111</p>');
-	});
-
-	it('resolves a render error with the fallback HTML and does not cache it', async () => {
-		renderBlockFragment.mockImplementationOnce(() => {
-			throw new Error('boom');
-		});
-		const result = renderBlock(makeBlock('legacy-err', 'x'), makeTheme('#111'), 100);
-		await vi.advanceTimersByTimeAsync(100);
-		expect(await result).toContain('Render error: boom');
-		expect(getCachedHtml('legacy-err')).toBe('');
-	});
-
-	it('starts a fresh job once the previous one has fired', async () => {
-		const theme = makeTheme('#111');
-		const first = renderBlock(makeBlock('legacy-d', 'one'), theme, 100);
-		await vi.advanceTimersByTimeAsync(100);
-		const second = renderBlock(makeBlock('legacy-d', 'two'), theme, 100);
-		await vi.advanceTimersByTimeAsync(100);
-		expect(await first).toBe('<p>legacy-d|one|#111</p>');
-		expect(await second).toBe('<p>legacy-d|two|#111</p>');
-		expect(vi.getTimerCount()).toBe(0);
-	});
 });
 
 describe('useBlockRenderer', () => {
@@ -157,14 +103,6 @@ describe('useBlockRenderer', () => {
 
 		await r.render();
 		expect(vi.getTimerCount()).toBe(0);
-	});
-
-	it('does not write the legacy module cache', async () => {
-		const r = runRenderer(ref(makeBlock('scoped-only', 'x')), ref(makeTheme('#111')));
-		await vi.advanceTimersByTimeAsync(100);
-		expect(r.html.value).toBe('<p>scoped-only|x|#111</p>');
-		expect(getCachedHtml('scoped-only')).toBe('');
-		r.scope.stop();
 	});
 });
 

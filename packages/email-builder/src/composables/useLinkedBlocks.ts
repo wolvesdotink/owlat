@@ -4,7 +4,7 @@ import type { EditorBlock } from '../types';
 export interface UseLinkedBlocksOptions {
 	canvasBlocks: Ref<EditorBlock[]>;
 	/** Called after detaching, which edits the blocks in place (see useBlockTreeVersion). */
-	onTreeMutated?: () => void;
+	onTreeMutated: () => void;
 }
 
 export interface LinkedBlockGroup {
@@ -150,7 +150,7 @@ export function useLinkedBlocks(options: UseLinkedBlocksOptions): UseLinkedBlock
 		}
 		if (!detached) return;
 		detachTick.value++;
-		onTreeMutated?.();
+		onTreeMutated();
 	};
 
 	const detachBlock = (blockId: string): void => {

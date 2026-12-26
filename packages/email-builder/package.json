@@ -10,7 +10,6 @@
 		"./src/blocks/_builtin-modules.ts",
 		"./src/blocks/index.ts",
 		"./src/registry/index.ts",
-		"./src/schema/index.ts",
 		"**/*.css"
 	],
 	"main": "./src/index.ts",

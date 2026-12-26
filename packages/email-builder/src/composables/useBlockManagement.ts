@@ -35,7 +35,7 @@ export interface UseBlockManagementOptions {
 	 * watcher on the root array cannot see. EmailBuilder bumps its block-tree
 	 * version here (see useBlockTreeVersion).
 	 */
-	onTreeMutated?: () => void;
+	onTreeMutated: () => void;
 }
 
 export interface UseBlockManagementReturn {
@@ -177,7 +177,7 @@ export function useBlockManagement(options: UseBlockManagementOptions): UseBlock
 			content: content ? content(defaults) : defaults,
 		} as EditorBlock;
 		list.splice(Math.min(target.index, list.length), 0, newBlock);
-		if (parent) onTreeMutated?.();
+		if (parent) onTreeMutated();
 		else selectedBlockId.value = newBlock.id;
 		return { block: newBlock, parentId: parent?.id ?? null };
 	};
@@ -250,7 +250,7 @@ export function useBlockManagement(options: UseBlockManagementOptions): UseBlock
 		};
 
 		column.push(newItem);
-		onTreeMutated?.();
+		onTreeMutated();
 		return newItem;
 	};
 
@@ -262,7 +262,7 @@ export function useBlockManagement(options: UseBlockManagementOptions): UseBlock
 		content.columnCount = next.columnCount;
 		content.columns = next.columns;
 		delete content.columnWidths;
-		onTreeMutated?.();
+		onTreeMutated();
 	};
 
 	// Delete a nested item anywhere below `blockId`: a column of a columns
@@ -273,7 +273,7 @@ export function useBlockManagement(options: UseBlockManagementOptions): UseBlock
 		location.list.splice(location.index, 1);
 		if (location.parent?.type === 'columns') onColumnItemDeleted?.(itemId);
 		else onContainerItemDeleted?.(itemId);
-		onTreeMutated?.();
+		onTreeMutated();
 	};
 
 	// Duplicate a nested item anywhere below `blockId`, right after the original.
@@ -283,7 +283,7 @@ export function useBlockManagement(options: UseBlockManagementOptions): UseBlock
 		if (!location) return null;
 		const newItem = cloneWithFreshIds(location.block);
 		location.list.splice(location.index + 1, 0, newItem);
-		onTreeMutated?.();
+		onTreeMutated();
 		return newItem;
 	};
 

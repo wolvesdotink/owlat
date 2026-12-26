@@ -676,13 +676,6 @@
 				"moveUp": "Eintrag {index} nach oben verschieben",
 				"moveDown": "Eintrag {index} nach unten verschieben"
 			},
-			"border": {
-				"width": "Breite",
-				"widthLabel": "Rahmenbreite",
-				"style": "Stil",
-				"color": "Farbe",
-				"colorLabel": "Rahmenfarbe"
-			},
 			"box": {
 				"axis": "Vertikal und horizontal paarweise",
 				"individual": "Einzelne Seiten",

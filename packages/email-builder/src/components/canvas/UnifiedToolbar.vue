@@ -12,6 +12,7 @@ import {
 import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
 import type { EditorBlock, BlockType, Variable, EmailTheme } from '../../types';
 import { getSchema } from '../../schema';
+import { editorModuleFor } from '../../blocks';
 import type { BlockAttributeSchema, PropertyGroup as PropertyGroupType } from '../../schema/types';
 import { getToolbarFields } from '../../schema/toolbar';
 import { useToolbarPosition } from '../../composables/useToolbarPosition';
@@ -134,9 +135,7 @@ const { positionStyles } = useToolbarPosition({
 
 const schema = computed<BlockAttributeSchema | undefined>(() => getSchema(props.block.type));
 
-const isContainerType = computed(() =>
-	['columns', 'container', 'hero', 'accordion'].includes(props.block.type)
-);
+const isContainerType = computed(() => !!editorModuleFor(props.block.type)?.childrenView);
 
 const toolbarFields = computed(() => getToolbarFields(props.schema));
 

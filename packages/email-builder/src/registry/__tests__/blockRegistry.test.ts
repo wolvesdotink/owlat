@@ -6,7 +6,6 @@ import {
 	getColumnItemTypes,
 	getContainerItemTypes,
 	getBorderRadiusTypes,
-	getBlockLabels,
 	getSlashCommands,
 } from '../index';
 import type { BlockType } from '../../types';
@@ -121,15 +120,6 @@ describe('blockRegistry', () => {
 			for (const type of types) {
 				const def = getBlock(type as BlockType);
 				expect(def?.supportsBorderRadius).toBe(true);
-			}
-		});
-	});
-
-	describe('getBlockLabels', () => {
-		it('returns labels for all block types', () => {
-			const labels = getBlockLabels();
-			for (const type of EXPECTED_BLOCK_TYPES) {
-				expect(labels[type]).toBeTruthy();
 			}
 		});
 	});

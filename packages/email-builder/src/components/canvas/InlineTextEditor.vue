@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, computed, inject, onMounted, onUnmounted, nextTick } from 'vue';
+import { shallowRef, computed, inject, onMounted, nextTick } from 'vue';
 import {
 	emailLinkColor,
 	innerHeadingFont,
@@ -24,6 +24,7 @@ import {
 	useVariableTrigger,
 } from '../../composables/useVariableTrigger';
 import { useEscapeLayer } from '@owlat/ui/composables/useEscapeLayer';
+import { useBlurExit } from '../../composables/useBlurExit';
 import { useTextClipboard } from '../../composables/useTextClipboard';
 import { formatOfKey, settleInserted, toggleTextFormat } from '../../utils/textCommands';
 import SlashCommandMenu, { orderSlashCommands, SLASH_MENU_ID } from './SlashCommandMenu.vue';
@@ -51,7 +52,6 @@ const emit = defineEmits<{
 const editorEl = shallowRef<HTMLElement | null>(null);
 const handlers = inject(EmailBuilderHandlersKey, null);
 const wrapperEl = shallowRef<HTMLElement | null>(null);
-let blurTimeout: ReturnType<typeof setTimeout> | null = null;
 
 const clipboard = useTextClipboard({
 	editorEl,
@@ -155,21 +155,11 @@ function handleSlashSelect(command: SlashCommand) {
 	emit('slash-command-select', command);
 }
 
-function handleBlur() {
-	// Delay to allow toolbar/menu clicks to register
-	blurTimeout = setTimeout(() => {
-		if (slashCommands.isOpen.value) slashCommands.close();
-		variablePicker.close();
-		emit('exit');
-	}, 150);
-}
-
-function handleFocus() {
-	if (blurTimeout) {
-		clearTimeout(blurTimeout);
-		blurTimeout = null;
-	}
-}
+const { onBlur, onFocus } = useBlurExit(() => {
+	if (slashCommands.isOpen.value) slashCommands.close();
+	variablePicker.close();
+	emit('exit');
+});
 
 function isCursorAtEnd(): boolean {
 	const selection = window.getSelection();
@@ -277,12 +267,6 @@ onMounted(() => {
 	}
 });
 
-onUnmounted(() => {
-	if (blurTimeout) {
-		clearTimeout(blurTimeout);
-	}
-});
-
 // Expose editor element for format commands
 defineExpose({
 	el: editorEl,
@@ -320,8 +304,8 @@ defineExpose({
 							? `${VARIABLE_MENU_ID}-option-${variablePicker.selectedIndex.value}`
 							: undefined
 				"
-				@blur="handleBlur"
-				@focus="handleFocus"
+				@blur="onBlur"
+				@focus="onFocus"
 				@keydown="handleKeydown"
 				@input="handleInput"
 				@copy="clipboard.onCopy"

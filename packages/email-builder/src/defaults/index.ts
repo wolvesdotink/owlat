@@ -8,13 +8,3 @@ export {
 	DEFAULT_BLOCK_MARGIN as defaultMargin,
 	DEFAULT_EMAIL_THEME as defaultTheme,
 } from '@owlat/shared/emailDefaults';
-
-/**
- * Default background color (transparent/none)
- */
-export const defaultBackgroundColor = 'transparent';
-
-/**
- * Default border radius (0 = no rounding)
- */
-export const defaultBorderRadius = 0;

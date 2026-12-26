@@ -40,7 +40,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { renderSettings } = useEmailTheme();
 const { renderBlocksToHtml } = useEmailHtmlRendering();
 
@@ -111,28 +111,10 @@ const LEGEND: Array<{ kind: BlockChangeKind; swatch: string }> = [
 	{ kind: 'moved', swatch: 'border-info border-dotted' },
 ];
 
-const BLOCK_TYPES = new Set([
-	'text',
-	'image',
-	'button',
-	'divider',
-	'spacer',
-	'columns',
-	'social',
-	'container',
-	'hero',
-	'table',
-	'rawHtml',
-	'video',
-	'accordion',
-	'menu',
-	'carousel',
-	'list',
-	'progressBar',
-]);
-
-const blockTypeLabel = (type: string) =>
-	t(`${KEY}.blockTypes.${BLOCK_TYPES.has(type) ? type : 'other'}`);
+const blockTypeLabel = (type: string) => {
+	const key = `${KEY}.blockTypes.${type}`;
+	return te(key) ? t(key) : t(`${KEY}.blockTypes.other`);
+};
 
 const kindLabel = (kind: BlockChangeKind) => t(`${KEY}.kinds.${kind}`);
 

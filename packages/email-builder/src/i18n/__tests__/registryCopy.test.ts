@@ -136,13 +136,9 @@ function registryCopy(): string[] {
 		...conditionOperatorOptions.map((option) => option.label),
 		...devicePresets.map((device) => device.name),
 		...emailClients.flatMap((client) => client.quirks ?? []),
-		// The sidebar's brand buttons and the border editor's styles, the saved-block fallback.
+		// The sidebar's brand buttons, the saved-block fallback.
 		'Brand logo',
 		'Brand footer',
-		'None',
-		'Solid',
-		'Dashed',
-		'Dotted',
 		'Saved block',
 	];
 	return [...new Set(copy)];

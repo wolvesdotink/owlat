@@ -4,8 +4,6 @@ import {
 	deserializeVersionSnapshot,
 	formatSnapshotSize,
 	parseSnapshotBlocks,
-	serializeHistoryState,
-	snapshotMatchesState,
 } from '../versionSnapshot';
 import { useHistory } from '../../composables/useHistory';
 import type { EditorBlock } from '../../types';
@@ -30,17 +28,18 @@ const state = (html: string) => ({
 	subject: 'Hi',
 });
 
-describe('serializeHistoryState / deserializeVersionSnapshot', () => {
+/** The payload a snapshot row stores for this editor state. */
+const stored = ({ blocks, name, subject }: ReturnType<typeof state>) => ({
+	content: JSON.stringify(blocks),
+	name,
+	subject,
+});
+
+describe('deserializeVersionSnapshot', () => {
 	it('round-trips editor state through a snapshot payload', () => {
 		const original = state('one');
-		const restored = deserializeVersionSnapshot(serializeHistoryState(original));
+		const restored = deserializeVersionSnapshot(stored(original));
 		expect(restored).toEqual(original);
-	});
-
-	it('serializes blocks to the same JSON the template row stores', () => {
-		const payload = serializeHistoryState(state('one'));
-		expect(payload.content).toBe(JSON.stringify(state('one').blocks));
-		expect(payload).toMatchObject({ name: 'Newsletter', subject: 'Hi' });
 	});
 
 	it('restores name and subject even when the body is unusable', () => {
@@ -70,17 +69,6 @@ describe('parseSnapshotBlocks', () => {
 			block('b', 'two'),
 		]);
 		expect(parseSnapshotBlocks(content).map((b) => b.id)).toEqual(['a', 'b']);
-	});
-});
-
-describe('snapshotMatchesState', () => {
-	it('detects an identical snapshot and any divergence', () => {
-		const current = state('one');
-		expect(snapshotMatchesState(serializeHistoryState(current), current)).toBe(true);
-		expect(snapshotMatchesState(serializeHistoryState(state('two')), current)).toBe(false);
-		expect(
-			snapshotMatchesState({ ...serializeHistoryState(current), subject: 'Different' }, current)
-		).toBe(false);
 	});
 });
 
@@ -132,7 +120,7 @@ describe('restoring a snapshot into the editor', () => {
 		// The user edits, then saves — the save is what the backend snapshots.
 		blocks.value = [block('a', 'edited')];
 		await commit();
-		const snapshot = serializeHistoryState({
+		const snapshot = stored({
 			blocks: blocks.value,
 			name: name.value,
 			subject: subject.value,

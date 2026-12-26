@@ -139,6 +139,7 @@ function setup(blocks: EditorBlock[] = []) {
 		onBlockDeleted,
 		onColumnItemDeleted,
 		onContainerItemDeleted,
+		onTreeMutated: vi.fn(),
 	});
 
 	return {

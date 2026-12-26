@@ -13,13 +13,7 @@ import type {
 	ImageUploadResult,
 	TextBlockContent,
 } from '../types';
-import {
-	defaultPadding,
-	defaultMargin,
-	defaultBackgroundColor,
-	defaultBorderRadius,
-	defaultTheme,
-} from '../defaults';
+import { defaultPadding, defaultMargin, defaultTheme } from '../defaults';
 import { getBlock } from '../registry';
 import { generateId } from './id';
 
@@ -169,55 +163,6 @@ export const blockBoxStyle = (block: Pick<EditorBlock, 'content'>): BlockBoxStyl
 		marginBottom: `${margin.marginBottom}px`,
 		marginLeft: `${margin.marginLeft}px`,
 	};
-};
-
-/**
- * Get block background color
- */
-export const getBlockBackgroundColor = (block: EditorBlock): string => {
-	const content = block.content as CommonBlockProperties;
-	if (block.type === 'button') {
-		return (content.blockBackgroundColor as string | undefined) ?? defaultBackgroundColor;
-	}
-	return (content.backgroundColor as string | undefined) ?? defaultBackgroundColor;
-};
-
-/**
- * Update block background color
- */
-export const updateBlockBackgroundColor = (block: EditorBlock, color: string): void => {
-	const content = block.content as CommonBlockProperties;
-	if (block.type === 'button') {
-		content.blockBackgroundColor = color;
-	} else {
-		content.backgroundColor = color;
-	}
-};
-
-/**
- * Check if a block supports border radius.
- * Derived from the block registry.
- */
-export const blockSupportsBorderRadius = (block: EditorBlock): boolean => {
-	return getBlock(block.type)?.supportsBorderRadius ?? false;
-};
-
-/**
- * Get block border radius
- */
-export const getBlockBorderRadius = (block: EditorBlock): number => {
-	if (!blockSupportsBorderRadius(block)) return 0;
-	const content = block.content as CommonBlockProperties;
-	return (content.borderRadius as number | undefined) ?? defaultBorderRadius;
-};
-
-/**
- * Update block border radius
- */
-export const updateBlockBorderRadius = (block: EditorBlock, value: number): void => {
-	if (!blockSupportsBorderRadius(block)) return;
-	const content = block.content as CommonBlockProperties;
-	content.borderRadius = value;
 };
 
 // Column-width math now lives in @owlat/shared so the editor preview and the

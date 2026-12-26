@@ -402,13 +402,6 @@
 				"moveUp": "Move item {index} up",
 				"moveDown": "Move item {index} down"
 			},
-			"border": {
-				"width": "Width",
-				"widthLabel": "Border width",
-				"style": "Style",
-				"color": "Color",
-				"colorLabel": "Border color"
-			},
 			"box": {
 				"axis": "Vertical & horizontal pairs",
 				"individual": "Individual sides",

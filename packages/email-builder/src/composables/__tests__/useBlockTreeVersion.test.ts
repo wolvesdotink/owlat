@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { effectScope, nextTick, ref, watch, type EffectScope } from 'vue';
 import { useBlockTreeVersion } from '../useBlockTreeVersion';
-import { useBlockManagement } from '../useBlockManagement';
+import { useBlockManagement, type UseBlockManagementReturn } from '../useBlockManagement';
+import { useLinkedBlocks, type UseLinkedBlocksReturn } from '../useLinkedBlocks';
 import { useHistory } from '../useHistory';
 import { defaultTheme } from '../../defaults';
 import type { ColumnsBlockContent, ContainerBlockContent, EditorBlock } from '../../types';
@@ -133,6 +134,83 @@ describe('in-place block edits report themselves', () => {
 		ctx.handleDeleteNestedItem('box', 'missing');
 		expect(ctx.onTreeMutated).toHaveBeenCalledTimes(2);
 	});
+});
+
+describe('every editing operation raises the version', () => {
+	type Edits<Operation extends string> = Record<Operation, () => unknown>;
+
+	const canvas = () => {
+		const linked = {
+			...text('linked'),
+			savedBlockRef: { groupId: 'g', blockId: 'saved', blockName: 'Saved' },
+		};
+		const { canvasBlocks, tree, runs } = counted([columns('cols'), container('box'), linked]);
+		const mgmt = useBlockManagement({
+			canvasBlocks,
+			selectedBlockId: ref<string | null>(null),
+			theme: ref(defaultTheme),
+			onTreeMutated: tree.bump,
+		});
+		return { mgmt, linked: useLinkedBlocks({ canvasBlocks, onTreeMutated: tree.bump }), runs };
+	};
+
+	// Keyed by the return type, so an operation added to the composable does not
+	// compile until it is listed here and shown to raise the version.
+	const managementEdits = (
+		mgmt: UseBlockManagementReturn
+	): Edits<keyof UseBlockManagementReturn> => ({
+		handleAddBlock: () => mgmt.handleAddBlock('text'),
+		handleAddHeadingBlock: () => mgmt.handleAddHeadingBlock(1),
+		handleInsertBlockAtSlot: () =>
+			mgmt.handleInsertBlockAtSlot('text', {
+				parentId: 'box',
+				listIndex: 0,
+				index: 0,
+				rootId: 'box',
+			}),
+		handleDeleteBlock: () => mgmt.handleDeleteBlock('cols'),
+		handleDuplicateBlock: () => mgmt.handleDuplicateBlock('cols'),
+		handleAddItemToColumn: () => mgmt.handleAddItemToColumn('cols', 0, 'text'),
+		handleColumnCountChange: () => mgmt.handleColumnCountChange('cols', 3),
+		handleDeleteNestedItem: () => mgmt.handleDeleteNestedItem('cols', 'c-1'),
+		handleDuplicateNestedItem: () => mgmt.handleDuplicateNestedItem('box', 'i-1'),
+	});
+
+	// Lookups are named here, so a new member counts as an operation until it is
+	// known to change nothing.
+	type LinkedLookup =
+		| 'index'
+		| 'isLinkedBlock'
+		| 'getLinkedGroup'
+		| 'getLinkedGroupByBlockId'
+		| 'getLinkedBlockGroups'
+		| 'isFirstInGroup'
+		| 'isLastInGroup';
+	type LinkedOperation = Exclude<keyof UseLinkedBlocksReturn, LinkedLookup>;
+	const linkedEdits = (linked: UseLinkedBlocksReturn): Edits<LinkedOperation> => ({
+		detachLinkedGroup: () => linked.detachLinkedGroup('g'),
+		detachBlock: () => linked.detachBlock('linked'),
+	});
+
+	it.each(Object.keys(managementEdits(canvas().mgmt)) as (keyof UseBlockManagementReturn)[])(
+		'%s',
+		async (operation) => {
+			const { mgmt, runs } = canvas();
+			managementEdits(mgmt)[operation]();
+			await nextTick();
+			expect(runs).toHaveBeenCalledTimes(1);
+		}
+	);
+
+	it.each(Object.keys(linkedEdits(canvas().linked)) as LinkedOperation[])(
+		'%s',
+		async (operation) => {
+			const { linked, runs } = canvas();
+			linkedEdits(linked)[operation]();
+			await nextTick();
+			expect(runs).toHaveBeenCalledTimes(1);
+		}
+	);
 });
 
 describe('useHistory with a block-tree version', () => {

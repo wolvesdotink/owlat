@@ -2,7 +2,6 @@ import { computed, provide, type Ref } from 'vue';
 import type { EditorBlock, RemoteBlockMark } from '../../types';
 import type { ParentContext } from '../../components/canvas/types';
 import { locateBlock, locateWithin } from '../../utils/blockTree';
-// Loading the module registers every block schema as a side effect.
 import { getSchema } from '../../schema';
 import { useBlockState } from '../useBlockState';
 import type { UseLinkedBlocksReturn } from '../useLinkedBlocks';

@@ -64,7 +64,7 @@ const reference = {
 };
 
 function expectMatchesReference(blocks: EditorBlock[]) {
-	const h = useLinkedBlocks({ canvasBlocks: ref(blocks) });
+	const h = useLinkedBlocks({ canvasBlocks: ref(blocks), onTreeMutated: () => {} });
 	for (const b of blocks) {
 		expect(h.isLinkedBlock(b.id), b.id).toBe(!!blocks.find((x) => x.id === b.id)?.savedBlockRef);
 		expect(h.isFirstInGroup(b.id), b.id).toBe(reference.edge(blocks, b.id, false));
@@ -99,7 +99,10 @@ describe('linked-block index agrees with the old scans', () => {
 	});
 
 	it('returns fresh group objects, so callers cannot corrupt the index', () => {
-		const h = useLinkedBlocks({ canvasBlocks: ref([block('a', 'g1'), block('b', 'g1')]) });
+		const h = useLinkedBlocks({
+			canvasBlocks: ref([block('a', 'g1'), block('b', 'g1')]),
+			onTreeMutated: () => {},
+		});
 		h.getLinkedGroup('g1')!.blockIndices.push(99);
 		h.getLinkedBlockGroups()[0]!.blockIndices.reverse();
 		expect(h.getLinkedGroup('g1')!.blockIndices).toEqual([0, 1]);
@@ -134,7 +137,7 @@ describe('linked-block index cost', () => {
 			const { proxy, counter } = counted(fixture(n));
 			const canvasBlocks = ref(proxy);
 			const selected = ref<string | null>(null);
-			const h = useLinkedBlocks({ canvasBlocks });
+			const h = useLinkedBlocks({ canvasBlocks, onTreeMutated: () => {} });
 			const ids = fixture(n).map((b) => b.id);
 
 			renderPass(h, ids);
@@ -151,7 +154,7 @@ describe('linked-block index cost', () => {
 describe('linked-block index invalidation', () => {
 	it('follows a reorder', () => {
 		const canvasBlocks = ref([block('a', 'g1'), block('b', 'g1'), block('c')]);
-		const h = useLinkedBlocks({ canvasBlocks });
+		const h = useLinkedBlocks({ canvasBlocks, onTreeMutated: () => {} });
 		expect(h.isLastInGroup('b')).toBe(true);
 		const [a, b, c] = canvasBlocks.value;
 		canvasBlocks.value.splice(0, 3, b!, c!, a!);
@@ -184,7 +187,7 @@ describe('linked-block index invalidation', () => {
 
 	it('follows a detach on a shallow ref, which cannot see the in-place delete', () => {
 		const canvasBlocks = shallowRef([block('a', 'g1'), block('b')]);
-		const h = useLinkedBlocks({ canvasBlocks });
+		const h = useLinkedBlocks({ canvasBlocks, onTreeMutated: () => {} });
 		expect(h.isLinkedBlock('a')).toBe(true);
 		h.detachLinkedGroup('g1');
 		expect(h.isLinkedBlock('a')).toBe(false);
@@ -192,7 +195,7 @@ describe('linked-block index invalidation', () => {
 
 	it('follows undo/redo and restored content that replace the array', () => {
 		const canvasBlocks = ref([block('a', 'g1'), block('b', 'g1')]);
-		const h = useLinkedBlocks({ canvasBlocks });
+		const h = useLinkedBlocks({ canvasBlocks, onTreeMutated: () => {} });
 		const snapshot = JSON.parse(JSON.stringify(canvasBlocks.value)) as EditorBlock[];
 
 		h.detachBlock('a');
@@ -210,7 +213,7 @@ describe('linked-block index invalidation', () => {
 
 	it('follows a Block swapped in its slot', () => {
 		const canvasBlocks = ref([block('a', 'g1'), block('b')]);
-		const h = useLinkedBlocks({ canvasBlocks });
+		const h = useLinkedBlocks({ canvasBlocks, onTreeMutated: () => {} });
 		expect(h.isLinkedBlock('b')).toBe(false);
 		canvasBlocks.value[1] = block('b', 'g1');
 		expect(h.isLinkedBlock('b')).toBe(true);

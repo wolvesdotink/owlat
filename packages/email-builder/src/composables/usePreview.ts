@@ -17,7 +17,6 @@ import {
 	resolveBlockLogic,
 	analyzeEmail,
 	getEmailHealthScore,
-	suggestOptimizations,
 	validateBlocks,
 	diffEmails,
 	plainColor,
@@ -30,7 +29,6 @@ import type {
 	ValidationLevel,
 	EmailHealthScore,
 	EmailAnalysis,
-	OptimizationSuggestion,
 	ValidationIssue,
 	EmailDiff,
 } from '@owlat/email-renderer';
@@ -102,8 +100,6 @@ export interface UsePreviewReturn {
 	emailAnalysis: Ref<EmailAnalysis | null>;
 	healthScore: Ref<EmailHealthScore | null>;
 	validationIssues: Ref<ValidationIssue[]>;
-	/** Computed on first read from `generatedHtml`; nothing is spent while no one reads it. */
-	optimizations: Readonly<Ref<OptimizationSuggestion[]>>;
 	/**
 	 * Diff of the previous render against the current one. Computed only while
 	 * `diffRequested` is true (the diff panel is open); null otherwise, and when
@@ -359,16 +355,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		analyzeHtml();
 	};
 
-	// Nothing in the editor reads the suggestions, so they are derived on demand.
-	const optimizations = computed<OptimizationSuggestion[]>(() => {
-		if (!generatedHtml.value) return [];
-		try {
-			return suggestOptimizations(generatedHtml.value);
-		} catch {
-			return [];
-		}
-	});
-
 	// The diff compares consecutive renders, but only the diff panel reads it, so
 	// it is derived from the current pair on request. `diffEmails` reports two
 	// equal strings as identical, so the cheap string check answers whether a
@@ -468,7 +454,6 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 		emailAnalysis,
 		healthScore,
 		validationIssues,
-		optimizations,
 		emailDiff,
 		diffRequested,
 		htmlChanged,

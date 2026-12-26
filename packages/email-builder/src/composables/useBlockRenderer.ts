@@ -99,46 +99,6 @@ function createFragmentJob(onRendered: RenderedListener) {
 }
 
 // ---------------------------------------------------------------------------
-// Legacy helpers: one module-wide job per Block ID and an ID-keyed cache. The
-// editor canvas does not use them; they keep their original contract for any
-// direct caller.
-// ---------------------------------------------------------------------------
-
-const htmlCache = new Map<string, string>();
-const legacyJobs = new Map<string, ReturnType<typeof createFragmentJob>>();
-
-/**
- * Render a single block to HTML, with debouncing and caching. A call made
- * while an earlier one for the same Block ID is still waiting replaces it, and
- * both resolve with the newer render.
- */
-export function renderBlock(
-	block: EditorBlock,
-	theme: Required<EmailTheme>,
-	debounceMs: number = 100
-): Promise<string> {
-	let job = legacyJobs.get(block.id);
-	if (!job) {
-		job = createFragmentJob((rendered, _theme, html, ok) => {
-			legacyJobs.delete(rendered.id);
-			if (ok) htmlCache.set(rendered.id, html);
-		});
-		legacyJobs.set(block.id, job);
-	}
-	// Legacy jobs are never cancelled.
-	return job
-		.schedule(block, theme, debounceMs)
-		.then((outcome) => (outcome.status === 'rendered' ? outcome.html : ''));
-}
-
-/**
- * Get cached HTML for a block, or empty string if not yet rendered.
- */
-export function getCachedHtml(blockId: string): string {
-	return htmlCache.get(blockId) ?? '';
-}
-
-// ---------------------------------------------------------------------------
 // Editor-scoped cache
 // ---------------------------------------------------------------------------
 
