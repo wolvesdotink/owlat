@@ -3,6 +3,7 @@
  */
 
 import { hostname } from 'os';
+import { DEFAULT_CONTENT_MAX_SIZE_KB } from '@owlat/mta-protocol/contentScreening';
 import { isOutboundTlsMode, OUTBOUND_TLS_MODES, type OutboundTlsMode } from '@owlat/shared';
 import { parseGenericPtrSuffixes, parseUnverifiedFcrdnsOverride } from '@owlat/shared/fcrdns';
 import { isKnownPlaceholderSecret } from '@owlat/shared/setupSecrets';
@@ -452,7 +453,7 @@ export function loadConfig(): MtaConfig {
 		submissionMaxClients: intEnv('SUBMISSION_MAX_CLIENTS', 200),
 		submissionMaxAuthFailuresPerIp: intEnv('SUBMISSION_MAX_AUTH_FAILURES_PER_IP', 10),
 		contentScreeningEnabled: optionalEnv('CONTENT_SCREENING_ENABLED', 'true') === 'true',
-		contentMaxSizeKb: intEnv('CONTENT_MAX_SIZE_KB', 500),
+		contentMaxSizeKb: intEnv('CONTENT_MAX_SIZE_KB', DEFAULT_CONTENT_MAX_SIZE_KB),
 		deliveryLogMaxLen: intEnv('DELIVERY_LOG_MAX_LEN', 100_000),
 		deliveryLogTtlHours: intEnv('DELIVERY_LOG_TTL_HOURS', 72),
 		...(bounceTls.cert ? { bounceServerTlsCert: bounceTls.cert } : {}),

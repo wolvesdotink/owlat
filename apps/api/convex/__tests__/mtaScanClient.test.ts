@@ -74,6 +74,17 @@ describe('scanAttachmentBytes', () => {
 		expect(calls[0]?.auth).toBe('Bearer secret');
 	});
 
+	it('asks for the policy of received files only when told to', async () => {
+		const policies: Array<string | null> = [];
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+			policies.push(new Headers(init?.headers).get('X-File-Policy'));
+			return new Response(JSON.stringify({ clean: true }));
+		});
+		await scanAttachmentBytes(MTA, 'invoice.pdf', DATA);
+		await scanAttachmentBytes(MTA, 'winmail.dat', DATA, 'received');
+		expect(policies).toEqual([null, 'received']);
+	});
+
 	it('SUCCESS: an infected verdict surfaces the reason and does NOT throw', async () => {
 		mockScan({ clean: false, virus: 'Eicar-Signature' });
 
@@ -185,6 +196,15 @@ describe('scanAttachmentBytes', () => {
 		// only ever travelled as one header VALUE.
 		expect(calls[0]?.filename).toBe('a.pdf\r\nX-Injected: 1');
 	});
+
+	it.each(['.js.', '.js. \u200b', `.js${' '.repeat(2_000)}`])(
+		'keeps the extension of a long name that ends in %j',
+		async (ending) => {
+			const { calls } = mockScan({ clean: true });
+			await scanAttachmentBytes(MTA, `${'請'.repeat(120)}${ending}`, DATA);
+			expect(calls[0]?.filename).toMatch(/^請+\.js[.\s\u200b]*$/);
+		}
+	);
 
 	it('bounds a filename the sender made too long for an HTTP header', async () => {
 		// `mailMime` surfaces a decoded filename unbounded. Unbounded

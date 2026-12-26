@@ -8,31 +8,20 @@
 
 import { createHash } from 'node:crypto';
 import { v, type Infer } from 'convex/values';
-import sanitizeHtml from 'sanitize-html';
+import { composeMessage, htmlToPlainText } from '@owlat/mail-message';
 import { isRecord } from '@owlat/shared';
-import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
 import type { ActionCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { logEvent } from '../lib/runtimeLog';
+import { loadForwardContent, type ForwardContent } from './forwardContent';
 import { fileForwardFailure } from './forwardFailureFiling';
 import type { ForwardFailureReason } from './forwardFailure';
 import { postPostboxMessage, type MtaConfig, type MtaPostRefusal } from './mtaClient';
 import { decideAfterPostRefusal, LAST_RETRIED_ATTEMPT } from './outbound/decision';
-
-/**
- * Sanitize inbound HTML before re-emitting it through our outbound MTA.
- * The forwarded message ships out under the user's domain and may be
- * DKIM-signed by the MTA, which would launder the original sender's
- * phishing/XSS payload through the user's reputation. We re-run the
- * Postbox allowlist over the body to strip script tags, event handlers,
- * meta-refresh, base href, etc.
- */
-function sanitizeForwardedHtml(html: string): string {
-	return sanitizeHtml(html, POSTBOX_SANITIZE_CONFIG);
-}
+import { uploadContent } from './outbound/dispatch';
 
 /**
  * The id a forward is posted under. It names the message and the target, so
@@ -53,6 +42,12 @@ function forwardMessageId(messageId: string, target: string): string {
  * domain (so the outbound DKIM/SPF check passes) and therefore must carry the
  * original sender in Reply-To, or replies would land on the forwarding mailbox
  * instead of the person who actually wrote the message.
+ *
+ * A forward with files is composed here and uploaded, because the intake takes
+ * files only inside a finished message; the MTA composes one without. Every try
+ * composes the same bytes: the date and the ids come from the arguments. The
+ * boundary seed cannot be guessed by the sender, since the message's id did not
+ * exist when they wrote it.
  */
 export async function forwardToTarget(
 	mta: MtaConfig,
@@ -61,8 +56,9 @@ export async function forwardToTarget(
 		mailboxAddress: string;
 		fromAddress: string;
 		subject: string;
-		bodyText?: string;
-		bodyHtml?: string;
+		content: Pick<ForwardContent, 'html' | 'text' | 'files'>;
+		/** When the message was first forwarded. */
+		since: number;
 		/** The mailbox's domain is registered with the MTA: hold rather than send unsigned. */
 		requireDkimSignature?: boolean;
 	},
@@ -70,35 +66,61 @@ export async function forwardToTarget(
 	correlationId?: string
 ): Promise<MtaPostRefusal | null> {
 	const selfLower = args.mailboxAddress.toLowerCase();
+	const domain = selfLower.split('@')[1] ?? 'localhost';
+	const messageId = forwardMessageId(args.messageId, target);
+	const correlation = correlationHeader(correlationId, 'fwd');
+	const { html, text, files } = args.content;
+	const message = {
+		from: args.mailboxAddress,
+		// Re-originating under the mailbox's domain (so DKIM/SPF pass on the
+		// outbound hop) drops the original sender from the From line. Point
+		// Reply-To at the original sender so a reply reaches them, not the
+		// forwarder. A non-ARC remail: legitimate, but it must preserve the
+		// original sender's reply context (RFC 7960).
+		replyTo: args.fromAddress,
+		subject: `Fwd: ${args.subject}`,
+		html,
+		text,
+		headers: {
+			'X-Owlat-Forwarded': args.mailboxAddress,
+			'X-Owlat-Forwarded-From': args.fromAddress,
+			'Auto-Submitted': 'auto-forwarded',
+		},
+	};
+	let contentId: string | undefined;
+	if (files.length > 0) {
+		const seed = createHash('sha256').update(messageId).digest('hex').slice(0, 32);
+		const { raw } = composeMessage({
+			...message,
+			to: [target],
+			text: text || htmlToPlainText(html),
+			attachments: files,
+			messageId: `<${seed}@${domain}>`,
+			date: new Date(args.since),
+			boundarySeed: seed,
+		});
+		const upload = await uploadContent(mta, raw, [messageId], correlation);
+		if (!('contentId' in upload)) {
+			// An update deploys the backend before the MTA, which then does not know
+			// the route yet: that passes, unlike any other 4xx.
+			return upload.status === 404 ? { ...upload, status: null } : upload;
+		}
+		contentId = upload.contentId;
+	}
 	return postPostboxMessage(
 		mta,
 		{
-			messageId: forwardMessageId(args.messageId, target),
-			from: args.mailboxAddress,
-			// Re-originating under the mailbox's domain (so DKIM/SPF pass on the
-			// outbound hop) drops the original sender from the From line. Point
-			// Reply-To at the original sender so a reply reaches them, not the
-			// forwarder. A non-ARC remail: legitimate, but it must preserve the
-			// original sender's reply context (RFC 7960).
-			replyTo: args.fromAddress,
+			...message,
+			messageId,
 			to: target,
-			subject: `Fwd: ${args.subject}`,
-			html: args.bodyHtml
-				? sanitizeForwardedHtml(args.bodyHtml)
-				: `<pre>${(args.bodyText ?? '').replace(/</g, '&lt;')}</pre>`,
-			text: args.bodyText,
-			headers: {
-				'X-Owlat-Forwarded': args.mailboxAddress,
-				'X-Owlat-Forwarded-From': args.fromAddress,
-				'Auto-Submitted': 'auto-forwarded',
-			},
+			...(contentId ? { contentId } : {}),
 			ipPool: 'transactional',
 			organizationId: 'postbox',
-			dkimDomain: selfLower.split('@')[1] ?? 'localhost',
+			dkimDomain: domain,
 			...(args.requireDkimSignature ? { requireDkimSignature: true } : {}),
 			allowedFromAddresses: [selfLower],
 		},
-		correlationHeader(correlationId, 'fwd')
+		correlation
 	);
 }
 
@@ -193,7 +215,9 @@ async function currentFilterTargets(
 export async function sendForwards(
 	ctx: ActionCtx,
 	mta: MtaConfig,
-	args: Omit<Parameters<typeof forwardToTarget>[1], 'messageId'> & {
+	args: Omit<Parameters<typeof forwardToTarget>[1], 'messageId' | 'content' | 'since'> & {
+		bodyText?: string;
+		bodyHtml?: string;
 		mailboxId: Id<'mailboxes'>;
 		messageId: Id<'mailMessages'>;
 		filterForwardTo?: string[];
@@ -213,7 +237,17 @@ export async function sendForwards(
 		mailboxAddress: args.mailboxAddress,
 		heldTargets: held?.targets,
 	});
+	if (targets.length === 0) return [];
+	const message = await ctx.runQuery(internal.mail.outboundQueries.getMessage, {
+		messageId: args.messageId,
+	});
+	// Deleted before it was forwarded.
+	if (!message) return [];
 	const attempt = held?.attempt ?? 0;
+	// Read once for all targets, and only when one of them may be sent to.
+	let loading: Promise<ForwardContent> | undefined;
+	const loadContent = () =>
+		(loading ??= loadForwardContent(ctx, mta, message, args, attempt >= LAST_RETRIED_ATTEMPT));
 	const overLimit: string[] = [];
 	const notTaken: string[] = [];
 	const failed: Array<{ target: string; reason: ForwardFailureReason; detail?: string }> = [];
@@ -245,21 +279,31 @@ export async function sendForwards(
 			}
 		}
 		const correlationId = mintCorrelationId('fwd');
-		const refusal = await isDkimSignatureRequired()
-			.then((requireDkimSignature) =>
-				forwardToTarget(mta, { ...args, requireDkimSignature }, target, correlationId)
-			)
-			.catch((err: unknown) => ({
-				status: null,
-				detail: err instanceof Error ? err.message : String(err),
-			}));
 		const detail = {
 			mailbox: redactEmailAddress(args.mailboxAddress),
 			target: redactEmailAddress(target),
 		};
-		if (!refusal) {
-			logEvent('postbox.forward.sent', { correlationId, outcome: 'sent', detail });
-			continue;
+		let refusal: MtaPostRefusal | null;
+		try {
+			const requireDkimSignature = await isDkimSignatureRequired();
+			const content = await loadContent();
+			refusal = await forwardToTarget(
+				mta,
+				{ ...args, content, since, requireDkimSignature },
+				target,
+				correlationId
+			);
+			if (!refusal) {
+				const { omitted, files } = content;
+				logEvent('postbox.forward.sent', {
+					correlationId,
+					outcome: 'sent',
+					detail: { ...detail, files: files.length, omitted },
+				});
+				continue;
+			}
+		} catch (err) {
+			refusal = { status: null, detail: err instanceof Error ? err.message : String(err) };
 		}
 		// The waits of a personal message, then its longest one until the age limit.
 		const plan = decideAfterPostRefusal({

@@ -205,6 +205,8 @@ const decodeAttachmentScanResponse = validatorDecoder(
 		 * indistinguishable from a trojan.
 		 */
 		stage: v.optional(v.string()),
+		/** With `skipped`: false when no scanner runs beside the MTA, true when one stopped answering. */
+		hasScanner: v.optional(v.boolean()),
 	})
 );
 
@@ -275,10 +277,13 @@ function encodeWithinBudget(value: string, budget: number): string {
  * because the extension is the half the file-type allowlist judges — an
  * `invoice.pdf.exe` under a 17,000-character stem still arrives as an `.exe`.
  * Truncation can never turn one extension into another: the split is on the
- * LAST dot, and only what precedes it is cut.
+ * LAST dot with a name after it, and what precedes it is cut.
  */
 function encodeFilenameHeader(filename: string): string {
-	const dot = filename.lastIndexOf('.');
+	// The extension stands before any dots, spaces and invisible characters at the
+	// end, which the MTA ignores too (`programFileReason`).
+	const name = filename.replace(/(?<![.\s\p{Cc}\p{Cf}])[.\s\p{Cc}\p{Cf}]+$/u, '');
+	const dot = name.lastIndexOf('.');
 	const extension =
 		dot > 0 ? encodeWithinBudget(filename.slice(dot), MAX_EXTENSION_HEADER_CHARS) : '';
 	const stem = dot > 0 ? filename.slice(0, dot) : filename;
@@ -307,7 +312,12 @@ export type AttachmentScanVerdict =
 	| { kind: 'clean' }
 	| { kind: 'infected'; reason: string }
 	| { kind: 'refused'; reason: string }
-	| { kind: 'skipped'; reason?: string };
+	| {
+			kind: 'skipped';
+			reason?: string;
+			/** False when the MTA has no scanner to wait for; absent when it did not say. */
+			hasScanner?: boolean;
+	  };
 
 /**
  * POST a single attachment's bytes to the MTA `/scan/attachment` endpoint and
@@ -324,11 +334,17 @@ export type AttachmentScanVerdict =
  *
  * Pure over its `mta` arg (no Convex ctx), so it can be unit-tested with a
  * `fetch` spy — mirroring `mail/delivery.scanInboundAttachments`.
+ *
+ * `policy: 'received'` is for files out of received mail that go out again: the
+ * type gate then refuses programs and scripts only, because received mail holds
+ * many types nobody uploads (signatures, attached messages, `winmail.dat`). An
+ * MTA that does not know it applies the upload allowlist.
  */
 export async function scanAttachmentBytes(
 	mta: MtaConfig | null,
 	filename: string,
-	data: Uint8Array
+	data: Uint8Array,
+	policy: 'upload' | 'received' = 'upload'
 ): Promise<AttachmentScanVerdict> {
 	if (!mta) return { kind: 'skipped' }; // scanner not configured → fail-open, silent
 
@@ -341,6 +357,7 @@ export async function scanAttachmentBytes(
 					Authorization: `Bearer ${mta.apiKey}`,
 					'Content-Type': 'application/octet-stream',
 					'X-Filename': encodeFilenameHeader(filename),
+					...(policy === 'received' ? { 'X-File-Policy': policy } : {}),
 				},
 				body: data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
 			},
@@ -380,7 +397,7 @@ export async function scanAttachmentBytes(
 		}
 		if (result.skipped) {
 			warnScanSkipped(filename, result.reason);
-			return { kind: 'skipped', reason: result.reason };
+			return { kind: 'skipped', reason: result.reason, hasScanner: result.hasScanner };
 		}
 		return { kind: 'clean' };
 	} catch (err) {
