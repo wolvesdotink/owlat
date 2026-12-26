@@ -27,6 +27,7 @@ import type { ActionCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { getOptional } from '../lib/env';
+import { safeDecodeURIComponent } from '../lib/inputGuards';
 import { mapWithConcurrency } from '../lib/mapWithConcurrency';
 import { logError } from '../lib/runtimeLog';
 import { readSealedBlobBytesStreaming } from '../lib/sealedBlobStream';
@@ -85,11 +86,7 @@ export function forwardedHtml(body: { text?: string; html?: string }): string {
 
 /** A Content-ID as both sides compare it: a `cid:` URL may be percent-encoded (RFC 2392). */
 function normalizeCid(id: string): string {
-	try {
-		return decodeURIComponent(id).toLowerCase();
-	} catch {
-		return id.toLowerCase();
-	}
+	return (safeDecodeURIComponent(id) ?? id).toLowerCase();
 }
 
 /** The Content-IDs an HTML body shows, in `src` and in `url()`. */
