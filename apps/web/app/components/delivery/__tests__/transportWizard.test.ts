@@ -26,7 +26,6 @@ import {
 	stepIndex,
 	type TransportWizardState,
 } from '~/utils/transportWizard';
-import { runAlignmentProbe } from '~/utils/transportAlignmentProbe';
 import {
 	ALIGNED_DNS,
 	armsFixture,
@@ -35,17 +34,11 @@ import {
 	localized,
 	mountWizard,
 	openWizard,
-	stubDoh,
+	runAlignmentCheck,
+	stubLiveDns,
+	useBackendOperationStub,
 	type WizardProps,
 } from '~/__tests__/transportWizardHarness';
-import type * as TransportAlignmentProbeModule from '~/utils/transportAlignmentProbe';
-
-// The real probe, wrapped so ONE case can make it throw. Everything else runs
-// the shipped gather + evaluator against the DNS fixture.
-vi.mock('~/utils/transportAlignmentProbe', async (importOriginal) => {
-	const actual = await importOriginal<typeof TransportAlignmentProbeModule>();
-	return { ...actual, runAlignmentProbe: vi.fn(actual.runAlignmentProbe) };
-});
 
 function pass(state: TransportWizardState, ...ids: Parameters<typeof setStepStatus>[1][]) {
 	return ids.reduce((acc, id) => setStepStatus(acc, id, 'passed'), state);
@@ -166,7 +159,7 @@ describe('transport wizard — pure state machine', () => {
 
 describe('transport wizard — mounted flow', () => {
 	beforeEach(() => {
-		stubDoh(ALIGNED_DNS);
+		stubLiveDns(ALIGNED_DNS);
 		vi.stubGlobal(
 			'$fetch',
 			vi.fn(async () => ({
@@ -327,14 +320,17 @@ describe('transport wizard — mounted flow', () => {
 		wrapper.unmount();
 	});
 
-	it('does not strand the operator when the alignment probe throws', async () => {
-		vi.mocked(runAlignmentProbe).mockRejectedValueOnce(new Error('malformed arm'));
+	it('does not strand the operator when the alignment check fails', async () => {
+		runAlignmentCheck.mockResolvedValueOnce({ ok: false });
 		const wrapper = await walkToAlignment();
 		await buttonByText(wrapper, 'Check alignment').trigger('click');
 		await flushPromises();
 		// Not pinned at "running": the button is live again, the step says so, and
-		// a second attempt runs the real probe through to a verdict.
+		// a second attempt runs the check through to a verdict.
 		expect(wrapper.text()).toContain('The check could not run');
+		const options = useBackendOperationStub.mock.lastCall![1];
+		expect(options).toMatchObject({ type: 'action', announce: false });
+		expect(options.onError?.({} as never)).toBe(true);
 		expect(buttonByText(wrapper, 'Check alignment').attributes('disabled')).toBeUndefined();
 		await buttonByText(wrapper, 'Check alignment').trigger('click');
 		await flushPromises();
@@ -352,7 +348,7 @@ describe('transport wizard — mounted flow', () => {
  */
 describe('transport wizard — in-flight reads render as reads, not as findings', () => {
 	beforeEach(() => {
-		stubDoh(ALIGNED_DNS);
+		stubLiveDns(ALIGNED_DNS);
 		vi.stubGlobal(
 			'$fetch',
 			vi.fn(async () => ({

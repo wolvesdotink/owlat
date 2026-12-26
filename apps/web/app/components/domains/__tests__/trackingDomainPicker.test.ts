@@ -36,7 +36,7 @@ const stubs = {
 function stubSectionComposables() {
 	vi.stubGlobal('useOrganizationContext', () => ({ hasActiveOrganization: ref(true) }));
 	vi.stubGlobal('useOrganizationQuery', () => ({ data: ref([]), isLoading: ref(false) }));
-	vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn() }));
+	vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn(async () => ({ ok: false })) }));
 	vi.stubGlobal('useToast', () => ({ showToast: vi.fn() }));
 	vi.stubGlobal('useModal', () => ({
 		isOpen: ref(true),
@@ -193,10 +193,7 @@ describe('X2 — submit + tracking-context behaviour', () => {
 	});
 
 	it('does not freemail-block or show the sending-apex note in the tracking context', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => ({ ok: false, json: async () => ({}) }))
-		);
+		vi.stubGlobal('useBackendOperation', () => ({ run: vi.fn(async () => ({ ok: false })) }));
 		const w = mountTrackingForm();
 		// A freemail zone that WOULD block in the sending flow.
 		await domainInput(w).setValue('gmail.com');

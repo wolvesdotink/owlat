@@ -14,11 +14,16 @@
  */
 import { vi } from 'vitest';
 import { config, flushPromises, mount } from '@vue/test-utils';
-import type {
-	AlignmentArm,
-	ReferenceAlignmentArm,
-	ReferenceArmInput,
+import {
+	dkimRecordName,
+	evaluateAlignmentPreflight,
+	type AlignmentArm,
+	type AlignmentPreflightResult,
+	type DnsTxtObservation,
+	type ReferenceAlignmentArm,
+	type ReferenceArmInput,
 } from '@owlat/shared/deliverabilityAlignment';
+import type { BackendOperationOptions } from '~/composables/useBackendOperation';
 import type { ReturnPathCapabilityValue } from '~/utils/transportWizard';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { resolveLocalized, type LocalizedText } from '~/utils/localizedText';
@@ -53,38 +58,58 @@ export const localized = (value: LocalizedText) => resolveLocalized(i18n.global,
  */
 export type TxtFixture = Record<string, readonly string[] | 'nxdomain' | 'servfail'>;
 
-/** DoH JSON `Status` codes (RFC 1035 §4.1.1). */
-const NOERROR = 0;
-const SERVFAIL = 2;
-const NXDOMAIN = 3;
-
 /**
- * Stub DNS-over-HTTPS with a fixture. No test in this suite touches the real
- * network — the wizard's alignment step resolves whatever the fixture says and
- * nothing else.
+ * What the backend's alignment check answers for a pair of arms when live DNS
+ * looks like `fixture`. The evaluator is the real one; only the lookups, which
+ * `delivery/alignmentPreflightGather.ts` makes and its own tests cover, are not.
  */
-export function stubDoh(fixture: TxtFixture): void {
-	vi.stubGlobal(
-		'fetch',
-		vi.fn(async (url: string) => {
-			const name = new URL(url).searchParams.get('name') ?? '';
-			const entry = fixture[name];
-			if (entry === 'servfail') {
-				return { ok: true, json: async () => ({ Status: SERVFAIL }) };
-			}
-			if (entry === undefined || entry === 'nxdomain') {
-				return { ok: true, json: async () => ({ Status: NXDOMAIN, Answer: [] }) };
-			}
-			return {
-				ok: true,
-				json: async () => ({
-					Status: NOERROR,
-					Answer: entry.map((value) => ({ type: 16, data: `"${value}"` })),
-				}),
-			};
-		})
+export function evaluateFixture(
+	fixture: TxtFixture,
+	ownArm: AlignmentArm,
+	reference: ReferenceArmInput
+): AlignmentPreflightResult {
+	const observe = (name: string): DnsTxtObservation => {
+		const entry = fixture[name];
+		if (entry === 'servfail') return { state: 'unknown', failure: 'servfail' };
+		if (entry === undefined || entry === 'nxdomain') return { state: 'absent' };
+		return { state: 'found', records: [...entry] };
+	};
+	const arms = reference.kind === 'arm' ? [ownArm, reference.arm] : [ownArm];
+	const dkimNames = arms.flatMap((arm) =>
+		arm.dkimSelectors.map((selector) => dkimRecordName(selector, arm.dkimDomain))
 	);
+	return evaluateAlignmentPreflight({
+		ownArm,
+		reference,
+		dns: {
+			fromDomainTxt: observe(ownArm.fromDomain),
+			dmarcTxt: observe(`_dmarc.${ownArm.fromDomain}`),
+			dkimTxt: Object.fromEntries(dkimNames.map((name) => [name, observe(name)])),
+		},
+		checkedAt: 1_700_000_000_000,
+	});
 }
+
+let liveDns: TxtFixture = {};
+let mountedArms: WizardProps['alignmentArms'];
+
+/** What live DNS holds when a mounted wizard asks for its alignment check. */
+export function stubLiveDns(fixture: TxtFixture): void {
+	liveDns = fixture;
+}
+
+/** The `useBackendOperation` run behind "Check alignment", the wizard's one backend call. */
+export const runAlignmentCheck = vi.fn(async (args: { domain: string }) => {
+	if (!mountedArms || mountedArms.domain !== args.domain) return { ok: true, result: null };
+	return {
+		ok: true,
+		result: evaluateFixture(liveDns, mountedArms.ownArm, mountedArms.reference),
+	};
+});
+export const useBackendOperationStub = vi.fn(
+	(_operation: unknown, _options: BackendOperationOptions) => ({ run: runAlignmentCheck })
+);
+Object.assign(globalThis, { useBackendOperation: useBackendOperationStub });
 
 /** Turn a field label into the id the stubbed input/label pair share. */
 function fieldId(label: string): string {
@@ -208,6 +233,7 @@ export interface WizardProps {
 }
 
 export function mountWizard(props: WizardProps = {}) {
+	mountedArms = props.alignmentArms;
 	return mount(TransportConnectionWizard, {
 		props: { canSend: true, ...props },
 		global: { stubs: wizardStubs },

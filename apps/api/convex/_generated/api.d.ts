@@ -751,6 +751,7 @@ import type * as domains_reverseDns from "../domains/reverseDns.js";
 import type * as domains_sesRelay from "../domains/sesRelay.js";
 import type * as domains_sesRelayMutations from "../domains/sesRelayMutations.js";
 import type * as domains_sesRelayVerification from "../domains/sesRelayVerification.js";
+import type * as domains_setupLookups from "../domains/setupLookups.js";
 import type * as domains_spf from "../domains/spf.js";
 import type * as domains_streamSubdomainRecords from "../domains/streamSubdomainRecords.js";
 import type * as domains_streamSubdomainWizard from "../domains/streamSubdomainWizard.js";
@@ -3026,6 +3027,7 @@ declare const fullApi: ApiFromModules<{
 	"domains/sesRelay": typeof domains_sesRelay;
 	"domains/sesRelayMutations": typeof domains_sesRelayMutations;
 	"domains/sesRelayVerification": typeof domains_sesRelayVerification;
+	"domains/setupLookups": typeof domains_setupLookups;
 	"domains/spf": typeof domains_spf;
 	"domains/streamSubdomainRecords": typeof domains_streamSubdomainRecords;
 	"domains/streamSubdomainWizard": typeof domains_streamSubdomainWizard;

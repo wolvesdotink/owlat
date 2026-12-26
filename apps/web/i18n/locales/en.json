@@ -19701,7 +19701,8 @@
 			"domainInvalid": "Enter a valid domain, like example.com",
 			"domainRequired": "Enter your domain",
 			"returnPathInvalid": "Use a single label like bounce (letters, digits, hyphens)",
-			"subdomainInvalid": "Use letters, digits and hyphens (e.g. mail or post)"
+			"subdomainInvalid": "Use letters, digits and hyphens (e.g. mail or post)",
+			"zoneCheckOperation": "Check that a domain exists"
 		},
 		"useAiProviderForm": {
 			"embeddingKeyRequired": "{provider} needs an API key.",
@@ -20443,6 +20444,9 @@
 				"mode": "Goals",
 				"review": "Review"
 			}
+		},
+		"useSpfCoexistence": {
+			"operation": "Look up the published SPF record"
 		},
 		"useThreadDetail": {
 			"approveDraft": "Approve draft",

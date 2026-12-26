@@ -12,10 +12,25 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { trySplitZone } from '@owlat/shared';
 
 import AddDomainForm from '../AddDomainForm.vue';
+import type { BackendOperationOptions } from '~/composables/useBackendOperation';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
-// The form renders its copy through vue-i18n; `useI18n` is a Nuxt auto-import.
-Object.assign(globalThis, { useI18n: i18nStubs.useI18n });
+/** The backend's answer to "does this zone exist?", asked when the domain field is left. */
+const checkZoneExists = vi.fn(
+	async (_args: { domain: string }): Promise<{ ok: boolean; result?: boolean | null }> => ({
+		ok: false,
+	})
+);
+
+const useBackendOperation = vi.fn((_operation: unknown, _options: BackendOperationOptions) => ({
+	run: checkZoneExists,
+}));
+
+// The form renders its copy through vue-i18n; both are Nuxt auto-imports.
+Object.assign(globalThis, {
+	useI18n: i18nStubs.useI18n,
+	useBackendOperation,
+});
 
 const stubs = {
 	NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -36,13 +51,7 @@ const preview = (w: ReturnType<typeof mountForm>) => w.find('[data-testid="addre
 
 describe('AddDomainForm — compose + preview', () => {
 	beforeEach(() => {
-		// The blur handler fires a fail-soft DoH NS lookup; keep tests offline and
-		// deterministic. (dohQuery already swallows errors, but this avoids the
-		// network round-trip entirely.)
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => ({ ok: false, json: async () => ({}) }))
-		);
+		checkZoneExists.mockReset().mockResolvedValue({ ok: false });
 	});
 
 	it('defaults to the recommended mail subdomain and previews it as an example promise', async () => {
@@ -234,15 +243,12 @@ describe('AddDomainForm — submit', () => {
 
 describe('AddDomainForm — NS advisory', () => {
 	it('clears the stale NS warning the moment the zone changes mid-edit', async () => {
-		// DoH returns NXDOMAIN so the advisory fires for the typo'd zone.
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async () => ({ ok: true, json: async () => ({ Status: 3 }) }))
-		);
+		checkZoneExists.mockResolvedValue({ ok: true, result: false });
 		const w = mountForm();
 		await domainInput(w).setValue('exmaple.com'); // typo
 		await domainInput(w).trigger('blur');
 		await flushPromises();
+		expect(checkZoneExists).toHaveBeenCalledWith({ domain: 'exmaple.com' });
 		const warning = w.find('[data-testid="ns-warning"]');
 		expect(warning.exists()).toBe(true);
 		expect(warning.text()).toContain('exmaple.com');
@@ -250,6 +256,22 @@ describe('AddDomainForm — NS advisory', () => {
 		// re-label onto the new zone before the next blur re-checks it.
 		await domainInput(w).setValue('example.com');
 		expect(w.find('[data-testid="ns-warning"]').exists()).toBe(false);
+	});
+
+	it.each([
+		['the zone exists', { ok: true, result: true }],
+		['DNS gave no answer', { ok: true, result: null }],
+		['the check failed', { ok: false }],
+	])('stays silent when %s', async (_case, outcome) => {
+		checkZoneExists.mockResolvedValue(outcome);
+		const w = mountForm();
+		await domainInput(w).setValue('example.com');
+		await domainInput(w).trigger('blur');
+		await flushPromises();
+		expect(w.find('[data-testid="ns-warning"]').exists()).toBe(false);
+		const options = useBackendOperation.mock.lastCall![1];
+		expect(options).toMatchObject({ type: 'action', announce: false });
+		expect(options.onError?.({} as never)).toBe(true);
 	});
 });
 

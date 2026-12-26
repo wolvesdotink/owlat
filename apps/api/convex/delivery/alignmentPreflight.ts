@@ -347,12 +347,10 @@ export const recordAlignmentResult = internalMutation({
  * The two ARMS for one sending domain, for the transport connection wizard's
  * live alignment step.
  *
- * The wizard runs the SHIPPED pure evaluator in the browser against live DNS
- * (DNS-over-HTTPS — Convex queries cannot resolve DNS), so it needs the same
- * arm descriptors the sweep builds. They come from the SAME {@link buildArms}
- * the sweep calls, rather than a second assembly here or a re-derivation on the
- * client, so the wizard's verdict and the controller's gate can never be
- * computed from two different pictures of the configuration.
+ * The wizard shows them, and `alignmentPreflightGather.checkAlignmentNow` runs
+ * the pre-flight on them. They come from the SAME {@link buildArms} the sweep
+ * calls, so the wizard's verdict and the controller's gate can never be computed
+ * from two different pictures of the configuration.
  *
  * `domain` is OPTIONAL, and omitting it is the page's normal call: the wizard
  * asks "which domain do we sign as?", and the answer is a fact about the

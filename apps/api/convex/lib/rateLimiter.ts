@@ -292,4 +292,13 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		rate: 40,
 		period: MINUTE,
 	},
+
+	// "Add domain" zone check (domains/setupLookups.ts), per user. It takes a
+	// domain nobody has added yet, so the cap keeps it from being a DNS probe.
+	// Roomy for typing: one check each time the domain field is left.
+	domainZoneCheck: {
+		kind: 'token bucket',
+		rate: 20,
+		period: MINUTE,
+	},
 });

@@ -25,8 +25,8 @@
  * skippingWizardImpact} exist to state in one place a test can hold the UI to.
  *
  * Pure: no clock, no DNS, no Convex, no Vue. Every input is a parameter,
- * every transition returns a NEW state. The live-DNS gather is its sibling
- * `transportAlignmentProbe.ts`; the rendering is
+ * every transition returns a NEW state. The live-DNS check is
+ * `delivery.alignmentPreflightGather.checkAlignmentNow`; the rendering is
  * `components/delivery/TransportConnectionWizard.vue`.
  */
 

@@ -129,6 +129,26 @@ export function mergeSpfRecords(existing: string, ours: string): string {
 	].join(' ');
 }
 
+/** A domain's published SPF record and the single merged record to replace it with. */
+export type SpfCoexistenceSuggestion = { existing: string; merged: string };
+
+/**
+ * The merged record to publish when the TXT values at a name already hold an
+ * SPF record that `ours` would collide with. `null` when there is none (publish
+ * `ours` as it is), or when merging would change nothing.
+ */
+export function suggestSpfMerge(
+	txtRecords: readonly string[],
+	ours: string
+): SpfCoexistenceSuggestion | null {
+	const published = txtRecords.find((value) => isSpfRecord(value));
+	if (published === undefined) return null;
+	// `mergeSpfRecords` normalises whitespace, so compare against the same form.
+	const existing = published.trim().replace(/\s+/g, ' ');
+	const merged = mergeSpfRecords(published, ours);
+	return merged === existing ? null : { existing, merged };
+}
+
 /**
  * Does this mechanism token AUTHORIZE its match, or merely describe it?
  *
