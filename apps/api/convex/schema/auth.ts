@@ -28,8 +28,8 @@ export const authTables = {
 		// email, most of which the backend composes with no request behind them.
 		//
 		// ABSENT MEANS ENGLISH for those mails. An account mail someone asked for
-		// (password reset, address confirmation, email change, invitation) has a
-		// request and tries its language first; see `auth/mailLocale.ts`.
+		// (password reset, address confirmation, email change, invitation) tries
+		// the language of their request first; see `auth/mailLocale.ts`.
 		locale: v.optional(appLocaleValidator),
 		// Soft-delete fields: when set, the user is considered deleted. Daily cron
 		// hard-deletes after the 30-day retention window (see auth/accountDeletion).

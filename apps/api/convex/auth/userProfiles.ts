@@ -145,9 +145,10 @@ export const setLocale = authedIdentityMutation({
 const LOCALES_OF_LIMIT = 100;
 
 /**
- * The interface language each account chose, for system mail a scheduled
- * action composes per recipient. An account with no profile, or one that
- * never touched the language picker, is left out, which reads as English.
+ * The interface language each account chose, for system mail. An account with
+ * no profile, or one that never touched the language picker, is left out, and
+ * the caller decides what that means: English, or the language of the request
+ * behind the mail (`auth/mailLocale.ts`).
  */
 export const localesOf = internalQuery({
 	args: { authUserIds: v.array(v.string()) },
