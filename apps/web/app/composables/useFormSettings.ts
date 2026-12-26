@@ -327,8 +327,20 @@ export function useFormSettings() {
 			),
 		].sort()
 	);
-	/** The language of the page the embed code is for; undefined leaves it unnamed. */
-	const embedLanguage = ref<string>();
+	const chosenLanguage = ref<string>();
+	/**
+	 * The language of the page the embed code is for; undefined leaves it unnamed.
+	 * Only a language the picker offers counts, and it shows for more than one.
+	 */
+	const embedLanguage = computed({
+		get: () =>
+			emailLanguages.value.length > 1
+				? emailLanguages.value.find((language) => language === chosenLanguage.value)
+				: undefined,
+		set: (language) => {
+			chosenLanguage.value = language;
+		},
+	});
 
 	const getFormUrl = (formId: Id<'formEndpoints'>) => {
 		return `${convexUrl.value}/forms/${formId}`;
