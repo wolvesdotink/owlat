@@ -5,7 +5,6 @@ import { blockEmphasis } from '@owlat/email-renderer';
 import { BRAND_FONTS, type BrandFont } from '@owlat/shared/brandKit';
 import type { PropertyField as PropertyFieldType } from '../../schema/types';
 import type {
-	BlockCondition,
 	BlockRepeat,
 	EditorBlock,
 	Variable,
@@ -28,6 +27,7 @@ import TextField from './fields/TextField.vue';
 import AltTextField from './fields/AltTextField.vue';
 import ColumnWidthsField from './fields/ColumnWidthsField.vue';
 import HiddenColumnsField from './fields/HiddenColumnsField.vue';
+import ConditionField from './fields/ConditionField.vue';
 import ColumnColorField from './fields/ColumnColorField.vue';
 
 // Complex editors
@@ -39,13 +39,6 @@ import GradientEditor from './GradientEditor.vue';
 // Shared UI
 import FieldLabel from '../ui/FieldLabel.vue';
 
-import {
-	type ConditionOperator,
-	conditionOperatorOptions,
-	conditionNeedsValue as operatorNeedsValue,
-	normalizeCondition,
-	DEFAULT_CONDITION_OPERATOR,
-} from '../../utils/blockCondition';
 import { normalizeRepeat, DEFAULT_ITEM_ALIAS } from '../../utils/blockRepeat';
 import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { isHeadingBlock } from '../../utils/blocks';
@@ -96,20 +89,6 @@ function updateArray(value: unknown[], order?: number[]) {
 	emit('update', value);
 }
 
-// Condition editor ----------------------------------------------------------
-const condition = computed(() => (props.value as Partial<BlockCondition> | undefined) ?? {});
-const conditionOperator = computed<ConditionOperator>(
-	() => condition.value.operator ?? DEFAULT_CONDITION_OPERATOR
-);
-/** equals/notEquals/contains compare against a value; exists/notExists do not */
-const conditionNeedsValue = computed(() => operatorNeedsValue(conditionOperator.value));
-
-function updateCondition(patch: Partial<BlockCondition>) {
-	// Always write a COMPLETE condition so the renderer has the operator it switches on.
-	// (Without operator, evaluateCondition() hits `default: return true` and never hides.)
-	emit('update', normalizeCondition(condition.value, patch));
-}
-
 // Repeat editor -------------------------------------------------------------
 const repeat = computed(() => (props.value as Partial<BlockRepeat> | undefined) ?? {});
 
@@ -157,9 +136,6 @@ const fieldOptions = computed(() =>
 const optionHelp = computed(
 	() => props.field.options?.find((option) => option.value === props.value)?.helpText
 );
-const operatorOptions = computed(() =>
-	conditionOperatorOptions.map((option) => ({ ...option, label: label(option.label) }))
-);
 
 const fonts = inject<Ref<readonly BrandFont[]>>(BLOCK_FONTS_KEY, ref(BRAND_FONTS));
 const fontFamilyOptions = computed(() => [
@@ -193,7 +169,11 @@ const compatibilityHint = computed(() => {
 	>
 		<!-- Label: always shown except for fields that carry their own (toggle, column lists) -->
 		<FieldLabel
-			v-if="!['toggle', 'columnWidths', 'hiddenColumns', 'columnColor'].includes(field.type)"
+			v-if="
+				!['toggle', 'columnWidths', 'hiddenColumns', 'columnColor', 'condition'].includes(
+					field.type
+				)
+			"
 			:class="{ 'shrink-0 min-w-0': isInlineLayout }"
 		>
 			{{ fieldLabel }}
@@ -386,28 +366,12 @@ const compatibilityHint = computed(() => {
 			@update="updateArray"
 		/>
 
-		<!-- Condition: show/hide the block based on a variable -->
-		<div v-else-if="field.type === 'condition'" class="flex flex-col gap-[5px]">
-			<TextField
-				:label="t('builder.panel.condition.variable')"
-				:value="condition.variable ?? ''"
-				:placeholder="t('builder.panel.condition.variablePlaceholder')"
-				@update="(v) => updateCondition({ variable: v })"
-			/>
-			<SelectField
-				:label="t('builder.panel.condition.operator')"
-				:value="conditionOperator"
-				:options="operatorOptions"
-				@update="(v) => updateCondition({ operator: v as ConditionOperator })"
-			/>
-			<TextField
-				v-if="conditionNeedsValue"
-				:label="t('builder.panel.condition.value')"
-				:value="condition.value ?? ''"
-				:placeholder="t('builder.panel.condition.valuePlaceholder')"
-				@update="(v) => updateCondition({ value: v })"
-			/>
-		</div>
+		<!-- Condition: show the block only to some -->
+		<ConditionField
+			v-else-if="field.type === 'condition'"
+			:block="block"
+			@update="(value) => emit('update', value)"
+		/>
 
 		<!-- Repeat: clone this block once per item in an array variable -->
 		<div v-else-if="field.type === 'repeat'" class="flex flex-col gap-2">

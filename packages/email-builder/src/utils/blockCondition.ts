@@ -1,4 +1,6 @@
-import type { BlockCondition } from '../types';
+import type { ComputedRef } from 'vue';
+import { CONTACT_CONDITION_VARIABLES, evaluateBlockCondition } from '@owlat/shared/sendRegions';
+import type { BlockCondition, EditorBlock, Variable, VariableType } from '../types';
 
 export type ConditionOperator = BlockCondition['operator'];
 
@@ -10,10 +12,10 @@ const VALUE_OPERATORS: ReadonlySet<ConditionOperator> = new Set([
 ]);
 
 export const conditionOperatorOptions: { label: string; value: ConditionOperator }[] = [
-	{ label: 'Exists', value: 'exists' },
-	{ label: 'Does not exist', value: 'notExists' },
-	{ label: 'Equals', value: 'equals' },
-	{ label: 'Not equals', value: 'notEquals' },
+	{ label: 'Is filled in', value: 'exists' },
+	{ label: 'Is empty', value: 'notExists' },
+	{ label: 'Is exactly', value: 'equals' },
+	{ label: 'Is not', value: 'notEquals' },
 	{ label: 'Contains', value: 'contains' },
 ];
 
@@ -46,4 +48,57 @@ export function normalizeCondition(
 		next.value = merged.value;
 	}
 	return next;
+}
+
+/** What the editor knows about conditions in the email it holds. */
+export interface ConditionContext {
+	/** The variables a condition can ask about. */
+	variables: readonly Variable[];
+	/** Whether a name outside `variables` can be right: a saved block goes into any email. */
+	allowsOther: boolean;
+	/** Whether a send decides the condition of this Block. */
+	isHonoured: (blockId: string) => boolean;
+}
+
+/** The key of the `ConditionContext`; without a provider no Block is offered a condition. */
+export const CONDITION_CONTEXT_KEY = 'conditionContext';
+export type ProvidedConditionContext = ComputedRef<ConditionContext>;
+
+/**
+ * The variables a condition can ask about. A list is none: an empty one counts
+ * as filled in, which nobody would expect.
+ */
+export function conditionVariables(
+	variables: readonly Variable[],
+	variableType: VariableType
+): Variable[] {
+	return variables.filter(({ key, type }) =>
+		variableType === 'data' ? type !== 'array' : CONTACT_CONDITION_VARIABLES.includes(key)
+	);
+}
+
+export const conditionOf = (block: EditorBlock): BlockCondition | undefined =>
+	block.content.condition;
+
+/** Whether the Block shows when the send has no value for the variable. */
+export const showsWithoutValue = (condition: BlockCondition): boolean =>
+	evaluateBlockCondition(condition, {});
+
+const DESCRIPTIONS: Record<ConditionOperator, string> = {
+	exists: 'builder.condition.exists',
+	notExists: 'builder.condition.notExists',
+	equals: 'builder.condition.equals',
+	notEquals: 'builder.condition.notEquals',
+	contains: 'builder.condition.contains',
+};
+
+/** The condition as a sentence, such as "Only if First name is filled in". */
+export function describeCondition(
+	condition: BlockCondition,
+	variables: readonly Variable[],
+	t: (key: string, params?: Record<string, string>) => string
+): string {
+	const { variable, operator, value = '' } = condition;
+	const name = variables.find(({ key }) => key === variable)?.label ?? variable;
+	return t(DESCRIPTIONS[operator] ?? 'builder.condition.other', { variable: name, value });
 }

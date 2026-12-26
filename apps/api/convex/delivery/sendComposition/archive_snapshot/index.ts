@@ -9,14 +9,15 @@
  *
  * Behaviour preserved from pre-deepening (`emails.ts:309`): the placeholder
  * is `{ email: '', firstName: '', lastName: '' }`, so `{{firstName}}`
- * renders as empty and `{{firstName|'friend'}}` renders as `'friend'`.
+ * renders as empty and `{{firstName|'friend'}}` renders as `'friend'`. A Block
+ * with a condition on the contact is decided for a contact without a name.
  *
  * The subject is *not* personalized here: it is stored raw, and
  * `campaigns/archiveQueries.ts` fills it with the same placeholder
  * (`personalizeSubject`) whenever the archive is read.
  */
 
-import { personalize } from '../personalization';
+import { personalizeBody } from '../personalization';
 import type { ArchiveSnapshotComposeInput, ComposerOutput } from '../types';
 
 const ARCHIVE_PLACEHOLDER = {
@@ -26,7 +27,7 @@ const ARCHIVE_PLACEHOLDER = {
 };
 
 export function composeArchiveSnapshot(input: ArchiveSnapshotComposeInput): ComposerOutput {
-	const html = personalize(input.template.htmlContent, ARCHIVE_PLACEHOLDER, {
+	const html = personalizeBody(input.template.htmlContent, ARCHIVE_PLACEHOLDER, {
 		escape: 'html',
 	});
 

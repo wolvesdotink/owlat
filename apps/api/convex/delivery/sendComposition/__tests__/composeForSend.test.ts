@@ -588,6 +588,67 @@ describe('composeForSend — a marketing test preview', () => {
 	});
 });
 
+describe('composeForSend — a conditional block of a marketing email', () => {
+	const blocks = [
+		{
+			id: 'known',
+			type: 'text',
+			content: {
+				html: '<p>Welcome back, {{firstName}}</p>',
+				condition: { variable: 'firstName', operator: 'exists' },
+			},
+		},
+		{
+			id: 'unknown',
+			type: 'text',
+			content: {
+				html: '<p>Tell us your name</p>',
+				condition: { variable: 'firstName', operator: 'notExists' },
+			},
+		},
+		{
+			id: 'link',
+			type: 'text',
+			content: {
+				html: '<p>Only with a link</p>',
+				condition: { variable: 'unsubscribe_link', operator: 'exists' },
+			},
+		},
+		{ id: 'all', type: 'text', content: { html: '<p>News</p>' } },
+	] as unknown as Parameters<typeof renderEmailHtml>[0];
+	const options = { sendTimeBlockLogic: true };
+	const template = {
+		subject: 'News',
+		htmlContent: renderEmailHtml(blocks, options),
+		plainTextContent: renderPlainText(blocks, options),
+	};
+	const named = { email: 'ada@example.com', firstName: 'Ada' };
+	const nameless = { email: 'x@example.com', firstName: '' };
+	const unsubscribeUrl = 'https://app.example.com/unsubscribe?token=t';
+
+	it.each([
+		['campaign', named, { kind: 'campaign', template, contactInfo: named, unsubscribeUrl }],
+		['campaign', nameless, { kind: 'campaign', template, contactInfo: nameless, unsubscribeUrl }],
+		['automation', named, { kind: 'automation', template, contactInfo: named }],
+		['automation', nameless, { kind: 'automation', template, contactInfo: nameless }],
+		['test', named, { kind: 'test', template, sampleContact: named }],
+		['archive copy', nameless, { kind: 'archive_snapshot', template }],
+	] as [string, typeof named, Parameters<typeof composeForSend>[0]][])(
+		'%s: html and text show what fits %o',
+		(_kind, contact, input) => {
+			const composed = composeForSend(input);
+			for (const body of [composed.html, composed.text]) {
+				expect(body).toContain('News');
+				expect(body.includes('Welcome back, Ada')).toBe(contact.firstName !== '');
+				expect(body.includes('Tell us your name')).toBe(contact.firstName === '');
+				// A link the send adds is no fact about the contact.
+				expect(body).not.toContain('Only with a link');
+				expect(body).not.toContain('owlat:');
+			}
+		}
+	);
+});
+
 describe('composeForSend — {{unsubscribe_link}}', () => {
 	const contactInfo = { contactId: CONTACT_ID, email: 'jane@example.com', firstName: 'Jane' };
 	const template = {

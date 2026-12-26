@@ -16404,7 +16404,7 @@
 				"type": "object",
 				"properties": {
 					"kind": {
-						"description": "transactional (the default) renders as a transactional email: variables are data variables, and conditions and repeats are resolved per send. template renders as a marketing template, whose variables are contact fields and whose conditions are decided on save.",
+						"description": "transactional (the default) renders as a transactional email: variables are data variables, and conditions and repeats are resolved per send. template renders as a marketing template, whose variables are contact fields and whose conditions read the email, firstName and lastName of each contact.",
 						"type": "string",
 						"enum": ["transactional", "template"]
 					},

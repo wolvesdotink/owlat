@@ -137,6 +137,8 @@ export function useBuilderPreview({
 		previewPlainText: preview.plainText,
 		previewPlainTextSource: preview.plainTextSource,
 		previewPlainTextFooter: preview.plainTextFooter,
+		previewLeftOutBlocks: preview.leftOutBlocks,
+		previewShowsEveryBlock: preview.showsEveryBlock,
 		previewRenderWarnings: preview.renderWarnings,
 		previewEmailAnalysis: preview.emailAnalysis,
 		previewHealthScore: preview.healthScore,

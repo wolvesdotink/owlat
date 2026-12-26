@@ -54,9 +54,7 @@ export async function insertShareLink(ctx: MutationCtx, args: ShareLinkTarget, c
 		if (!email.htmlContent) {
 			throwInvalidState('Email must be saved at least once before sharing');
 		}
-		// A share shows the email as written: every conditional and repeated
-		// Block once, without the region markers a send resolves.
-		htmlContent = stripSendRegionMarkers(email.htmlContent);
+		htmlContent = email.htmlContent;
 		rendererVersion = email.rendererVersion;
 		subject = email.subject;
 		previewText = email.previewText;
@@ -71,7 +69,9 @@ export async function insertShareLink(ctx: MutationCtx, args: ShareLinkTarget, c
 		emailTemplateId: args.emailTemplateId,
 		transactionalEmailId: args.transactionalEmailId,
 		token,
-		htmlContent,
+		// A share shows the email as written: every conditional and repeated
+		// Block once, without the region markers a send resolves.
+		htmlContent: stripSendRegionMarkers(htmlContent),
 		rendererVersion: rendererVersion ?? UNSTAMPED_RENDERER_VERSION,
 		subject,
 		previewText,

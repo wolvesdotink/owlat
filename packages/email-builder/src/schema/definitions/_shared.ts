@@ -93,6 +93,14 @@ export const responsiveGroup: PropertyGroup = {
 	],
 };
 
+/** Offered by the toolbar on a Block a send decides about, whatever its type. */
+export const conditionGroup: PropertyGroup = {
+	label: 'Show Only If',
+	icon: 'Filter',
+	collapsed: true,
+	fields: [{ key: 'condition', label: 'Show Only If', type: 'condition' }],
+};
+
 // ---------------------------------------------------------------------------
 // Helper to compose shared groups for common block patterns
 // ---------------------------------------------------------------------------

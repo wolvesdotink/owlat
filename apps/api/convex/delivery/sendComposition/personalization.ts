@@ -176,10 +176,10 @@ function regionFill(
 }
 
 /**
- * `personalize` for a body that may carry the region markers of a transactional
- * email's conditions and repeats (`@owlat/shared/sendRegions`): each region is
- * kept, dropped or repeated against `regionVariables` (the request's data, by
- * default the variables themselves), and no marker reaches the output. A body
+ * `personalize` for a body that may carry the region markers of an email's
+ * conditions and repeats (`@owlat/shared/sendRegions`): each region is kept,
+ * dropped or repeated against `regionVariables` (the request's data or the
+ * contact, by default the variables themselves), and no marker reaches the output. A body
  * without markers is personalized exactly as `personalize` does. A text body
  * with markers is trimmed, because a dropped region at either end leaves its
  * blank line behind.

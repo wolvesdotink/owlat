@@ -139,6 +139,36 @@ describe('usePreview', () => {
 		expect(preview.generatedHtml.value).toContain('code Coupon code');
 	});
 
+	it('decides a condition by the sample contact, says what is missing and can show it', async () => {
+		const { canvasBlocks, preview, renderOptions } = setup();
+		const conditional = (id: string, html: string, operator: 'exists' | 'notExists') => {
+			const block = textBlock(id, html);
+			block.content.condition = { variable: 'firstName', operator };
+			return block;
+		};
+		canvasBlocks.value = [
+			conditional('named', 'Welcome back, {{firstName}}', 'exists'),
+			conditional('nameless', 'Tell us your name', 'notExists'),
+		];
+		preview.togglePreviewMode();
+		expect(preview.generatedHtml.value).toContain('Welcome back, Alex');
+		expect(preview.generatedHtml.value).not.toContain('Tell us your name');
+		expect(preview.plainText.value).toBe('Welcome back, Alex');
+		expect(preview.leftOutBlocks.value).toBe(1);
+
+		preview.showsEveryBlock.value = true;
+		await nextTick();
+		expect(preview.generatedHtml.value).toContain('Tell us your name');
+		expect(preview.plainText.value).toBe('Welcome back, Alex\n\nTell us your name');
+		// Still counted, so there is a way back to what is sent.
+		expect(preview.leftOutBlocks.value).toBe(1);
+
+		preview.showsEveryBlock.value = false;
+		renderOptions.value = { variableValues: { firstName: 'Kim' } };
+		await nextTick();
+		expect(preview.generatedHtml.value).toContain('Welcome back, Kim');
+	});
+
 	it("shows the branch a condition's example selects and a repeat's example rows", async () => {
 		const conditional = (
 			id: string,

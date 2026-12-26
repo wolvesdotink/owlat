@@ -13,16 +13,19 @@
  * slots both `List-Unsubscribe` and `List-Unsubscribe-Post` into the headers.
  */
 
-import { automationVariables, personalize } from '../personalization';
+import { automationVariables, personalize, personalizeBody } from '../personalization';
 import type { AutomationComposeInput, ComposerOutput } from '../types';
 
 export function composeAutomation(input: AutomationComposeInput): ComposerOutput {
 	const subject = personalize(input.template.subject, input.contactInfo, {
 		escape: 'header',
 	});
-	const html = personalize(input.template.htmlContent, automationVariables(input.contactInfo), {
-		escape: 'html',
-	});
+	const html = personalizeBody(
+		input.template.htmlContent,
+		automationVariables(input.contactInfo),
+		{ escape: 'html' },
+		input.contactInfo
+	);
 
 	// RFC 3834 §5: automation-step mail is machine-generated, so stamp
 	// Auto-Submitted: auto-generated. Receiving auto-responders (incl.

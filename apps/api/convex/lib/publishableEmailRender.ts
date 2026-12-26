@@ -75,10 +75,9 @@ export function organizationRenderSettings(
 }
 
 /**
- * The options that render the HTML a row stores. A transactional email's
- * conditions and repeats depend on the data each request sends, so they stay in
- * the stored body as regions the send resolves (`@owlat/shared/sendRegions`). A
- * template's are decided by the render.
+ * The options that render the HTML a row stores. Conditions and repeats depend
+ * on the recipient or on the data of the request, so they stay in the stored
+ * body as regions each send resolves (`@owlat/shared/sendRegions`).
  */
 export function storedRenderOptions(
 	blocks: readonly BlockTreeNode[],
@@ -89,7 +88,7 @@ export function storedRenderOptions(
 	return buildRenderOptions(email, organizationRenderSettings(theme), {
 		...extras,
 		fontUrls: emailFontUrls(blocks, theme),
-		sendTimeBlockLogic: email.variableType === 'data',
+		sendTimeBlockLogic: true,
 	});
 }
 

@@ -962,6 +962,41 @@ describe('a transactional email', () => {
 	});
 });
 
+describe('blocks with a condition', () => {
+	const html = doc(ADDRESS);
+	const when = (id: string, variable: string, operator: string, value?: string) =>
+		text(id, id, { condition: { variable, operator, ...(value ? { value } : {}) } });
+	const conditions = (blocks: EditorBlock[], more: Partial<PresendInput> = {}) =>
+		find(run(html, { blocks, ...more }), 'conditions');
+
+	it('are only mentioned where there are any', () => {
+		expect(run(html, { blocks: [text('a', 'A')] }).some(({ id }) => id === 'conditions')).toBe(
+			false
+		);
+		const check = conditions([text('a', 'A'), when('b', 'firstName', 'exists')]);
+		expect(check.status).toBe('pass');
+		expect(words(check.summary)).toContain('1 block is shown only to some');
+	});
+
+	it('are flagged when a campaign does not have the value', () => {
+		const blocks = [text('a', 'A'), when('b', 'company', 'exists')];
+		const check = conditions(blocks);
+		expect(check).toMatchObject({ status: 'warning', items: [{ label: 'company', blockId: 'b' }] });
+		expect(words(check.items[0]!.reason)).toContain('counts as missing');
+		// A transactional request may send any value.
+		expect(conditions(blocks, { transactional: { showUnsubscribe: false } }).status).toBe('pass');
+	});
+
+	it('are flagged when someone can get an email without content', () => {
+		const known = when('a', 'firstName', 'exists');
+		expect(words(conditions([known]).summary)).toContain('without content');
+		expect(conditions([known, when('b', 'firstName', 'notExists')]).status).toBe('pass');
+		const ada = when('c', 'firstName', 'equals', 'Ada');
+		expect(conditions([ada, when('d', 'firstName', 'notEquals', 'Ada')]).status).toBe('pass');
+		expect(conditions([ada, when('e', 'firstName', 'notEquals', 'Bob')]).status).toBe('warning');
+	});
+});
+
 describe('sending and the summary', () => {
 	it('shows the refusal the send already makes as the one blocking item', () => {
 		const blocked = find(run(doc(ADDRESS), { blockedReason: 'Domain not verified' }), 'sending');

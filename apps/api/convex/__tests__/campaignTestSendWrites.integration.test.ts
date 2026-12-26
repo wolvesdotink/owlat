@@ -603,6 +603,30 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 		expect(sent.htmlContent).toContain('Your true order');
 	});
 
+	it('a marketing email decides its conditions by the sample contact', async () => {
+		const { t } = await setup();
+		const sent = await queuedTemplate(() =>
+			t.action(api.campaigns.testSend.sendTestEmailFromTemplate, {
+				...from,
+				content: JSON.stringify([
+					textBlock('known', '<p>Welcome back</p>', {
+						condition: { variable: 'firstName', operator: 'exists' },
+					}),
+					textBlock('ada', '<p>Only for Ada</p>', {
+						condition: { variable: 'firstName', operator: 'equals', value: 'Ada' },
+					}),
+				]),
+				subject: 'News',
+				sampleData: { firstName: 'Sam' },
+			})
+		);
+		for (const body of [sent.htmlContent, sent.plainTextContent]) {
+			expect(body).toContain('Welcome back');
+			expect(body).not.toContain('Only for Ada');
+			expect(body).not.toContain('owlat:');
+		}
+	});
+
 	it("sends the author's own text body when the editor has one", async () => {
 		const { t } = await setup();
 		const sent = await queuedTemplate(() =>

@@ -203,7 +203,13 @@
 				"removeVariable": "Remove {name}",
 				"removeVariableIndex": "Remove variable {index}"
 			},
-			"generating": "Generating preview..."
+			"generating": "Generating preview...",
+			"conditions": {
+				"leftOut": "{count} block is left out, because the preview's values don't meet its condition. | {count} blocks are left out, because the preview's values don't meet their conditions.",
+				"all": "Every block is shown, whatever its condition says.",
+				"showAll": "Show every block",
+				"showSent": "Show what is sent"
+			}
 		},
 		"shortcuts": {
 			"title": "Keyboard Shortcuts"
@@ -365,13 +371,6 @@
 		},
 		"panel": {
 			"fontDefault": "Default",
-			"condition": {
-				"variable": "Condition variable",
-				"variablePlaceholder": "Variable name",
-				"operator": "Condition operator",
-				"value": "Condition value",
-				"valuePlaceholder": "Value"
-			},
 			"repeat": {
 				"arrayVariable": "Array variable",
 				"variable": "Repeat over variable",
@@ -795,10 +794,6 @@
 			"general": "General",
 			"blocks": "Blocks",
 			"editing": "Editing",
-			"exists": "Exists",
-			"doesNotExist": "Does not exist",
-			"equals": "Equals",
-			"notEquals": "Not equals",
 			"contains": "Contains",
 			"tabletLandscape": "Tablet Landscape",
 			"tabletPortrait": "Tablet Portrait",
@@ -830,7 +825,34 @@
 			"thePictureMayFillTheWholeAreaInstead": "The picture may fill the whole area instead",
 			"thePositionHasNoEffectThePictureFillsTheWholeArea": "The position has no effect, the picture fills the whole area",
 			"thePictureIsShownWithoutTheOverlayCheckThatTheTextIsReadableOnBoth": "The picture is shown without the overlay. Check that the text is readable on both.",
-			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Only some mail apps on iPhones can scroll a table. The others squeeze it to fit the screen. Stack works in more apps."
+			"onlySomeMailAppsOnIPhonesCanScrollATableTheOthersSqueezeItToFitTheScreenStackWorksInMoreApps": "Only some mail apps on iPhones can scroll a table. The others squeeze it to fit the screen. Stack works in more apps.",
+			"showOnlyIf": "Show Only If",
+			"isFilledIn": "Is filled in",
+			"isEmpty": "Is empty",
+			"isExactly": "Is exactly",
+			"isNot": "Is not"
+		},
+		"condition": {
+			"exists": "Only if {variable} is filled in",
+			"notExists": "Only if {variable} is empty",
+			"equals": "Only if {variable} is exactly \"{value}\"",
+			"notEquals": "Only if {variable} is not \"{value}\"",
+			"contains": "Only if {variable} contains \"{value}\"",
+			"other": "Depends on {variable}",
+			"always": "Always shown",
+			"variable": "Value",
+			"otherVariable": "Another value...",
+			"variableName": "Name of the value",
+			"operator": "Condition",
+			"value": "Compare with",
+			"booleanValue": "true or false",
+			"caseCounts": "Upper and lower case count.",
+			"missingHides": "If {variable} is missing or empty, this block is left out.",
+			"missingShows": "If {variable} is missing or empty, this block is shown.",
+			"unknown": "This email does not know \"{variable}\", so it counts as missing for everyone.",
+			"noVariables": "This email has no values a condition can ask about. Create a variable first.",
+			"ignoredHere": "A condition does not work here. It only works on blocks that sit directly in an email or a saved block.",
+			"remove": "Always show this block"
 		}
 	}
 }

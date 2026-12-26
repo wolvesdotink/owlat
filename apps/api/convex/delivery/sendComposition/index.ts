@@ -103,12 +103,10 @@ export function composeForSend(input: ComposeInput): ComposeOutput {
 	// The footer `transformHtml` appends to the html is appended here too, so a
 	// reader of the text part has the same visible opt-out.
 	const stored = input.template.plainTextContent?.trim();
-	// A transactional text body resolves its conditions and repeats the way
-	// its html does; no other kind stores region markers.
+	// The text body resolves its conditions and repeats against the values the
+	// html does: the recipient's, without the link the send adds.
 	const body = stored
-		? input.kind === 'transactional'
-			? personalizeBody(stored, bodyVariablesFor(input), { escape: 'plain' }, variablesFor(input))
-			: personalize(stored, bodyVariablesFor(input), { escape: 'plain' })
+		? personalizeBody(stored, bodyVariablesFor(input), { escape: 'plain' }, variablesFor(input))
 		: htmlTextPart(composed.html);
 	const config = composed.transformConfig;
 	const text =
