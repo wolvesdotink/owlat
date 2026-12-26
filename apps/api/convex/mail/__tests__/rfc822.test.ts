@@ -11,7 +11,7 @@
  *       transport envelope only, never the message headers (RFC 5322 §3.6.3).
  *   The Message-ID generator (`buildMessageId`) is the same function
  *   `outbound.ts` calls at dispatch time: `domain = fromAddress.split('@')[1]`,
- *   then the id is passed straight into `buildRfc822`.
+ *   then the id is passed straight into `composeDraft`.
  *
  * PR-49 — MIME wire-correctness:
  *   Regression guard for the gap where the postbox .eml builder hardcoded
@@ -27,7 +27,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { renderEmailHtml } from '@owlat/email-renderer';
-import { buildRfc822, buildMessageId, type DraftRow } from '../rfc822';
+import { buildMessageId, parseMessage } from '@owlat/mail-message';
+import { composeDraft, type DraftRow } from '../rfc822';
 
 function makeDraft(overrides: Partial<DraftRow> = {}): DraftRow {
 	return {
@@ -80,19 +81,13 @@ function decodeRfc2047(value: string): string {
 	return out;
 }
 
-describe('buildRfc822 — Message-ID (RFC 5322 §3.6.4)', () => {
+describe('composeDraft — Message-ID (RFC 5322 §3.6.4)', () => {
 	it('emits exactly one Message-ID header, domain-scoped to the From address', () => {
 		const fromAddress = 'alice@acme.test';
 		const domain = fromAddress.split('@')[1]!;
 		const rfc822MessageId = buildMessageId(domain);
 
-		const { raw } = buildRfc822(
-			makeDraft({ fromAddress }),
-			[],
-			rfc822MessageId,
-			undefined,
-			undefined
-		);
+		const raw = composeDraft(makeDraft({ fromAddress }), [], { messageId: rfc822MessageId });
 		const eml = raw.toString('utf-8');
 
 		// Anchored at the very start of the message: `Message-ID` is the first
@@ -106,17 +101,15 @@ describe('buildRfc822 — Message-ID (RFC 5322 §3.6.4)', () => {
 	});
 });
 
-describe('buildRfc822 — To / Bcc (RFC 5322 §3.6.3)', () => {
+describe('composeDraft — To / Bcc (RFC 5322 §3.6.3)', () => {
 	it('renders a non-empty To header and never leaks Bcc into the header block', () => {
-		const { raw } = buildRfc822(
+		const raw = composeDraft(
 			makeDraft({
 				toAddresses: ['a@x.test'],
 				bccAddresses: ['secret@y.test'],
 			}),
 			[],
-			'<id@acme.test>',
-			undefined,
-			undefined
+			{ messageId: '<id@acme.test>' }
 		);
 		const headers = headerBlock(raw);
 
@@ -130,7 +123,7 @@ describe('buildRfc822 — To / Bcc (RFC 5322 §3.6.3)', () => {
 	});
 });
 
-describe('buildRfc822 line wrapping (RFC 5322 §2.1.1)', () => {
+describe('composeDraft line wrapping (RFC 5322 §2.1.1)', () => {
 	it('wraps a 3000+ char renderEmailHtml body so every CRLF line is <=998 octets with no bare LF/CR', () => {
 		// renderEmailHtml emits the whole body on a single line — a long body is
 		// thousands of octets wide before encoding.
@@ -144,13 +137,9 @@ describe('buildRfc822 line wrapping (RFC 5322 §2.1.1)', () => {
 			998
 		);
 
-		const { raw } = buildRfc822(
-			makeDraft({ bodyHtml: html, bodyText: undefined }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
+		const raw = composeDraft(makeDraft({ bodyHtml: html, bodyText: undefined }), [], {
+			messageId: '<id@owlat.test>',
+		});
 		const eml = raw.toString('utf-8');
 
 		// No bare LF or CR — every newline is a CRLF pair.
@@ -168,32 +157,22 @@ describe('buildRfc822 line wrapping (RFC 5322 §2.1.1)', () => {
 		const html = renderEmailHtml([
 			{ id: 'b', type: 'text', content: { html: `<p>${longBody}</p>` } } as never,
 		]);
-		const { raw } = buildRfc822(
-			makeDraft({ bodyHtml: html, bodyText: undefined }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
+		const raw = composeDraft(makeDraft({ bodyHtml: html, bodyText: undefined }), [], {
+			messageId: '<id@owlat.test>',
+		});
 		const eml = raw.toString('utf-8');
 		expect(eml).not.toContain('Content-Transfer-Encoding: 8bit');
 	});
 });
 
-describe('buildRfc822 line length for a huge ASCII subject (RFC 5322 §2.1.1)', () => {
+describe('composeDraft line length for a huge ASCII subject (RFC 5322 §2.1.1)', () => {
 	it('keeps every line <=998 octets even with a 2000-char ASCII subject', () => {
 		// A whitespace-free 2000-char ASCII subject can't fold on folding white
 		// space, so the builder must route it through encoded-word folding to keep
 		// the rendered Subject line (and every physical line) within the 998-octet
 		// hard limit — including the Subject line itself.
 		const subject = 'x'.repeat(2000);
-		const { raw } = buildRfc822(
-			makeDraft({ subject }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
+		const raw = composeDraft(makeDraft({ subject }), [], { messageId: '<id@owlat.test>' });
 		const eml = raw.toString('utf-8');
 		// No bare CR/LF — every newline is a CRLF pair.
 		expect(eml).not.toMatch(/\r(?!\n)/);
@@ -215,10 +194,10 @@ describe('buildRfc822 line length for a huge ASCII subject (RFC 5322 §2.1.1)', 
 	});
 });
 
-describe('buildRfc822 Date header (RFC 5322 §3.3)', () => {
+describe('composeDraft Date header (RFC 5322 §3.3)', () => {
 	it('emits a numeric +0000 zone (not the obsolete GMT) and round-trips within 2s', () => {
 		const before = Date.now();
-		const { raw } = buildRfc822(makeDraft(), [], '<id@owlat.test>', undefined, undefined);
+		const raw = composeDraft(makeDraft(), [], { messageId: '<id@owlat.test>' });
 		const after = Date.now();
 		const headers = headerBlock(raw);
 
@@ -238,19 +217,47 @@ describe('buildRfc822 Date header (RFC 5322 §3.3)', () => {
 	});
 });
 
-describe('buildRfc822 — read receipt request (RFC 8098)', () => {
+describe('composeDraft — read receipt request (RFC 8098)', () => {
 	it('names the From address in Disposition-Notification-To only when the draft asks', () => {
-		const asked = buildRfc822(
-			makeDraft({ isReadReceiptRequested: true }),
-			[],
-			'<id@owlat.test>',
-			undefined,
-			undefined
-		);
-		expect(headerBlock(asked.raw)).toContain(
-			'\r\nDisposition-Notification-To: sender@owlat.test\r\n'
-		);
-		const plain = buildRfc822(makeDraft(), [], '<id@owlat.test>', undefined, undefined);
-		expect(headerBlock(plain.raw)).not.toContain('Disposition-Notification-To');
+		const asked = composeDraft(makeDraft({ isReadReceiptRequested: true }), [], {
+			messageId: '<id@owlat.test>',
+		});
+		expect(headerBlock(asked)).toContain('\r\nDisposition-Notification-To: sender@owlat.test\r\n');
+		const plain = composeDraft(makeDraft(), [], { messageId: '<id@owlat.test>' });
+		expect(headerBlock(plain)).not.toContain('Disposition-Notification-To');
+	});
+});
+
+describe('composeDraft — bodies and headers of a reply', () => {
+	it('sends a draft without HTML as plain text', () => {
+		const raw = composeDraft(makeDraft({ bodyHtml: '', bodyText: 'a < b' }), [], {
+			messageId: '<id@owlat.test>',
+		});
+		const parsed = parseMessage(raw);
+		expect(parsed.text?.trim()).toBe('a < b');
+		expect(parsed.html).toBe(false);
+	});
+
+	it('names a draft without a subject, and carries the thread and the Cc', () => {
+		const raw = composeDraft(makeDraft({ subject: '', ccAddresses: ['cc@example.com'] }), [], {
+			messageId: '<id@owlat.test>',
+			inReplyTo: '<parent@example.com>',
+			references: '<root@example.com> <parent@example.com>',
+		});
+		const headers = headerBlock(raw);
+		expect(headers).toContain('\r\nSubject: (no subject)\r\n');
+		expect(headers).toContain('\r\nCc: cc@example.com\r\n');
+		expect(headers).toContain('\r\nIn-Reply-To: <parent@example.com>\r\n');
+		expect(headers).toContain('\r\nReferences: <root@example.com> <parent@example.com>\r\n');
+	});
+
+	it.each([
+		['Bcc', { bccAddresses: ['jörg@example.com'] }],
+		['To', { toAddresses: ['jörg@example.com'] }],
+	])('keeps the subject encoded beside a UTF-8 address in %s', (_field, recipients) => {
+		const raw = composeDraft(makeDraft({ subject: 'Grüße', ...recipients }), [], {
+			messageId: '<id@owlat.test>',
+		});
+		expect(headerBlock(raw)).toContain('\r\nSubject: =?UTF-8?B?R3LDvMOfZQ==?=\r\n');
 	});
 });

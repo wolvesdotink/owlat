@@ -1,8 +1,8 @@
 /**
- * Pure MIME entity construction — the RFC 2045/2046/2387 building blocks shared
- * by `buildRfc822` (legacy) and `composeMessage`. No `ctx`, db, network, or
- * `await`; deterministic w.r.t. its inputs (boundary allocation is the caller's
- * concern via the injected `nextBoundary`).
+ * Pure MIME entity construction — the RFC 2045/2046/2387 building blocks of
+ * `composeMessage`. No `ctx`, db, network, or `await`; deterministic w.r.t. its
+ * inputs (boundary allocation is the caller's concern via the injected
+ * `nextBoundary`).
  */
 
 import { encodeTextBody } from './encoding';
@@ -182,59 +182,43 @@ export interface BodyParams {
 	inlineParts: ComposeAttachment[];
 	fileParts: ComposeAttachment[];
 	nextBoundary: () => string;
-	/**
-	 * Legacy shape kept for `buildRfc822`'s not-yet-cut-over call sites: the
-	 * `related` wraps the WHOLE alternative. nodemailer (and `composeMessage`)
-	 * instead nest `related` inside the alternative, wrapping only the html leaf.
-	 */
-	legacyRelatedNesting: boolean;
 	/** Content-Type media for a single (non-multipart) body. */
 	singlePartContentType: 'text/html' | 'text/plain';
 }
 
 /**
- * Build the message "content" entity — the body plus its attachments — shared by
- * `buildRfc822` and `composeMessage`, collapsing each MIME layer that is
- * unneeded. The nodemailer-parity shape is
- * `mixed(alternative(plain, related(html, inline)), files)`: the
- * `related` sits as the LAST alternative child and wraps only the html leaf +
- * its inline cid: parts. `legacyRelatedNesting` restores the older shape where
- * `related` wraps the whole alternative.
+ * Build the message "content" entity: the body plus its attachments, collapsing
+ * each MIME layer that is unneeded. The full shape is
+ * `mixed(alternative(plain, related(html, inline)), files)`: the `related` sits
+ * as the LAST alternative child and wraps only the html leaf + its inline cid:
+ * parts.
  *
  * RFC 2046: an alternative reader picks the LAST part it can render, so
  * text/plain comes before text/html.
  */
 export function assembleBody(p: BodyParams): MimeEntity {
-	// RFC 2387: `type` names the media type of the part the related images belong to.
-	const relatedWrap = (
-		inner: MimeEntity,
-		type: 'text/html' | 'multipart/alternative' = 'text/html'
-	): MimeEntity => {
+	const withInlineParts = (entity: MimeEntity): MimeEntity => {
+		if (p.inlineParts.length === 0) return entity;
 		const b = p.nextBoundary();
-		return multipart(b, `Content-Type: multipart/related; type="${type}"; boundary="${b}"`, [
-			inner,
+		// RFC 2387: `type` names the media type of the part the related images belong to.
+		return multipart(b, `Content-Type: multipart/related; type="text/html"; boundary="${b}"`, [
+			entity,
 			...p.inlineParts.map(attachmentEntity),
 		]);
 	};
 
 	let content: MimeEntity;
 	if (p.useMultipartAlt) {
-		const htmlPart = textEntity('text/html', p.html);
-		const htmlSlot =
-			!p.legacyRelatedNesting && p.inlineParts.length > 0 ? relatedWrap(htmlPart) : htmlPart;
+		const htmlPart = withInlineParts(textEntity('text/html', p.html));
 		const altB = p.nextBoundary();
 		content = multipart(altB, `Content-Type: multipart/alternative; boundary="${altB}"`, [
 			textEntity('text/plain', p.text),
-			htmlSlot,
+			htmlPart,
 		]);
-		if (p.legacyRelatedNesting && p.inlineParts.length > 0) {
-			content = relatedWrap(content, 'multipart/alternative');
-		}
 	} else {
 		// Single part: text/html or text/plain. CRLF-normalize and pick a CTE that
 		// keeps every line <=998 octets and never emits 8bit (RFC 5322, RFC 6152).
-		content = textEntity(p.singlePartContentType, p.html || p.text);
-		if (p.inlineParts.length > 0) content = relatedWrap(content);
+		content = withInlineParts(textEntity(p.singlePartContentType, p.html || p.text));
 	}
 
 	if (p.fileParts.length > 0) {

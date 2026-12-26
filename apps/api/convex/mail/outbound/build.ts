@@ -16,7 +16,8 @@ import { internal } from '../../_generated/api';
 import { logError } from '../../lib/runtimeLog';
 import { renderOutgoingBodies, threadingHeaders } from './derive';
 import { getMtaConfig, scanAttachmentBytes } from '../mtaClient';
-import { buildMessageId, buildRfc822, type DraftRow } from '../rfc822';
+import { buildMessageId } from '@owlat/mail-message';
+import { composeDraft, type DraftRow } from '../rfc822';
 import { rewriteInlineImageCids, isInlineImageReferenced } from '@owlat/shared/inlineImages';
 import {
 	decideSeal,
@@ -205,13 +206,11 @@ export async function buildOutboundMime(
 	draft.bodyHtml = rendered.html;
 	draft.bodyText = rendered.text;
 
-	const { raw } = buildRfc822(
-		draft,
-		attachments,
-		rfc822MessageId,
-		inReplyToHeaderValue,
-		referencesHeaderValue
-	);
+	const raw = composeDraft(draft, attachments, {
+		messageId: rfc822MessageId,
+		inReplyTo: inReplyToHeaderValue,
+		references: referencesHeaderValue,
+	});
 
 	return { raw, rfc822MessageId, inReplyToHeaderValue, referencesHeaderValue };
 }

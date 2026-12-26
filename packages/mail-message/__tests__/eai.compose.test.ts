@@ -22,7 +22,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { simpleParser } from 'mailparser';
 import { dkimVerify } from 'mailauth';
 
-import { buildRfc822, composeMessage, type ComposeMessageInput } from '../src/compose/compose';
+import { composeMessage, type ComposeMessageInput } from '../src/compose/compose';
 import { buildMessageId } from '../src/compose/messageId';
 import { signMessage, type DkimSigningKey } from '../src/compose/dkim';
 
@@ -265,21 +265,14 @@ describe('a message without an internationalized mailbox has an ASCII header', (
 	});
 
 	it('writes the read receipt address in punycode', () => {
-		const { raw } = buildRfc822(
-			{
-				fromAddress: 'a@münchen.example',
-				toAddresses: ['b@example.com'],
-				ccAddresses: [],
-				bccAddresses: [],
-				subject: 's',
-				bodyHtml: '<p>x</p>',
-				dispositionNotificationTo: 'a@münchen.example',
-			},
-			[],
-			'<1@example.com>',
-			'<ü@example.com>',
-			undefined
-		);
+		const { raw } = composeMessage({
+			from: 'a@münchen.example',
+			to: ['b@example.com'],
+			subject: 's',
+			html: '<p>x</p>',
+			dispositionNotificationTo: 'a@münchen.example',
+			inReplyTo: '<ü@example.com>',
+		});
 		expect(headerValue(raw, 'Disposition-Notification-To')).toBe('a@xn--mnchen-3ya.example');
 		expect(headerBlock(raw)).not.toContain('In-Reply-To');
 	});

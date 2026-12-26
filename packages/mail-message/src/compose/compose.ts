@@ -1,14 +1,9 @@
 /**
  * Pure RFC 5322 / RFC 2045 message construction.
  *
- * `buildRfc822` takes plain data (a neutral `ComposeInput` plus decoded
- * attachment bytes) and returns the exact `.eml` bytes that get stored and
- * shipped to the MTA — no `ctx`, db, network, or `await`. Deterministic w.r.t.
- * its inputs; the only impurities live in `encoding.randomBoundary` and the
- * caller-supplied `Message-ID` / `Date`.
- *
- * Storage fetching, DraftRow mapping, and transport orchestration live in the
- * Convex adapter (`apps/api/convex/mail/rfc822.ts`) and `outbound.ts`.
+ * `composeMessage` takes plain data and returns the exact `.eml` bytes that get
+ * stored and shipped: no `ctx`, db, network, or `await`. Deterministic w.r.t.
+ * its inputs, except for a boundary, `Date` or `Message-ID` the caller leaves out.
  */
 
 import { encodeAddressHeader, encodeHeaderValue, escapeHeader, foldMsgIdList } from './headers';
@@ -19,89 +14,6 @@ import { assembleBody, type ComposeAttachment, type MimeEntity } from './mime';
 import { htmlToPlainText } from '../text/htmlToPlainText';
 
 export type { ComposeAttachment } from './mime';
-
-/**
- * The neutral shape the composer reads. The Convex adapter maps its `DraftRow`
- * onto this so the composer never depends on Convex types.
- */
-export interface ComposeInput {
-	fromAddress: string;
-	toAddresses: string[];
-	ccAddresses: string[];
-	bccAddresses: string[];
-	subject: string;
-	bodyHtml: string;
-	bodyText?: string;
-	/**
-	 * Asks the recipient's client for a read receipt (RFC 8098): the address
-	 * the receipt goes to, normally the sender's own.
-	 */
-	dispositionNotificationTo?: string;
-}
-
-export function buildRfc822(
-	input: ComposeInput,
-	attachments: ComposeAttachment[],
-	rfc822MessageId: string,
-	inReplyToHeaderValue: string | undefined,
-	referencesHeaderValue: string | undefined
-): { raw: Buffer; size: number } {
-	const headers: string[] = [];
-	headers.push(`Message-ID: ${rfc822MessageId}`);
-	// RFC 5322 §3.3 date-time uses a numeric `zone` (`+0000`). `toUTCString()`
-	// emits the obsolete `GMT` form (RFC 5322 §4.3 obs-zone), so rewrite the
-	// trailing zone to the canonical `+0000`.
-	headers.push(`Date: ${new Date().toUTCString().replace(/GMT$/, '+0000')}`);
-	// An address with a non-ASCII local part has no ASCII form, so it goes out as
-	// UTF-8 to every recipient. The SMTP client sends such a header only to a server
-	// that offers SMTPUTF8, also to a recipient beside it whose address is ASCII.
-	headers.push(`From: ${encodeAddressHeader([idnNormalizeAddress(input.fromAddress)])}`);
-	const to = encodeAddressHeader(input.toAddresses.map(idnNormalizeAddress));
-	const cc = encodeAddressHeader(input.ccAddresses.map(idnNormalizeAddress));
-	// RFC 5322 has no empty `To:`. A message to Bcc recipients only says so with
-	// the empty group, since some receivers treat a missing recipient field as spam.
-	if (to || !cc) headers.push(`To: ${to || 'undisclosed-recipients:;'}`);
-	if (cc) headers.push(`Cc: ${cc}`);
-	// Bcc is visible to the envelope only; it is deliberately never emitted as a header.
-	headers.push(`Subject: ${encodeHeaderValue(input.subject || '(no subject)')}`);
-	pushThreadingHeaders(headers, inReplyToHeaderValue, referencesHeaderValue);
-	if (input.dispositionNotificationTo) {
-		headers.push(
-			`Disposition-Notification-To: ${encodeAddressHeader([
-				idnNormalizeAddress(input.dispositionNotificationTo),
-			])}`
-		);
-	}
-	headers.push('MIME-Version: 1.0');
-
-	// Inline images (a `cid:`-referenced `<img>` in the body) ride in a
-	// multipart/related next to the HTML that references them; file attachments
-	// stay in the outer multipart/mixed. An inline part is one flagged `isInline`
-	// AND carrying a Content-ID (the two together are how the send path marks an
-	// embedded body image); everything else is a downloadable attachment.
-	const inlineParts = attachments.filter((a) => a.isInline && !!a.contentId);
-	const fileParts = attachments.filter((a) => !(a.isInline && a.contentId));
-
-	// Legacy nesting (related wraps the whole alternative, single-part always
-	// text/html) is preserved here until the `buildRfc822` call sites cut over to
-	// `composeMessage`; the shared assembler carries the parameterised difference.
-	const content = assembleBody({
-		text: input.bodyText ?? htmlToPlainText(input.bodyHtml ?? ''),
-		html: input.bodyHtml ?? '',
-		useMultipartAlt: !!input.bodyText && !!input.bodyHtml,
-		inlineParts,
-		fileParts,
-		nextBoundary: randomBoundary,
-		legacyRelatedNesting: true,
-		singlePartContentType: 'text/html',
-	});
-
-	const raw = Buffer.from(
-		`${headers.join('\r\n')}\r\n${content.headerLines.join('\r\n')}\r\n\r\n${content.body}\r\n`,
-		'utf-8'
-	);
-	return { raw, size: raw.length };
-}
 
 /** In-Reply-To and References, each only when it names a message. */
 function pushThreadingHeaders(
@@ -152,6 +64,11 @@ export interface ComposeMessageInput {
 	inReplyTo?: string;
 	/** `References` header value. */
 	references?: string;
+	/**
+	 * Asks the recipient's client for a read receipt (RFC 8098): the address
+	 * the receipt goes to, normally the sender's own.
+	 */
+	dispositionNotificationTo?: string;
 	/**
 	 * Seed inputs that make composition deterministic (byte-identical) across
 	 * calls — the property DKIM-stable MX retries and golden tests rely on. When
@@ -344,10 +261,12 @@ export function composeMessage(input: ComposeMessageInput): ComposedMessage {
 	headers.push(`Date: ${formatRfc5322Date(date)}`);
 	headers.push(`From: ${encodeAddressHeader([from], eai)}`);
 	if (replyTo) headers.push(`Reply-To: ${encodeAddressHeader([replyTo], eai)}`);
-	headers.push(`To: ${encodeAddressHeader(to, eai)}`);
-	if (cc && cc.length > 0) {
-		headers.push(`Cc: ${encodeAddressHeader(cc, eai)}`);
-	}
+	const toValue = encodeAddressHeader(to, eai);
+	const ccValue = encodeAddressHeader(cc ?? [], eai);
+	// RFC 5322 has no empty `To:`. A message to Bcc recipients only says so with
+	// the empty group, since some receivers treat a missing recipient field as spam.
+	if (toValue || !ccValue) headers.push(`To: ${toValue || 'undisclosed-recipients:;'}`);
+	if (ccValue) headers.push(`Cc: ${ccValue}`);
 	// Bcc is envelope-only; deliberately never emitted as a header. The empty
 	// subject is emitted as-is (nodemailer parity — the composer invents no
 	// placeholder; a placeholder subject is the caller's decision).
@@ -357,6 +276,10 @@ export function composeMessage(input: ComposeMessageInput): ComposedMessage {
 	// thread's value never crosses the 998-octet hard cap. foldMsgIdList also
 	// CRLF-strips (reply flows derive these from an inbound Message-ID).
 	pushThreadingHeaders(headers, input.inReplyTo, input.references);
+	if (input.dispositionNotificationTo) {
+		const receiptTo = idnNormalizeAddress(input.dispositionNotificationTo);
+		headers.push(`Disposition-Notification-To: ${encodeAddressHeader([receiptTo], eai)}`);
+	}
 	headers.push('MIME-Version: 1.0');
 
 	// Arbitrary extra headers, injection-stripped, minus any collision with a
@@ -395,7 +318,6 @@ function buildContentEntity(input: ComposeMessageInput, nextBoundary: () => stri
 		inlineParts: attachments.filter((a) => a.isInline && !!a.contentId),
 		fileParts: attachments.filter((a) => !(a.isInline && a.contentId)),
 		nextBoundary,
-		legacyRelatedNesting: false,
 		singlePartContentType: input.html ? 'text/html' : 'text/plain',
 	});
 }

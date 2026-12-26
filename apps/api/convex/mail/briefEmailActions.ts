@@ -21,7 +21,7 @@ import { internal } from '../_generated/api';
 import type { EditorBlock } from '@owlat/shared';
 import { escapeHtml } from '@owlat/shared/html';
 import { buildRenderOptions, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
-import { buildMessageId, buildRfc822, type DraftRow } from './rfc822';
+import { buildMessageId, composeMessage } from '@owlat/mail-message';
 import { getOptional } from '../lib/env';
 import { organizationRenderSettings } from '../lib/publishableEmailRender';
 import { logError } from '../lib/runtimeLog';
@@ -217,20 +217,14 @@ async function renderAndDeliver(
 	const bodyText = renderPlainText(blocks);
 	const domain = entry.address.split('@')[1] ?? 'localhost';
 	const rfc822MessageId = buildMessageId(domain);
-	const draft: DraftRow = {
-		_id: 'brief' as DraftRow['_id'],
-		mailboxId: entry.mailboxId,
-		toAddresses: [entry.address],
-		ccAddresses: [],
-		bccAddresses: [],
-		fromAddress: entry.address,
+	const { raw } = composeMessage({
+		from: entry.address,
+		to: [entry.address],
 		subject,
-		bodyHtml,
-		bodyText,
-		state: 'pending_send',
-		attachments: [],
-	};
-	const { raw, size } = buildRfc822(draft, [], rfc822MessageId, undefined, undefined);
+		html: bodyHtml,
+		text: bodyText,
+		messageId: rfc822MessageId,
+	});
 	const rawStorageId = await ctx.storage.store(new Blob([new Uint8Array(raw)]));
 	// checkpoint: one person's brief of this pass's walk, filed with its
 	// delivery stamp (or its wait ended) in one commit, so the next pass resumes
@@ -241,7 +235,7 @@ async function renderAndDeliver(
 		...(entry.deferredSince !== undefined ? { endDeferralAt: entry.deferredSince } : {}),
 		mailboxId: entry.mailboxId,
 		rawStorageId,
-		rawSize: size,
+		rawSize: raw.length,
 		messageId: rfc822MessageId,
 		subject,
 		bodyText,
