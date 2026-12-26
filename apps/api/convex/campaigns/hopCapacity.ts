@@ -63,13 +63,18 @@ async function countWaitingMail(
 		while (count < limit) {
 			const page: { count: number; nextCursor: string | null } = await ctx.runQuery(
 				internal.campaigns.sendPlanQueries.countWaitingPage,
-				{ cursor, now: day.now, ...(campaignId === undefined ? {} : { campaignId }) }
+				{
+					cursor,
+					limit: limit - count,
+					now: day.now,
+					...(campaignId === undefined ? {} : { campaignId }),
+				}
 			);
 			count += page.count;
 			if (page.nextCursor === null) break;
 			cursor = page.nextCursor;
 		}
-		return Math.min(count, limit);
+		return count;
 	};
 	const [own, all] = await Promise.all([
 		countUpTo(day.today, day.campaignId),

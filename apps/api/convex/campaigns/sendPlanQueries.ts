@@ -35,7 +35,7 @@ import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
  */
 const PLAN_AUDIENCE_DOCUMENT_BUDGET = 3_000;
 
-/** Send rows one page of the count reads. */
+/** Send rows one page of the count reads at most. */
 const WAITING_PAGE_SIZE = 4_000;
 
 /** Walks in flight the campaign list reads its day-of-N from. */
@@ -119,7 +119,10 @@ export const getSendPlanCapacity = internalQuery({
 		const walks = projection === null ? 1 : await countActiveWalks(ctx);
 		const capacityByDay = (projection?.byDay ?? []).map((cap) => Math.ceil(cap / walks));
 		const day = { capacityByDay, limitedBy: projection?.limitedBy, walks };
-		if (projection === null || !args.countAudienceSize) {
+		// The count stops at what can be planned at all. With no room on any day it
+		// would stop at once, and the walk would keep that number for good.
+		const plannable = projection === null ? 0 : totalPlannableCapacity(projection.byDay);
+		if (plannable === 0 || !args.countAudienceSize) {
 			return {
 				...day,
 				plannedTotal: null,
@@ -128,7 +131,7 @@ export const getSendPlanCapacity = internalQuery({
 			};
 		}
 		const counted = await countAudience(ctx, args.audience, {
-			ceiling: totalPlannableCapacity(projection.byDay) + 1,
+			ceiling: plannable + 1,
 			documentBudget: PLAN_AUDIENCE_DOCUMENT_BUDGET,
 		});
 		// `suppression_truncated` is an OVER-count: it bounds the audience in
@@ -185,11 +188,12 @@ export const countWaitingPage = internalQuery({
 	args: {
 		campaignId: v.optional(v.id('campaigns')),
 		cursor: v.union(v.string(), v.null()),
+		limit: v.number(),
 		now: v.number(),
 	},
 	handler: async (
 		ctx,
-		{ campaignId, cursor, now }
+		{ campaignId, cursor, limit, now }
 	): Promise<{ count: number; nextCursor: string | null }> => {
 		const sends = ctx.db.query('emailSends');
 		const waiting =
@@ -200,7 +204,10 @@ export const countWaitingPage = internalQuery({
 				: sends.withIndex('by_campaign_and_status', (q) =>
 						q.eq('campaignId', campaignId).eq('status', 'queued')
 					);
-		const page = await waiting.paginate({ cursor, numItems: WAITING_PAGE_SIZE });
+		const page = await waiting.paginate({
+			cursor,
+			numItems: Math.min(WAITING_PAGE_SIZE, limit),
+		});
 		return { count: page.page.length, nextCursor: page.isDone ? null : page.continueCursor };
 	},
 });

@@ -191,6 +191,47 @@ describe('a campaign larger than the daily quota of its relay', () => {
 		expect((await hop(t, campaignId)).pageEnqueued).toBe(100);
 	});
 
+	it('keeps to a limit that somebody enters during the day', async () => {
+		const t = await setUp({ resend: null });
+		const campaignId = await start(t, 1_100);
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(500);
+		await relayAccepts(t, 'resend');
+		await t.run((ctx) =>
+			ctx.db.insert('relayLimits', {
+				providerType: 'resend',
+				operator: operator({ maxPer24Hours: 1_000 }),
+			})
+		);
+
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(400);
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(0);
+	});
+
+	it('keeps to a limit that is lowered while the mail still waits', async () => {
+		const t = await setUp({ resend: { operator: operator({ maxPer24Hours: 2_000 }) } });
+		const campaignId = await start(t, 1_900);
+		expect((await hop(t, campaignId)).pageEnqueued).toBe(500);
+		await t.run(async (ctx) => {
+			const row = (await ctx.db.query('relayLimits').first())!;
+			await ctx.db.patch(row._id, { operator: operator({ maxPer24Hours: 600 }) });
+		});
+
+		// A day is 540 now, and 500 of it are waiting already.
+		expect(await walkDay(t, campaignId)).toBe(40);
+	});
+
+	it('counts the audience once there is room, when others have used up the first day', async () => {
+		const t = await setUp({ ses: null });
+		readAccountLimits.mockResolvedValueOnce({ maxPer24Hours: 100, sentLast24Hours: 500 });
+		const campaignId = await start(t, 200);
+		expect(await walkDay(t, campaignId)).toBe(0);
+
+		vi.setSystemTime(MIDNIGHT + DAY_MS + 60_000);
+		readAccountLimits.mockResolvedValueOnce({ maxPer24Hours: 100, sentLast24Hours: 0 });
+		expect(await walkDay(t, campaignId)).toBe(90);
+		expect(await readJob(t)).toMatchObject({ plannedTotal: 200, isPlannedTotalLowerBound: false });
+	});
+
 	it('takes the most engaged contacts first', async () => {
 		const t = await setUp({ resend: { operator: operator({ maxPer24Hours: 100 }) } });
 		const campaignId = await start(t, 200);

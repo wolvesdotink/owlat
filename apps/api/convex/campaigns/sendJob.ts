@@ -171,6 +171,7 @@ export async function openSendJob(
 		// worse, could report it as "day 3 of 4" before it had enqueued anybody.
 		planDayKey: undefined,
 		enqueuedToday: undefined,
+		planDayCapacity: undefined,
 		planDayIndex: undefined,
 		planTotalDays: undefined,
 		isPlanTruncated: undefined,

@@ -134,6 +134,10 @@ export function startsPlanDay(job: Job, now: number): boolean {
  * own included. Taking the day's counter off that as well would charge each
  * message twice, so the day keeps the number it started with. What the relay
  * still takes now bounds it, for the other mail that uses the account.
+ *
+ * The number only ever falls. When a limit drops during the day, the mail that
+ * waits is not in the relay's count yet, so a start that stayed high would let
+ * every hop queue one more remainder.
  */
 function capacityOfDay(
 	job: Job,
@@ -145,9 +149,9 @@ function capacityOfDay(
 		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
 	}
 	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
-	const atStart = job.planDayCapacity ?? left;
-	const today = Math.min(atStart, left + (job.enqueuedToday ?? 0));
-	return { byDay: [today, ...later], planDayCapacity: atStart };
+	const fullDay = later[0] ?? left;
+	const today = Math.min(job.planDayCapacity ?? fullDay, fullDay, left + (job.enqueuedToday ?? 0));
+	return { byDay: [today, ...later], planDayCapacity: today };
 }
 
 type SendPlanSlice = ReturnType<typeof planTodaysSlice>;
