@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 25 since a mobile-only block is hidden inline', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(25);
+	it('is 26 since columns stack without media queries', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(26);
 	});
 });
 

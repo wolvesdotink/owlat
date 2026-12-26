@@ -16,6 +16,7 @@ import {
 	isValidColumnWidths,
 	MAX_COLUMN_COUNT,
 	MIN_COLUMN_WIDTH_PERCENT,
+	type ClientSupport,
 } from '@owlat/shared';
 import { itemToBlock, type BlockModule, type Placement } from '../_module';
 import { toPercentNumber } from '../../helpers/dimensions';
@@ -32,6 +33,7 @@ import { escapeCss, escapeCssUrl } from '../../sanitize';
 import { backgroundImageCss } from '../../helpers/inline-styles';
 import { px } from '../../helpers/padding';
 import { layoutRow } from './geometry';
+import { rowClassName, sideBySideRule, stackingSize, stackThreshold } from './stacking';
 import {
 	checkShape,
 	isString,
@@ -40,13 +42,16 @@ import {
 	isArray,
 	isObject,
 } from '../../helpers/validation';
-import { cssBackgroundImage, mobileRules, roundedCorners } from '../../helpers/clientSupport';
+import { cssBackgroundImage, roundedCorners } from '../../helpers/clientSupport';
 
 /**
  * What a block inherits at the root of the email. The row sets both to 0 to
  * close the space between inline-block columns, so each column restores them.
  */
 const ROOT_TEXT = 'font-size:16px;line-height:normal;';
+
+/** Columns measure their own row to stack, so only Outlook's table row does not. */
+const stackingSupport: ClientSupport = { ...fullSupport, outlookDesktop: 'none' };
 
 export const columnsModule: BlockModule<'columns'> = {
 	type: 'columns',
@@ -84,9 +89,17 @@ export const columnsModule: BlockModule<'columns'> = {
 			px(content.columnGap, 0)
 		);
 		const useTableCell = !content.mobileStacking;
+		const stackBelow = stackThreshold(width, ctx);
 
 		const renderColumn = (colIdx: number): string => {
-			const geometry = row.columns[leftToRight.indexOf(colIdx)]!;
+			const position = leftToRight.indexOf(colIdx);
+			const geometry = row.columns[position]!;
+			// The gap between inline-block columns is a percentage, so the row keeps
+			// its proportions at any width. It lies on the side where the document's
+			// lines end, so columns below each other start at the same edge.
+			const gapSide = ctx.direction === 'rtl' ? 'left' : 'right';
+			const isLast = position === (gapSide === 'left' ? 0 : leftToRight.length - 1);
+			const gapMargin = row.gap && !isLast ? `margin-${gapSide}:${row.gapPercent};` : '';
 			const colStyle = content.columnStyles?.[colIdx];
 
 			const colBg = colStyle?.backgroundColor
@@ -129,14 +142,9 @@ export const columnsModule: BlockModule<'columns'> = {
 
 			// Yahoo and others drop `box-sizing`, so an inline-block column holds
 			// only its width. Padding or a border there would add to the width and
-			// wrap the row; the share of the gap and the column's own box each get
-			// a div inside. Table-cell columns have the gap in cells of their own,
-			// and the row's table layout counts a cell's padding and border as part
-			// of its percentage, so they keep the box, as tall as the row.
-			const gapPadding =
-				!useTableCell && (geometry.gapLeft || geometry.gapRight)
-					? `padding:0 ${geometry.gapRight}px 0 ${geometry.gapLeft}px;`
-					: '';
+			// wrap the row, so the column's own box gets a div inside. Table-cell
+			// columns count a cell's padding and border as part of its percentage,
+			// so they keep the box, as tall as the row.
 			const div = (classes: readonly string[], style: string): string => {
 				const names = classes.filter(Boolean).join(' ');
 				return `<div${names ? ` class="${names}"` : ''} style="${style}">`;
@@ -144,15 +152,11 @@ export const columnsModule: BlockModule<'columns'> = {
 			const stackClass = stacks(colIdx) ? 'owlat-col' : '';
 			const size = useTableCell
 				? `display:table-cell;width:${geometry.widthPercent};max-width:${geometry.width}px;`
-				: `display:inline-block;width:${geometry.outerWidthPercent};max-width:${geometry.outerWidth}px;`;
+				: `display:inline-block;${stacks(colIdx) ? stackingSize(geometry, stackBelow, row.besideGapPercent) : `width:${geometry.widthPercent};max-width:${geometry.width}px;`}${gapMargin}`;
 			const column = `${size}vertical-align:${colVAlign};${columnDirectionCss}${rootText}`;
 			const shells = useTableCell
 				? [div([stackClass, boxClass], column + box)]
-				: [
-						div([stackClass], column),
-						gapPadding ? div([stackClass && 'owlat-col-gap'], gapPadding) : '',
-						box ? div([boxClass], box) : '',
-					].filter(Boolean);
+				: [div([stackClass], column), box ? div([boxClass], box) : ''].filter(Boolean);
 
 			return [
 				msoColumnCellOpen(
@@ -178,9 +182,8 @@ export const columnsModule: BlockModule<'columns'> = {
 		const addResponsiveRule = (rule: string): void => {
 			if (!ctx.responsiveRules.includes(rule)) ctx.responsiveRules.push(rule);
 		};
-		if (!useTableCell && row.gap && indices.some(stacks)) {
-			addResponsiveRule('.owlat-col-gap{padding:0!important}');
-		}
+		const wraps = !useTableCell && indices.some(stacks);
+		if (wraps && row.gap) addResponsiveRule('.owlat-col{margin:0!important}');
 		// `display:table-cell` columns need a table parent at full width; inside a
 		// plain block the browser wraps them in an anonymous table that shrinks to
 		// the content, and the percentage widths resolve against nothing. The
@@ -194,13 +197,16 @@ export const columnsModule: BlockModule<'columns'> = {
 			rowClass = ' class="owlat-cols-row"';
 			addResponsiveRule('.owlat-cols-row{display:block!important}');
 		}
+		if (wraps) {
+			rowClass = ` class="${rowClassName(stackBelow)}"`;
+			const rule = sideBySideRule(stackBelow, ctx.breakpoint);
+			if (!ctx.globalRules.includes(rule)) ctx.globalRules.push(rule);
+		}
 		const rowDisplay = useTableCell ? 'display:table;width:100%;border-collapse:separate;' : '';
-		// A column that does not stack is left alone on its line. Against the
+		// A column that is alone on its line and does not fill it. Against the
 		// document's direction that line would start at the wrong edge.
 		const rowAlign =
-			reversed && flipsDocument && !indices.every(stacks)
-				? `text-align:${ctx.direction === 'rtl' ? 'right' : 'left'};`
-				: '';
+			flipsDocument && wraps ? `text-align:${ctx.direction === 'rtl' ? 'right' : 'left'};` : '';
 
 		const source = reversed ? [...indices].reverse() : indices;
 		const inner = source
@@ -256,8 +262,8 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				feature: 'Mobile stacking',
 				description: 'Columns stack vertically on mobile',
-				...mobileRules,
-				fallback: 'Outlook on Windows and Thunderbird keep the columns side by side',
+				support: stackingSupport,
+				fallback: 'Outlook on Windows keeps the columns side by side',
 				owlatHandled: false,
 			},
 			{
@@ -277,7 +283,7 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				feature: 'Reverse mobile stacking',
 				description: 'Columns stack last to first on mobile and keep their order on desktop',
-				support: mobileRules.support,
+				support: stackingSupport,
 				fallback: 'Clients that do not stack the columns show them side by side in normal order',
 				owlatHandled: true,
 			},
@@ -302,10 +308,10 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'mobileStacking',
 				description: 'Columns stack vertically on mobile',
-				support: mobileRules.support,
+				support: stackingSupport,
 				severity: 'info',
 				recommendation:
-					'Outlook on Windows and Thunderbird always show the columns side by side — design content to work in both layouts',
+					'Outlook on Windows always shows the columns side by side, and the Gmail app with a non-Google account keeps each stacked column at its desktop width. Design content to work in both layouts',
 				owlatHandled: true,
 			},
 			{
@@ -343,10 +349,10 @@ export const columnsModule: BlockModule<'columns'> = {
 			{
 				property: 'mobileStackOrder',
 				description: 'Reverse stacking order on mobile',
-				support: mobileRules.support,
+				support: stackingSupport,
 				severity: 'info',
 				recommendation:
-					'Outlook on Windows and Thunderbird never stack, so they show the desktop order. Screen readers follow the stacking order.',
+					'Outlook on Windows never stacks, so it shows the desktop order. Screen readers follow the stacking order.',
 				owlatHandled: true,
 			},
 		],

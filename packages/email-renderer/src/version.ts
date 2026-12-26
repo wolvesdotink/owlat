@@ -112,5 +112,9 @@
  *   25  A block hidden on desktop is hidden inline and shown by a phone media
  *      query, so a client without media queries shows the desktop version
  *      alone. The text part leaves such a block out.
+ *   26  Columns that stack do so when their row is too narrow, also in clients
+ *      without media queries. Without `calc()` too, they wrap at the width
+ *      they have in the full email. The gap between them is a margin in
+ *      percent of the row.
  */
-export const EMAIL_RENDERER_VERSION = 25;
+export const EMAIL_RENDERER_VERSION = 26;
