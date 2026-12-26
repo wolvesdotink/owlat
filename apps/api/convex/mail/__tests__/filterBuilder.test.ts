@@ -471,6 +471,36 @@ describe('mail.filterRun', () => {
 		});
 	});
 
+	it.each(['personal', 'shared'] as const)(
+		'leaves mail in Spam untouched in a %s mailbox',
+		async (scope) => {
+			const t = convexTest(schema, modules);
+			const mailboxId = await seedMailbox(t, { scope });
+			await seedFolder(t, mailboxId);
+			const spamId = await seedFolder(t, mailboxId, 'spam');
+			const archiveId = await seedFolder(t, mailboxId, 'archive');
+			const hit = await seedMessage(t, mailboxId, { subject: 'Invoice 4471' });
+			const spam = await seedMessage(t, mailboxId, { subject: 'Invoice overdue' });
+			await t.run((ctx) => ctx.db.patch(spam, { folderId: spamId }));
+
+			const filterId = await t.mutation(api.mail.filters.create, {
+				mailboxId,
+				name: 'File invoices',
+				conditions: [{ field: 'subject', op: 'contains', value: 'Invoice' }],
+				actions: [{ type: 'moveToFolder', folderId: archiveId }, { type: 'markRead' }],
+			});
+			await t.mutation(api.mail.filterRun.start, { filterId });
+			await drainScheduler(t);
+
+			const job = await t.query(api.mail.filterRun.status, { filterId });
+			expect(job).toMatchObject({ status: 'completed', scannedCount: 2, matchedCount: 1 });
+			await t.run(async (ctx) => {
+				expect(await ctx.db.get(hit)).toMatchObject({ folderId: archiveId, flagSeen: true });
+				expect(await ctx.db.get(spam)).toMatchObject({ folderId: spamId, flagSeen: false });
+			});
+		}
+	);
+
 	it('drops the run job when the filter is deleted', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t);

@@ -15,6 +15,24 @@
  *      message without a filter folder lands in.
  *   4. `deliveredMessageInput`, `postDeliveryHookArgs`, `deliveryAnswer`: what
  *      the insert, the scheduled hook and the ingest action get.
+ *
+ * Who decides the folder, strongest first:
+ *   1. A `discard` filter: the message is dropped, spam or not.
+ *   2. Quarantine (spam verdict, infected attachment, enforced DMARC fail that
+ *      no trusted forwarder's ARC seal rescues): Spam, and nothing below runs.
+ *      Filter conditions read headers the sender wrote, so a match proves
+ *      nothing about who sent the message and must not vouch for it.
+ *   3. The mailbox's manual filters in priority order: a folder of their own,
+ *      then Trash. "Block sender" is such a filter, with the first priority.
+ *   4. Sender status (Archive for an unsubscribed or auto-archived sender).
+ *   5. The Inbox.
+ * A muted conversation turns any Inbox target, a filter's too, into Archive.
+ *
+ * Plain-language and AI rules, categories, forwarding and the vacation reply
+ * come after the insert. The rules pass and the category check skip mail
+ * delivered to Spam, and the mutation does not schedule the hook behind the
+ * other two for quarantined mail. A late AI answer can still label or flag mail
+ * that went to Spam after delivery, but never moves it out.
  */
 
 import { emailDomain, isIdentifierAligned } from '@owlat/shared/spfAlignment';
@@ -75,15 +93,31 @@ export function filterDelivery(
 export interface MailboxRouting extends FilteredDelivery {
 	dmarcOverride?: DmarcOverride;
 	arcSealer?: string;
-	/** Spam verdict, infected attachment or an enforced DMARC fail. */
+	/** Spam or quarantine verdict, infected attachment or an enforced DMARC fail. */
 	isQuarantined: boolean;
 	/** A filter or the quarantine already decided the folder. */
 	isMovedByFilter: boolean;
 }
 
 /**
+ * What the filters do to quarantined mail: nothing. Beside the folder, a label
+ * or a star would show it among trusted mail (those views include Spam),
+ * "mark read" would hide it, and a forward would send it on from our own IP.
+ */
+const NO_FILTER_OUTCOME: FilteredDelivery['filter'] = {
+	isDiscarded: false,
+	isTrashed: false,
+	labelIds: [],
+	flagSeen: false,
+	flagFlagged: false,
+	filterForwardTo: [],
+	manualPass: { winners: {} },
+};
+
+/**
  * Settle the ARC rescue and the DMARC quarantine decision (RFC 8617 / RFC
- * 7489) against the operator's trusted-forwarder allow-list.
+ * 7489) against the operator's trusted-forwarder allow-list. Quarantined mail
+ * keeps no filter outcome.
  */
 export function routeDelivery(
 	args: MailboxDeliveryArgs,
@@ -95,9 +129,13 @@ export function routeDelivery(
 		trustedArcForwarders
 	);
 	const isQuarantined =
-		filtered.spamVerdict === 'spam' || args.virusVerdict === 'infected' || isDmarcQuarantine;
+		filtered.spamVerdict === 'spam' ||
+		filtered.spamVerdict === 'quarantine' ||
+		args.virusVerdict === 'infected' ||
+		isDmarcQuarantine;
 	return {
 		...filtered,
+		filter: isQuarantined ? NO_FILTER_OUTCOME : filtered.filter,
 		dmarcOverride,
 		arcSealer,
 		isQuarantined,

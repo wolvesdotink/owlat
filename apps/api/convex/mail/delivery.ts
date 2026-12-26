@@ -294,9 +294,10 @@ export const deliverToMailbox = internalMutation({
 
 		// 3b-4. Content/spam scan for personal mailboxes (fills the gap the MTA's
 		// outbound-only scan leaves; an MTA-supplied verdict always wins), then
-		// the user filters: they can override the folder, set flags, attach
-		// labels, or short-circuit delivery entirely (`discard`: the message and
-		// its staged blob are dropped without writing anything).
+		// the user filters: they can choose the folder, set flags, attach labels,
+		// or short-circuit delivery entirely (`discard`: the message and its
+		// staged blob are dropped without writing anything). Quarantine beats all
+		// but `discard`; `mailboxDecision.ts` lists the whole order.
 		const filters = await ctx.db
 			.query('mailFilters')
 			.withIndex('by_mailbox_and_priority', (q) => q.eq('mailboxId', mailbox._id))

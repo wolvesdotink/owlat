@@ -90,6 +90,7 @@ describe('routeDelivery and targetFolderRole', () => {
 	it('quarantines spam, infected mail and an enforced DMARC fail into spam', () => {
 		for (const overrides of [
 			{ spamVerdict: 'spam' as const },
+			{ spamVerdict: 'quarantine' as const },
 			{ virusVerdict: 'infected' as const },
 			{ dmarcResult: 'fail', dmarcPolicy: 'reject' },
 		]) {
