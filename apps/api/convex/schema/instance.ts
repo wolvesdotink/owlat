@@ -20,6 +20,7 @@ import {
 } from '../lib/literalValidators';
 import { brandKitValidator, emailThemeValidator } from '../lib/validators/brandKit';
 import { inboxStatsValidator } from '../lib/validators/inboxStats';
+import { mtaFullQueueValidator } from '../lib/validators/mtaFullQueue';
 import {
 	reputationCheckHoldValidator,
 	reputationTriggerValidator,
@@ -71,6 +72,7 @@ export const mtaHealthSnapshotValidator = v.object({
 	dkimSigningHeld: v.optional(
 		v.array(v.object({ domain: v.string(), cause: v.string(), since: v.number() }))
 	),
+	fullQueue: v.optional(mtaFullQueueValidator),
 	observedAt: v.number(),
 });
 

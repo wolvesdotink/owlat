@@ -28,6 +28,9 @@ export const DELIVERY_HEALTH_REASONS = [
 	'mta_unreachable',
 	'mta_stale',
 	'mta_unchecked',
+	'mta_queue_full_campaigns',
+	'mta_queue_full_transactional',
+	'mta_queue_full',
 	'ips_all_held',
 	'ips_some_held',
 	'domain_failed',
@@ -64,6 +67,9 @@ export const DELIVERY_HEALTH_REASON_KEYS = {
 	mta_unreachable: 'shared.deliveryHealth.reasons.mtaUnreachable',
 	mta_stale: 'shared.deliveryHealth.reasons.mtaStale',
 	mta_unchecked: 'shared.deliveryHealth.reasons.mtaUnchecked',
+	mta_queue_full_campaigns: 'shared.deliveryHealth.reasons.mtaQueueFullCampaigns',
+	mta_queue_full_transactional: 'shared.deliveryHealth.reasons.mtaQueueFullTransactional',
+	mta_queue_full: 'shared.deliveryHealth.reasons.mtaQueueFull',
 	ips_all_held: 'shared.deliveryHealth.reasons.ipsAllHeld',
 	ips_some_held: 'shared.deliveryHealth.reasons.ipsSomeHeld',
 	domain_failed: 'shared.deliveryHealth.reasons.domainFailed',
@@ -189,6 +195,21 @@ export const DELIVERY_HEALTH_EXPLANATIONS = {
 		sentence:
 			'The built-in mail server has not reported its health yet, and an admin can check it on the delivery transport page.',
 		fix: TRANSPORT,
+	},
+	mta_queue_full_campaigns: {
+		sentence:
+			"The built-in mail server's queue holds {waiting} messages, {campaigns} of them from campaigns and automations, so new campaign and automation mail waits and is tried again by itself while transactional and personal mail still goes out, and if the number does not fall an admin checks the sending IPs and the warm-up on the deliverability page.",
+		fix: DELIVERABILITY,
+	},
+	mta_queue_full_transactional: {
+		sentence:
+			"The built-in mail server's queue holds {waiting} messages, {campaigns} of them from campaigns and automations, so new campaign and transactional mail waits and is tried again by itself while personal mail still goes out, and if the number does not fall an admin checks the sending IPs and the warm-up on the deliverability page.",
+		fix: DELIVERABILITY,
+	},
+	mta_queue_full: {
+		sentence:
+			"The built-in mail server's queue is full with {waiting} messages, {campaigns} of them from campaigns and automations, so it takes no new mail at all: personal mail is tried again for about an hour and campaign and transactional mail for up to four days, but password resets and confirmation emails are not sent again and have to be requested again, and an admin checks the sending IPs and the warm-up on the deliverability page.",
+		fix: DELIVERABILITY,
 	},
 	ips_all_held: {
 		sentence:

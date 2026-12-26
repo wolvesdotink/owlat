@@ -68,6 +68,23 @@ describe('the hub transport card', () => {
 		expect(wrapper.find('[data-testid="instance-transport-notice"]').exists()).toBe(false);
 	});
 
+	it('says what a full mail server queue does and what helps, with the page for it', () => {
+		summary = { ...SUMMARY, provider: 'mta', canSend: true };
+		expect(mountCard().find('[data-testid="full-queue"]').exists()).toBe(false);
+
+		const fullQueue = { refuses: 'bulk', waiting: 8_412, bulkWaiting: 8_300, limit: 8_000 };
+		summary = { ...summary, fullQueue };
+		const notice = mountCard().find('[data-testid="full-queue"]');
+		expect(notice.text()).toContain('8,412');
+		expect(notice.text()).toContain('8,000');
+		expect(notice.find('a').attributes('href')).toBe('/dashboard/admin/delivery/deliverability');
+		const { allRefused } = en.components.delivery.transportCard.fullQueue;
+		expect(notice.text()).not.toContain(allRefused);
+
+		summary = { ...summary, fullQueue: { ...fullQueue, refuses: 'all' } };
+		expect(mountCard().find('[data-testid="full-queue"]').text()).toContain(allRefused);
+	});
+
 	it('on desktop, says where sending is set up and opens it in the browser', async () => {
 		onDesktop();
 		const wrapper = mountCard();

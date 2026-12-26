@@ -182,6 +182,60 @@ describe('getDeliveryHealth (dot + page single source)', () => {
 		});
 	});
 
+	it('names a full mail server queue and hands the card its numbers, until the report is stale', async () => {
+		setEnv({ EMAIL_PROVIDER: 'mta', MTA_API_URL: 'http://mta:3100', MTA_API_KEY: 'k' });
+		const t = convexTest(schema, modules);
+		const fullQueue = {
+			refuses: 'transactional',
+			waiting: 9_100,
+			bulkWaiting: 8_000,
+			limit: 9_000,
+		} as const;
+		const now = Date.now();
+		await t.run(async (ctx) => {
+			await ctx.db.insert('instanceSettings', {
+				mtaHealth: { status: 'ok', fullQueue, observedAt: now },
+				defaultFromEmail: 'hello@mail.example.com',
+				createdAt: now,
+			});
+			await ctx.db.insert('domains', {
+				domain: 'mail.example.com',
+				status: 'verified',
+				dnsRecords: {},
+				createdAt: now,
+				updatedAt: now,
+			});
+		});
+		expect(await t.query(api.delivery.health.getDeliveryHealth, {})).toEqual({
+			level: 'error',
+			reasonCode: 'mta_queue_full_transactional',
+			reasonParams: { waiting: '9100', campaigns: '8000' },
+		});
+		const summary = await t.query(api.delivery.status.getTransportSummary, {});
+		expect(summary.fullQueue).toEqual(fullQueue);
+
+		// The MTA is also degraded for reasons that do not slow outbound mail.
+		await t.run(async (ctx) => {
+			const settings = await ctx.db.query('instanceSettings').first();
+			await ctx.db.patch(settings!._id, {
+				mtaHealth: { ...settings!.mtaHealth!, status: 'degraded' },
+			});
+		});
+		const degraded = await t.query(api.delivery.status.getTransportSummary, {});
+		expect(degraded.fullQueue).toEqual(fullQueue);
+
+		await t.run(async (ctx) => {
+			const settings = await ctx.db.query('instanceSettings').first();
+			const observedAt = now - MTA_HEALTH_MAX_AGE_MS - 1;
+			await ctx.db.patch(settings!._id, {
+				mtaHealth: { ...settings!.mtaHealth!, observedAt },
+			});
+		});
+		const { reasonCode } = await t.query(api.delivery.health.getDeliveryHealth, {});
+		expect(reasonCode).toBe('mta_stale');
+		expect((await t.query(api.delivery.status.getTransportSummary, {})).fullQueue).toBeNull();
+	});
+
 	it('returns error when the sending provider is unconfigured', async () => {
 		setEnv({});
 		const t = convexTest(schema, modules);

@@ -17,13 +17,14 @@
 import { api } from '@owlat/api';
 import { deriveTransportDisplay } from '~/utils/transportState';
 import { healthChipClass, healthDotClass, healthTextClass } from '~/utils/healthTone';
-import { formatCompactRelativeTime } from '~/utils/formatters';
+import { formatCompactRelativeTime, formatNumber } from '~/utils/formatters';
 import { useLocalized } from '~/composables/useLocalized';
 import { useInstanceTransportPage } from '~/composables/useInstanceTransportPage';
 import InstanceTransportNotice from './InstanceTransportNotice.vue';
 import {
 	CircleCheckIcon,
 	CircleCloseIcon,
+	CircleWarningIcon,
 	PaperPlaneIcon,
 	RouteIcon,
 	Slider1Icon,
@@ -175,6 +176,37 @@ const infrastructureChecks = computed(() => {
 					<span v-if="!check.ok" class="text-error" aria-hidden="true">{{
 						t('components.delivery.transportCard.checks.down')
 					}}</span>
+				</div>
+			</div>
+
+			<!-- Shown whatever the page header names: a cause such as a held IP comes first
+			     there, and the queue it fills would not be mentioned anywhere else. -->
+			<div
+				v-if="summary.fullQueue"
+				data-testid="full-queue"
+				class="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/8 p-3 text-sm text-text-primary"
+			>
+				<CircleWarningIcon class="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+				<div class="space-y-1">
+					<p class="font-medium">
+						{{
+							t('components.delivery.transportCard.fullQueue.title', {
+								waiting: formatNumber(summary.fullQueue.waiting),
+								limit: formatNumber(summary.fullQueue.limit),
+							})
+						}}
+					</p>
+					<p v-if="summary.fullQueue.refuses === 'all'" class="text-text-secondary">
+						{{ t('components.delivery.transportCard.fullQueue.allRefused') }}
+					</p>
+					<p class="text-text-secondary">
+						{{ t('components.delivery.transportCard.fullQueue.body') }}
+						<NuxtLink
+							to="/dashboard/admin/delivery/deliverability"
+							class="font-medium text-text-primary underline"
+							>{{ t('components.delivery.transportCard.fullQueue.action') }}</NuxtLink
+						>
+					</p>
 				</div>
 			</div>
 

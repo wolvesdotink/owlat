@@ -46,6 +46,32 @@ function parseHeldSigning(value: unknown): NonNullable<Snapshot['dkimSigningHeld
 	return parsed;
 }
 
+/** The waiting count and limit of one class of mail in the MTA's `queue.intake`. */
+function parseIntake(value: unknown): { waiting: number; limit: number; isFull: boolean } | null {
+	if (!isRecord(value)) return null;
+	const { waiting, limit, isFull } = value;
+	return typeof waiting === 'number' && typeof limit === 'number' && typeof isFull === 'boolean'
+		? { waiting, limit, isFull }
+		: null;
+}
+
+/** What the MTA's `queue` block says it refuses, or `undefined` while it takes everything. */
+function parseFullQueue(value: unknown): Snapshot['fullQueue'] {
+	if (!isRecord(value) || typeof value['waiting'] !== 'number') return undefined;
+	const intake = isRecord(value['intake']) ? value['intake'] : {};
+	const personal = parseIntake(intake['personal']);
+	const transactional = parseIntake(intake['transactional']);
+	const bulk = parseIntake(intake['bulk']);
+	if (!personal || !transactional || !bulk) return undefined;
+	const counts = { waiting: value['waiting'], bulkWaiting: bulk.waiting };
+	if (personal.isFull) return { refuses: 'all', ...counts, limit: personal.limit };
+	if (transactional.isFull) {
+		return { refuses: 'transactional', ...counts, limit: transactional.limit };
+	}
+	if (bulk.isFull) return { refuses: 'bulk', ...counts, limit: bulk.limit };
+	return undefined;
+}
+
 export function parseHealth(value: unknown, observedAt: number): Snapshot | null {
 	if (!isRecord(value)) return null;
 	const worker = isRecord(value['worker']) ? value['worker'] : null;
@@ -102,6 +128,7 @@ export function parseHealth(value: unknown, observedAt: number): Snapshot | null
 			}
 		: undefined;
 	const dkimSigningHeld = parseHeldSigning(value['dkimSigning']);
+	const fullQueue = parseFullQueue(value['queue']);
 	return {
 		status: value['status'],
 		isRedisConnected: value['redis'] === 'connected',
@@ -111,6 +138,7 @@ export function parseHealth(value: unknown, observedAt: number): Snapshot | null
 		smtpOutbound: { status: smtp['status'], checkedAt: smtp['checkedAt'], ips },
 		...(parsedTls ? { smtpTls: parsedTls } : {}),
 		...(dkimSigningHeld.length > 0 ? { dkimSigningHeld } : {}),
+		...(fullQueue ? { fullQueue } : {}),
 		observedAt,
 	};
 }

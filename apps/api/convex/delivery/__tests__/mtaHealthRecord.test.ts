@@ -11,6 +11,7 @@ import type { Infer } from 'convex/values';
 import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { mtaHealthSnapshotValidator } from '../../schema/instance';
+import { parseHealth } from '../mtaHealth';
 import {
 	canSkipMtaHealthWrite,
 	MTA_HEALTH_MAX_AGE_MS,
@@ -68,7 +69,83 @@ async function stored(t: TestConvex<typeof schema>) {
 	);
 }
 
+/** A `/health` body of a healthy MTA; `queue` as the MTA reports it. */
+function healthBody(queue?: unknown) {
+	return {
+		status: 'ok',
+		redis: 'connected',
+		worker: { alive: true },
+		dns: 'ok',
+		emergency: { allIpsBlocked: false },
+		smtpOutbound: { status: 'ok', checkedAt: T0, ips: [] },
+		...(queue === undefined ? {} : { queue }),
+	};
+}
+
+/** The MTA's `queue` block with this much waiting per class. */
+function queueBlock(personal: number, transactional: number, bulk: number) {
+	const waiting = personal + transactional + bulk;
+	const intake = (own: number, limit: number) => ({
+		waiting: own,
+		limit,
+		isFull: waiting > limit,
+	});
+	return {
+		status: 'ok',
+		waiting,
+		intake: {
+			personal: intake(personal, 10_000),
+			transactional: intake(transactional, 9_000),
+			bulk: intake(bulk, 8_000),
+		},
+	};
+}
+
+describe('the full queue in the MTA health report', () => {
+	it.each([
+		{ queue: queueBlock(10, 90, 7_900), refuses: undefined },
+		{ queue: queueBlock(10, 91, 7_900), refuses: 'bulk', limit: 8_000 },
+		{ queue: queueBlock(0, 8_001, 1_000), refuses: 'transactional', limit: 9_000 },
+		{ queue: queueBlock(1_001, 1_000, 8_000), refuses: 'all', limit: 10_000 },
+	])('reads $queue.waiting waiting messages as refusing: $refuses', ({ queue, refuses, limit }) => {
+		expect(parseHealth(healthBody(queue), T0)?.fullQueue).toEqual(
+			refuses && {
+				refuses,
+				waiting: queue.waiting,
+				bulkWaiting: queue.intake.bulk.waiting,
+				limit,
+			}
+		);
+	});
+
+	it.each([
+		{ report: 'no queue block', queue: undefined },
+		{ report: 'only a total', queue: { status: 'ok', waiting: 12_000 } },
+		{
+			report: 'a malformed class',
+			queue: { waiting: 12_000, intake: { bulk: { isFull: 'yes' } } },
+		},
+	])('keeps the rest of the report from an MTA that sends $report', ({ queue }) => {
+		const snapshot = parseHealth(healthBody(queue), T0);
+		expect(snapshot?.status).toBe('ok');
+		expect(snapshot).not.toHaveProperty('fullQueue');
+	});
+});
+
 describe('mtaHealth.record', () => {
+	it('writes the number while the queue is full, and that it has room again', async () => {
+		const t = convexTest(schema, modules);
+		const at = (n: number) => T0 + n * MTA_HEALTH_SYNC_INTERVAL_MS;
+		const full = { refuses: 'bulk', bulkWaiting: 8_000, limit: 8_000 } as const;
+		for (const [n, waiting] of [8_400, 8_100].entries()) {
+			const snapshot = poll(at(n), { fullQueue: { ...full, waiting } });
+			await t.mutation(internal.delivery.mtaHealth.record, { snapshot });
+			expect((await stored(t))?.mtaHealth?.fullQueue?.waiting).toBe(waiting);
+		}
+		await t.mutation(internal.delivery.mtaHealth.record, { snapshot: poll(at(2)) });
+		expect((await stored(t))?.mtaHealth).not.toHaveProperty('fullQueue');
+	});
+
 	it('never patches the settings or flag documents the gates read', async () => {
 		const t = convexTest(schema, modules);
 		await t.run(async (ctx) => {

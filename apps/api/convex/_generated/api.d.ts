@@ -1253,6 +1253,7 @@ import type * as lib_validators_mailContent from "../lib/validators/mailContent.
 import type * as lib_validators_mailSettings from "../lib/validators/mailSettings.js";
 import type * as lib_validators_marketingNotifications from "../lib/validators/marketingNotifications.js";
 import type * as lib_validators_mcp from "../lib/validators/mcp.js";
+import type * as lib_validators_mtaFullQueue from "../lib/validators/mtaFullQueue.js";
 import type * as lib_validators_push from "../lib/validators/push.js";
 import type * as lib_validators_readiness from "../lib/validators/readiness.js";
 import type * as lib_validators_responsePlan from "../lib/validators/responsePlan.js";
@@ -3494,6 +3495,7 @@ declare const fullApi: ApiFromModules<{
 	"lib/validators/mailSettings": typeof lib_validators_mailSettings;
 	"lib/validators/marketingNotifications": typeof lib_validators_marketingNotifications;
 	"lib/validators/mcp": typeof lib_validators_mcp;
+	"lib/validators/mtaFullQueue": typeof lib_validators_mtaFullQueue;
 	"lib/validators/push": typeof lib_validators_push;
 	"lib/validators/readiness": typeof lib_validators_readiness;
 	"lib/validators/responsePlan": typeof lib_validators_responsePlan;

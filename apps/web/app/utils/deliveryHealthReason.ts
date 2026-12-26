@@ -8,6 +8,7 @@
  * resolves the result.
  */
 import { DELIVERY_HEALTH_REASON_KEYS, isDeliveryHealthReason } from '@owlat/api/deliveryHealthCopy';
+import { formatNumber } from '~/utils/formatters';
 import type { LocalizedText } from '~/utils/localizedText';
 
 /**
@@ -20,5 +21,10 @@ export function deliveryHealthReasonText(
 	reasonParams?: Readonly<Record<string, string>> | null
 ): LocalizedText | null {
 	if (!isDeliveryHealthReason(reasonCode)) return null;
-	return { key: DELIVERY_HEALTH_REASON_KEYS[reasonCode], params: { ...reasonParams } };
+	// The roll-up's params are strings; a count is written the reader's way here.
+	const params = Object.entries(reasonParams ?? {}).map(([name, value]) => [
+		name,
+		/^\d+$/.test(value) ? formatNumber(Number(value)) : value,
+	]);
+	return { key: DELIVERY_HEALTH_REASON_KEYS[reasonCode], params: Object.fromEntries(params) };
 }

@@ -96,6 +96,8 @@ export interface DeliveryHealthInputs {
 	transactionalSender?: 'missing' | 'unverified' | null;
 	/** The sending domains the MTA holds mail for, when `mtaInfrastructure` is `signing_held`. */
 	heldSigningDomains?: readonly string[];
+	/** The MTA's full queue (`currentFullQueue`). Optional: absent means it has room. */
+	fullQueue?: MtaFullQueue | null;
 }
 
 /** How the built-in MTA's last health snapshot reads right now. */
@@ -108,6 +110,7 @@ export type MtaInfrastructureState =
 	| 'unchecked';
 
 type MtaHealthSnapshot = Infer<typeof mtaHealthSnapshotValidator>;
+type MtaFullQueue = NonNullable<MtaHealthSnapshot['fullQueue']>;
 
 /**
  * Classify the stored MTA health snapshot. A missing snapshot has not been
@@ -125,6 +128,14 @@ export function mtaInfrastructureState(
 	if (snapshot.dkimSigningHeld?.length) return 'signing_held';
 	if (snapshot.status === 'ok') return 'healthy';
 	return snapshot.status;
+}
+
+/** The queue the MTA reported full, unless the report is too old to go by. */
+export function currentFullQueue(
+	snapshot: MtaHealthSnapshot | undefined | null,
+	now: number
+): MtaFullQueue | null {
+	return mtaInfrastructureState(snapshot, now) === 'stale' ? null : (snapshot?.fullQueue ?? null);
 }
 
 export interface DeliveryHealthRollup {
@@ -226,6 +237,24 @@ function warmupHealth(isHalted: boolean): DeliveryHealthRollup {
 	return isHalted ? verdict('warn', 'warmup_halted') : HEALTHY;
 }
 
+const FULL_QUEUE_VERDICT = {
+	bulk: verdict('warn', 'mta_queue_full_campaigns'),
+	transactional: verdict('error', 'mta_queue_full_transactional'),
+	all: verdict('error', 'mta_queue_full'),
+} as const satisfies Record<MtaFullQueue['refuses'], DeliveryHealthRollup>;
+
+/**
+ * Full-queue dimension. Campaigns that wait for room are how a large mailing
+ * goes out, so that only warns; mail a person waits for being refused is an error.
+ */
+function fullQueueHealth(queue: MtaFullQueue | null | undefined): DeliveryHealthRollup {
+	if (!queue) return HEALTHY;
+	return {
+		...FULL_QUEUE_VERDICT[queue.refuses],
+		reasonParams: { waiting: String(queue.waiting), campaigns: String(queue.bulkWaiting) },
+	};
+}
+
 function mtaHealth(
 	status: DeliveryHealthInputs['mtaInfrastructure'],
 	heldSigningDomains: readonly string[] = []
@@ -287,9 +316,10 @@ function reputationHealth(risk: ReputationRisk | null): DeliveryHealthRollup {
  * no DB, no ctx — the null-vs-populated and tie-break decisions are unit
  * testable. Ties at the same severity resolve in a fixed, most-actionable
  * order: abuse status → provider → bounce feedback → infrastructure → sending IPs → domains →
- * default sender → warm-up → reputation (so a red provider dot names the provider, not a
+ * default sender → warm-up → full queue → reputation (so a red provider dot names the provider, not a
  * coincidentally-red reputation). A suspension leads because no other fix
- * sends anything until it is lifted.
+ * sends anything until it is lifted. A full queue comes after everything that
+ * can keep it from draining.
  */
 export function rollUpDeliveryHealth(inputs: DeliveryHealthInputs): DeliveryHealthRollup {
 	const candidates: DeliveryHealthRollup[] = [
@@ -301,6 +331,7 @@ export function rollUpDeliveryHealth(inputs: DeliveryHealthInputs): DeliveryHeal
 		domainHealth(inputs.domainStatuses),
 		senderHealth(inputs.transactionalSender),
 		warmupHealth(inputs.isWarmupHalted === true),
+		fullQueueHealth(inputs.fullQueue),
 		reputationHealth(inputs.reputationRisk),
 	];
 
@@ -351,7 +382,8 @@ export async function loadDeliveryHealth(ctx: QueryCtx): Promise<DeliveryHealthR
 			)
 		);
 	const { mtaHealth: snapshot } = await readInstanceCounter(ctx.db, 'mtaHealth');
-	const mtaInfrastructure = usesMta ? mtaInfrastructureState(snapshot, Date.now()) : null;
+	const now = Date.now();
+	const mtaInfrastructure = usesMta ? mtaInfrastructureState(snapshot, now) : null;
 
 	const streams = await streamHealthInputs(ctx, routes);
 	return rollUpDeliveryHealth({
@@ -359,6 +391,7 @@ export async function loadDeliveryHealth(ctx: QueryCtx): Promise<DeliveryHealthR
 		domainStatuses: domains.map((d) => d.status),
 		canSend,
 		mtaInfrastructure,
+		fullQueue: usesMta ? currentFullQueue(snapshot, now) : null,
 		...streams,
 		...(mtaInfrastructure === 'signing_held'
 			? { heldSigningDomains: snapshot?.dkimSigningHeld?.map((held) => held.domain) ?? [] }

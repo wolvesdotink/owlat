@@ -70,6 +70,33 @@ const REASON_PATHS: ReadonlyArray<{
 	{ inputs: { mtaInfrastructure: 'degraded' }, level: 'error', reasonCode: 'mta_degraded' },
 	{ inputs: { mtaInfrastructure: 'unreachable' }, level: 'error', reasonCode: 'mta_unreachable' },
 	{ inputs: { mtaInfrastructure: 'stale' }, level: 'warn', reasonCode: 'mta_stale' },
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'bulk', waiting: 8_412, bulkWaiting: 8_300, limit: 8_000 },
+		},
+		level: 'warn',
+		reasonCode: 'mta_queue_full_campaigns',
+		reasonParams: { waiting: '8412', campaigns: '8300' },
+	},
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'transactional', waiting: 9_050, bulkWaiting: 700, limit: 9_000 },
+		},
+		level: 'error',
+		reasonCode: 'mta_queue_full_transactional',
+		reasonParams: { waiting: '9050', campaigns: '700' },
+	},
+	{
+		inputs: {
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: 'all', waiting: 10_001, bulkWaiting: 8_000, limit: 10_000 },
+		},
+		level: 'error',
+		reasonCode: 'mta_queue_full',
+		reasonParams: { waiting: '10001', campaigns: '8000' },
+	},
 	{ inputs: { mtaInfrastructure: 'unchecked' }, level: 'warn', reasonCode: 'mta_unchecked' },
 	{ inputs: { sendingIps: 'all_held' }, level: 'error', reasonCode: 'ips_all_held' },
 	{ inputs: { sendingIps: 'some_held' }, level: 'warn', reasonCode: 'ips_some_held' },
@@ -133,6 +160,26 @@ describe('rollUpDeliveryHealth', () => {
 
 	it('treats ready sending IPs as ok', () => {
 		expect(rollUpDeliveryHealth({ ...HEALTHY, sendingIps: 'ready' }).level).toBe('ok');
+	});
+
+	it.each<{
+		cause: Partial<DeliveryHealthInputs>;
+		refuses?: 'bulk';
+		reasonCode: DeliveryHealthReason;
+	}>([
+		{ cause: { mtaInfrastructure: 'degraded' }, reasonCode: 'mta_degraded' },
+		{ cause: { mtaInfrastructure: 'signing_held' }, reasonCode: 'mta_signing_held_unnamed' },
+		{ cause: { sendingIps: 'all_held' }, reasonCode: 'ips_all_held' },
+		{ cause: { sendingIps: 'some_held' }, refuses: 'bulk', reasonCode: 'ips_some_held' },
+		{ cause: { isWarmupHalted: true }, refuses: 'bulk', reasonCode: 'warmup_halted' },
+	])('names $reasonCode before the queue it fills', ({ cause, refuses, reasonCode }) => {
+		const inputs: DeliveryHealthInputs = {
+			...HEALTHY,
+			mtaInfrastructure: 'healthy',
+			fullQueue: { refuses: refuses ?? 'all', waiting: 10_001, bulkWaiting: 0, limit: 10_000 },
+			...cause,
+		};
+		expect(rollUpDeliveryHealth(inputs).reasonCode).toBe(reasonCode);
 	});
 
 	// --- worst-of across dimensions ---

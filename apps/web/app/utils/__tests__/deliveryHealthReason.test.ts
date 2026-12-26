@@ -37,6 +37,14 @@ describe('delivery health reason copy', () => {
 		});
 	});
 
+	it('writes a number the way the reader does', () => {
+		const params = { waiting: '8412', campaigns: '8300' };
+		expect(deliveryHealthReasonText('mta_queue_full_campaigns', params)).toEqual({
+			key: 'shared.deliveryHealth.reasons.mtaQueueFullCampaigns',
+			params: { waiting: '8,412', campaigns: '8,300' },
+		});
+	});
+
 	it('names nothing for a code this build does not know', () => {
 		expect(deliveryHealthReasonText('a_newer_reason')).toBeNull();
 		expect(deliveryHealthReasonText(undefined)).toBeNull();

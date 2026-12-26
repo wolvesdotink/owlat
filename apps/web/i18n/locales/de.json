@@ -3702,6 +3702,12 @@
 				},
 				"error": "Der Versandtransport konnte gerade nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen.",
 				"eyebrow": "Versandtransport",
+				"fullQueue": {
+					"action": "Zustellbarkeit öffnen",
+					"allRefused": "Auch persönliche E-Mails werden abgelehnt, Owlat versucht es damit etwa eine Stunde lang wieder. E-Mails zum Zurücksetzen von Passwörtern und Bestätigungsmails werden nicht noch einmal gesendet und müssen neu angefordert werden.",
+					"body": "Nachrichten in der Warteschlange behalten ihren Platz, die Zustellung wird bis zu vier Tage lang versucht. Mit abgelehnten Kampagnen- und Transaktionsmails versucht Owlat es von selbst wieder, ebenfalls bis zu vier Tage lang. Starte keine neuen Kampagnen, bis die Zahl sinkt. Sinkt sie nicht, prüf, ob Versand-IPs zurückgehalten werden oder das Warm-up langsam ist.",
+					"title": "Warteschlange voll: {waiting} Nachrichten warten, die Grenze liegt bei {limit}"
+				},
 				"lastChecked": "Geprüft {when}",
 				"loading": "Es wird geprüft, wie diese Instanz sendet…",
 				"setUpSending": "Versand einrichten"
@@ -20672,6 +20678,9 @@
 				"mtaUnreachable": "Die Statusprüfung des Mailservers ist nicht erreichbar",
 				"mtaStale": "Die Statusprüfung des Mailservers ist veraltet",
 				"mtaUnchecked": "Der Zustand des Mailservers wurde noch nicht geprüft",
+				"mtaQueueFullCampaigns": "Die Warteschlange des Mailservers ist voll: {waiting} Nachrichten warten, davon {campaigns} aus Kampagnen und Automationen. Neue Kampagnenmails warten, bis wieder Platz ist",
+				"mtaQueueFullTransactional": "Die Warteschlange des Mailservers ist voll: {waiting} Nachrichten warten, davon {campaigns} aus Kampagnen und Automationen. Neue Kampagnen- und Transaktionsmails warten, bis wieder Platz ist",
+				"mtaQueueFull": "Die Warteschlange des Mailservers ist voll: {waiting} Nachrichten warten, davon {campaigns} aus Kampagnen und Automationen. Neue E-Mails werden erst wieder angenommen, wenn Platz ist",
 				"ipsAllHeld": "Alle Versand-IPs werden zurückgehalten",
 				"ipsSomeHeld": "Einige Versand-IPs werden zurückgehalten",
 				"domainFailed": "Eine Absenderdomain hat die Verifizierung nicht bestanden",
