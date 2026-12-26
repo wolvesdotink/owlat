@@ -20,10 +20,10 @@ import type { FunctionReturnType } from 'convex/server';
 import { internal } from '../_generated/api';
 import type { EditorBlock } from '@owlat/shared';
 import { escapeHtml } from '@owlat/shared/html';
-import { buildRenderOptions, renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
+import { renderEmailHtml, renderPlainText } from '@owlat/email-renderer';
 import { buildMessageId, composeMessage } from '@owlat/mail-message';
 import { getOptional } from '../lib/env';
-import { organizationRenderSettings } from '../lib/publishableEmailRender';
+import { storedRenderOptions } from '../lib/publishableEmailRender';
 import { logError } from '../lib/runtimeLog';
 import {
 	DIGEST_WAIT_MS,
@@ -31,6 +31,7 @@ import {
 	type BriefEmailItem,
 	type BriefEmailPayloadSenders,
 } from './briefEmail';
+import { briefEmailTheme, type BriefEmailTheme } from './briefEmailTheme';
 import { dailyBriefEmailCopy, systemEmailLocale } from '../lib/systemEmailCopy';
 import { prepareDigest, type PreparedDigest } from './digest/generate';
 import { renderedMessageIds, type DigestEmail } from './digest/view';
@@ -55,6 +56,7 @@ function briefEmailBlocks(input: {
 	bundledLine: (total: number) => string;
 	emptyLine: string;
 	baseUrl: string;
+	textColor: string;
 }): EditorBlock[] {
 	const blocks: EditorBlock[] = [
 		{
@@ -64,7 +66,7 @@ function briefEmailBlocks(input: {
 				html: `<h1 style="font-size:20px;margin:0 0 12px">${escapeHtml(input.heading)}</h1>`,
 				blockType: 'h1',
 				fontSize: 20,
-				textColor: '#1a1a1a',
+				textColor: input.textColor,
 			},
 		},
 	];
@@ -77,7 +79,7 @@ function briefEmailBlocks(input: {
 				html: `<p>${escapeHtml(input.emptyLine)}</p>`,
 				blockType: 'paragraph',
 				fontSize: 15,
-				textColor: '#444',
+				textColor: input.textColor,
 			},
 		});
 	}
@@ -97,7 +99,7 @@ function briefEmailBlocks(input: {
 				html: `<p style="margin:0 0 10px">${titleHtml}${subtitle}</p>`,
 				blockType: 'paragraph',
 				fontSize: 15,
-				textColor: '#1a1a1a',
+				textColor: input.textColor,
 			},
 		});
 	}
@@ -112,7 +114,7 @@ function briefEmailBlocks(input: {
 				html: `<p style="margin:16px 0 0">${escapeHtml(input.bundledLine(bundledTotal))}</p>`,
 				blockType: 'paragraph',
 				fontSize: 13,
-				textColor: '#666',
+				textColor: input.textColor,
 			},
 		});
 	}
@@ -136,6 +138,7 @@ export function sendersBlocks(input: {
 	senders: NonNullable<BriefEmailPayloadSenders>;
 	copy: ReturnType<typeof dailyBriefEmailCopy>;
 	baseUrl: string;
+	textColor: string;
 }): EditorBlock[] {
 	const { senders, copy } = input;
 	const lines = [
@@ -158,7 +161,7 @@ export function sendersBlocks(input: {
 				html: `<p style="margin:16px 0 0">${html}</p>`,
 				blockType: 'paragraph',
 				fontSize: 13,
-				textColor: '#444',
+				textColor: input.textColor,
 			},
 		},
 	];
@@ -170,10 +173,11 @@ type DigestRef = Extract<PreparedDigest, { kind: 'ready' }>;
 /** Renders of one brief before it goes without a digest whose lines keep changing. */
 const MAX_DIGEST_RENDERS = 2;
 
-/** One delivery pass: when it listed the due briefs, and the site links point at. */
+/** One delivery pass: when it listed the due briefs, the site links point at, and the look. */
 interface Pass {
 	listedAt: number;
 	baseUrl: string;
+	theme: BriefEmailTheme;
 }
 
 /** Render one brief (with its digest lines, when given), store it and deliver it. */
@@ -183,7 +187,8 @@ async function renderAndDeliver(
 	pass: Pass,
 	digest: { ref: DigestRef; email: DigestEmail } | null
 ): Promise<{ delivered: boolean; isDigestStale?: boolean }> {
-	const { baseUrl } = pass;
+	const { baseUrl, theme } = pass;
+	const textColor = theme.bodyTextColor;
 	// In the recipient's own language, from `userProfiles.locale` — absent means
 	// English, exactly what every account had before the picker existed.
 	const locale = systemEmailLocale(entry.locale);
@@ -196,21 +201,22 @@ async function renderAndDeliver(
 		bundledLine: copy.bundledLine,
 		emptyLine: copy.emptyLine,
 		baseUrl,
+		textColor,
 	});
-	if (digest) blocks.push(...digestBlocks({ digest: digest.email, copy, baseUrl }));
-	if (entry.senders) blocks.push(...sendersBlocks({ senders: entry.senders, copy, baseUrl }));
-	// No theme: the brief's blocks set text colours that read on the default
-	// white page, and a dark brand background would hide them.
+	if (digest) blocks.push(...digestBlocks({ digest: digest.email, copy, baseUrl, textColor }));
+	if (entry.senders)
+		blocks.push(...sendersBlocks({ senders: entry.senders, copy, baseUrl, textColor }));
 	const bodyHtml = renderEmailHtml(
 		blocks,
-		buildRenderOptions(
+		storedRenderOptions(
+			blocks,
 			{
 				variableType: 'personalization',
 				language: locale,
 				previewText: undefined,
 				isLightOnly: undefined,
 			},
-			organizationRenderSettings(undefined),
+			theme,
 			{ title: subject }
 		)
 	);
@@ -326,6 +332,20 @@ async function renderLoop(
 }
 
 /**
+ * The workspace's look. A brief is due for one tick a day, so a theme that
+ * cannot be read costs the look and not the brief.
+ */
+async function readTheme(ctx: ActionCtx): Promise<BriefEmailTheme> {
+	try {
+		const theme = await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {});
+		return briefEmailTheme(theme ?? undefined);
+	} catch (err) {
+		logError('[Daily Brief] email theme unavailable, using the default look', err);
+		return briefEmailTheme(undefined);
+	}
+}
+
+/**
  * Deliver every brief that is due in this tick.
  *
  * Per-user failures are logged and skipped, never thrown: one unrenderable brief
@@ -347,6 +367,7 @@ export const deliverDueBriefs = internalAction({
 		const pass: Pass = {
 			listedAt,
 			baseUrl: (getOptional('SITE_URL') ?? '').replace(/\/+$/, ''),
+			theme: await readTheme(ctx),
 		};
 		let delivered = 0;
 		for (const entry of due) {

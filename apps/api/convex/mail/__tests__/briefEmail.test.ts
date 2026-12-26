@@ -11,7 +11,10 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import type * as brandKit from '@owlat/shared/brandKit';
+import { resolveBrandKitDesign } from '@owlat/shared/brandKit';
+import { contrastRatio, parseCssColor } from '@owlat/shared/cssColor';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
 import { internal } from '../../_generated/api';
@@ -21,6 +24,8 @@ import {
 	localDayIndex,
 	localMinuteOfDay,
 } from '../briefEmail';
+import { briefEmailTheme } from '../briefEmailTheme';
+import { openStoredInlineBody } from '../../lib/messageBodyStore';
 import { modules, seedMailbox, seedFolder, seedMessage } from './helpers.testlib';
 
 vi.mock('../../lib/sessionOrganization', async () => {
@@ -33,6 +38,11 @@ vi.mock('../../lib/sessionOrganization', async () => {
 			activeOrganizationId: 'org-1',
 		})),
 	};
+});
+
+vi.mock('@owlat/shared/brandKit', async (importActual) => {
+	const actual = await importActual<typeof brandKit>();
+	return { ...actual, resolveBrandKitDesign: vi.fn(actual.resolveBrandKitDesign) };
 });
 
 /** 2026-03-01T06:00:00Z. */
@@ -269,5 +279,142 @@ describe('mail.briefEmail.deliverBriefEmail', () => {
 				.first()
 		);
 		expect(newest?.bundled.some((b) => b.threadId === briefThread!._id)).toBe(false);
+	});
+});
+
+const contrast = (ink: string, background: string) =>
+	contrastRatio(parseCssColor(ink)!, parseCssColor(background)!);
+
+describe('briefEmailTheme', () => {
+	it('keeps the colours of a brand kit that read on its background', () => {
+		expect(
+			briefEmailTheme({
+				backgroundColor: '#fbf3e4',
+				bodyTextColor: '#4a3426',
+				linkColor: '#a63d2f',
+				headingFontFamily: 'Georgia, serif',
+			})
+		).toEqual({
+			backgroundColor: '#fbf3e4',
+			bodyTextColor: '#4a3426',
+			linkColor: '#a63d2f',
+			headingFontFamily: 'Georgia, serif',
+		});
+	});
+
+	it.each([
+		['no theme', undefined],
+		['a dark background and no brand kit', { backgroundColor: '#14213d' }],
+		['a background neither default reads on', { backgroundColor: '#767676' }],
+		[
+			'kit colours that do not read',
+			{ backgroundColor: '#111111', bodyTextColor: '#222222', linkColor: '#000080' },
+		],
+		[
+			'kit colours that are see-through',
+			{ backgroundColor: '#ffffff', bodyTextColor: '#00000033', linkColor: 'transparent' },
+		],
+		['colours that do not parse', { backgroundColor: 'nope', bodyTextColor: 'x', linkColor: 'y' }],
+		['a see-through background', { backgroundColor: 'rgba(0, 0, 0, 0.5)' }],
+		['a background only a browser reads', { backgroundColor: '#000000 !important' }],
+		['a system colour behind the text', { backgroundColor: 'windowtext' }],
+		[
+			'system colours on a dark background',
+			{ backgroundColor: '#14213d', bodyTextColor: 'canvas', linkColor: 'canvas' },
+		],
+	])('gives readable solid colours for %s', (_name, theme) => {
+		const { backgroundColor, bodyTextColor, linkColor } = briefEmailTheme(theme);
+		// The mail paints the very background the contrast was checked on.
+		for (const color of [backgroundColor, bodyTextColor, linkColor])
+			expect(color).toMatch(/^#[0-9a-f]{6}$/);
+		expect(contrast(bodyTextColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+		expect(contrast(linkColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('takes the default for a system colour, which mail apps read differently', () => {
+		expect(briefEmailTheme({ backgroundColor: 'windowtext' }).backgroundColor).toBe('#ffffff');
+		expect(briefEmailTheme({ bodyTextColor: 'windowtext', linkColor: 'linktext' })).toMatchObject({
+			bodyTextColor: '#374151',
+			linkColor: '#2563eb',
+		});
+	});
+
+	it('finds a readable text colour for every shade of grey', () => {
+		for (let shade = 0; shade < 256; shade += 1) {
+			const backgroundColor = `#${shade.toString(16).padStart(2, '0').repeat(3)}`;
+			const { bodyTextColor, linkColor } = briefEmailTheme({ backgroundColor });
+			expect(contrast(bodyTextColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+			expect(contrast(linkColor, backgroundColor)).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+});
+
+describe('the look of the delivered brief', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function deliveredHtml(settings: object) {
+		vi.useFakeTimers({ now: UTC_0600, toFake: ['Date'] });
+		const t = convexTest(schema, modules);
+		await seedBriefAndPreference(t);
+		await t.run(async (ctx) => {
+			const row = await ctx.db.query('instanceSettings').first();
+			await ctx.db.patch(row!._id, settings);
+		});
+		const { delivered } = await t.action(internal.mail.briefEmailActions.deliverDueBriefs, {});
+		expect(delivered).toBe(1);
+		return await t.run(async (ctx) => {
+			const messages = await ctx.db.query('mailMessages').collect();
+			const brief = messages.find((message) => message.subject.startsWith('Your daily brief'));
+			return (await openStoredInlineBody(ctx.db, brief!)).html ?? '';
+		});
+	}
+
+	const emailTheme = {
+		primaryColor: '#a63d2f',
+		fontFamily: 'Verdana, sans-serif',
+		backgroundColor: '#fbf3e4',
+	};
+
+	it('takes the colours and fonts of the brand kit, and dark styles for dark mode', async () => {
+		const html = await deliveredHtml({
+			emailTheme,
+			brandKit: {
+				textColor: '#4a3426',
+				linkColor: '#a63d2f',
+				headingFontFamily: 'Georgia, serif',
+			},
+		});
+		expect(html).toContain('background-color:#fbf3e4');
+		expect(html).toContain('font-family:Verdana, sans-serif');
+		expect(html).toContain('font-family:Georgia, serif');
+		expect(html).toContain('a{color:#a63d2f}');
+		// The text and link colours written on the elements are the kit's.
+		const inks = [...html.matchAll(/style="[^"]*?(?<![\w-])color:([^;"]+)/g)].map((m) => m[1]);
+		expect(new Set(inks)).toEqual(new Set(['#4a3426', '#a63d2f']));
+		expect(html).toContain('prefers-color-scheme');
+	});
+
+	it('reads on a dark background that came without a text colour', async () => {
+		const html = await deliveredHtml({ emailTheme: { ...emailTheme, backgroundColor: '#14213d' } });
+		expect(html).toContain('background-color:#14213d');
+		const inks = [...html.matchAll(/style="[^"]*?(?<![\w-])color:([^;"]+)/g)].map((m) => m[1]!);
+		expect(inks.length).toBeGreaterThan(0);
+		for (const ink of inks) expect(contrast(ink, '#14213d')).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('goes out in the default look when the theme cannot be read', async () => {
+		vi.mocked(resolveBrandKitDesign).mockImplementationOnce(() => {
+			throw new Error('unreadable theme');
+		});
+		const html = await deliveredHtml({ emailTheme });
+		expect(html).toContain('background-color:#ffffff');
+	});
+
+	it('has no dark styles in a workspace that sends light mail only', async () => {
+		const html = await deliveredHtml({ emailTheme, brandKit: { isLightOnly: true } });
+		expect(html).not.toContain('@media (prefers-color-scheme:dark)');
+		expect(html).toContain('color-scheme:light only');
 	});
 });
