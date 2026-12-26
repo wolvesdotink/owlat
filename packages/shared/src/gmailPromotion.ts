@@ -5,11 +5,11 @@
  * https://developers.google.com/workspace/gmail/promotab/reference
  */
 
-export const GMAIL_OFFER_TEXT_MAX = 45;
+const GMAIL_OFFER_TEXT_MAX = 45;
 /** Owlat's own cap: the link goes out in every copy of the email. */
-export const GMAIL_PROMOTION_LINK_MAX = 1000;
+const GMAIL_PROMOTION_LINK_MAX = 1000;
 /** A single preview image is 1.91:1, and Gmail crops the rest off the sides. */
-export const GMAIL_IMAGE_RATIO = 1.91;
+const GMAIL_IMAGE_RATIO = 1.91;
 /** Lets the usual 1200 x 630 through; a crop this small cuts nothing that matters. */
 const RATIO_TOLERANCE = 0.05;
 /** The end of the year 9999: a later date has no four-digit year to write. */
@@ -47,7 +47,7 @@ export interface GmailPromotionIssue {
 }
 
 /** An absolute https address without a user name or password in it. */
-export function isPlainHttpsUrl(value: string): boolean {
+function isPlainHttpsUrl(value: string): boolean {
 	try {
 		const url = new URL(value);
 		return url.protocol === 'https:' && !url.username && !url.password;

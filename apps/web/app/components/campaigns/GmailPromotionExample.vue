@@ -27,6 +27,7 @@ const { t } = useI18n();
 				<div class="h-2.5 w-3/4 rounded-full bg-text-tertiary/30" />
 				<div class="flex flex-wrap gap-2 text-xs">
 					<span
+						v-if="description || !(discountCode || imageUrl)"
 						class="max-w-full truncate rounded bg-success/15 px-2 py-0.5 font-medium text-success"
 					>
 						{{ description ?? t('components.campaigns.gmailPromotion.descriptionPlaceholder') }}

@@ -191,6 +191,15 @@ describe('GmailPromotionDialog', () => {
 		});
 	});
 
+	it('shows a sample discount in the example only while the offer is empty', async () => {
+		const wrapper = mountDialog();
+		const example = wrapper.find('figure');
+		expect(example.text()).toContain('20% off');
+		await fill(wrapper, 'Discount code', 'save20');
+		expect(example.text()).toContain('Code SAVE20');
+		expect(example.text()).not.toContain('20% off');
+	});
+
 	it('drops a removed picture from the example', async () => {
 		picture.value = { url: 'https://example.com/a.png', problem: null };
 		const wrapper = mountDialog({
