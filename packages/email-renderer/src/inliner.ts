@@ -8,6 +8,8 @@
  * This is critical for Gmail, Yahoo, and other clients that strip <style> tags.
  */
 
+import { withPlainCopies } from './helpers/important';
+
 interface CssRule {
 	selector: string;
 	declarations: string; // e.g. "color:red;font-size:16px"
@@ -40,24 +42,6 @@ const SKIP_INLINE_PROPS = new Set([
 	'animation-fill-mode',
 	'transition',
 ]);
-
-const IMPORTANT = /\s*!\s*important\s*$/i;
-
-/**
- * Declarations in the order a style attribute needs them. GMX, WEB.DE and
- * Orange drop a declaration with `!important`, and Outlook on Windows ignores
- * one in a style attribute, so each comes after a copy without it. They go
- * last, where the copies win over the declarations `!important` outranks.
- */
-const withPlainCopies = (declarations: Declaration[]): Declaration[] => [
-	...declarations.filter(({ text }) => !IMPORTANT.test(text)),
-	...declarations
-		.filter(({ text }) => IMPORTANT.test(text))
-		.flatMap(({ text, prop }) => [
-			{ text: text.replace(IMPORTANT, ''), prop },
-			{ text, prop },
-		]),
-];
 
 /**
  * Annotation comments an author can put before a rule:
@@ -295,9 +279,9 @@ export const inlineCss = (html: string): string => {
 				.flatMap((rule) => rule.declarations.split(';'))
 				// The declarations go into a double-quoted `style` attribute.
 				.map((declaration) => declaration.replace(/"/g, '&quot;'))
-				.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
-				.filter((declaration) => declaration.prop)
-		);
+		)
+			.map((text) => ({ text, prop: text.split(':')[0]?.trim().toLowerCase() ?? '' }))
+			.filter((declaration) => declaration.prop);
 		declarationsByElement.set(key, declarations);
 		return declarations;
 	};

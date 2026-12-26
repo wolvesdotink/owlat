@@ -5,7 +5,7 @@ import { resolvePlainText } from './plaintext';
 import { withVisiblePreview } from './preheader';
 import { isPlainMail, renderPlainMail } from './plainMail';
 import { buildRenderOptions, type OrganizationRenderSettings } from './renderOptions';
-import { sanitizeRawHtml } from './sanitize';
+import { authorMarkup } from './helpers/authorHtml';
 
 /**
  * The ONE place a Postbox draft becomes wire bodies.
@@ -149,7 +149,7 @@ export function renderDraftBodies(
 				const html = isPlainMail(blocks)
 					? renderPlainMail(
 							blocks.map((block) => renderBlockFragment(block, renderOptions)).join('') +
-								sanitizeRawHtml(tail),
+								authorMarkup(tail),
 							renderOptions
 						)
 					: withVisiblePreview(
@@ -171,7 +171,7 @@ export function renderDraftBodies(
 		content: { html: draft.bodyHtml || '' },
 	} as unknown as EditorBlock;
 	return {
-		html: renderPlainMail(sanitizeRawHtml(draft.bodyHtml || ''), renderOptions),
+		html: renderPlainMail(authorMarkup(draft.bodyHtml || ''), renderOptions),
 		text: resolvePlainText([wrapped], draft.bodyText),
 	};
 }
