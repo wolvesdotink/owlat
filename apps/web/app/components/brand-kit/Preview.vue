@@ -98,7 +98,12 @@ const html = computed(() =>
 	renderEmailHtml(
 		blocks.value,
 		buildRenderOptions(
-			{ variableType: 'personalization', language: undefined, previewText: undefined },
+			{
+				variableType: 'personalization',
+				language: undefined,
+				previewText: undefined,
+				lightOnly: undefined,
+			},
 			{
 				theme: brandKitEmailTheme(fullDesign.value),
 				assetBaseUrl: currentConversationLinkOrigin() ?? undefined,

@@ -68,6 +68,19 @@ const Passthrough = defineComponent({
 	},
 });
 
+const LightOnlySelect = defineComponent({
+	props: { modelValue: { type: Boolean, default: null } },
+	emits: ['update:modelValue'],
+	setup(props, { emit }) {
+		return () =>
+			h('button', {
+				class: 'light-only',
+				'data-value': String(props.modelValue),
+				onClick: () => emit('update:modelValue', true),
+			});
+	},
+});
+
 const updateRef = api.emailTemplates.emails.update;
 let update: ReturnType<typeof vi.fn>;
 /** Type change and default-language swap; no case here may reach them. */
@@ -89,6 +102,7 @@ function mountWith(translations: string | undefined) {
 			stubs: {
 				EmailSubjectSettingsCard: SubjectCard,
 				EmailTranslationsCard: true,
+				EmailLightOnlySelect: LightOnlySelect,
 				UiButton: Button,
 				UiCard: Passthrough,
 				UiQueryBoundary: Passthrough,
@@ -161,6 +175,20 @@ describe('email Settings page over stored translations', () => {
 		const write = update.mock.calls[0]![0] as { translations: string; subject: string };
 		expect(write.subject).toBe('A new subject');
 		expect(JSON.parse(write.translations)).toEqual({ de: STORED_DE });
+	});
+
+	it('saves the light-only choice with HTML rendered from it', async () => {
+		const w = mountWith(JSON.stringify({ de: STORED_DE }));
+		await flushPromises();
+		expect(w.get('.light-only').attributes('data-value')).toBe('null');
+
+		await w.get('.light-only').trigger('click');
+		await saveButton(w).trigger('click');
+		await flushPromises();
+
+		const write = update.mock.calls[0]![0] as { lightOnly: boolean; htmlTranslations: string };
+		expect(write.lightOnly).toBe(true);
+		expect(write.htmlTranslations).toContain('light only');
 	});
 
 	it.each([

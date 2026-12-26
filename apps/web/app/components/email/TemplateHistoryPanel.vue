@@ -34,6 +34,11 @@ const props = defineProps<{
 	hasUnsavedChanges: boolean;
 	/** The email's default language, for the previews. */
 	language?: string;
+	/**
+	 * The email's current choice between light only and dark styles (`null`
+	 * follows the brand kit). A restore leaves it alone, so every preview uses it.
+	 */
+	lightOnly: boolean | null;
 	/** The editor saves by itself (a draft): a restore needs no Save. */
 	autosaves?: boolean;
 	/** The editor's state right now, unsaved edits included; enables "Compare". */
@@ -137,6 +142,7 @@ async function openPreview(version: VersionSummary) {
 			language: props.language,
 			// A version restores without its preview line, and the line is hidden.
 			previewText: undefined,
+			lightOnly: props.lightOnly ?? undefined,
 		});
 	} catch {
 		previewVersion.value = null;
@@ -178,6 +184,7 @@ async function openCompare(version: VersionSummary) {
 		detail: current.name,
 		blocks: current.blocks,
 		subject: current.subject,
+		lightOnly: props.lightOnly,
 	};
 	isCompareLoading.value = true;
 	try {
@@ -188,6 +195,7 @@ async function openCompare(version: VersionSummary) {
 			detail: absoluteTime(version.createdAt),
 			blocks: state.blocks,
 			subject: state.subject,
+			lightOnly: props.lightOnly,
 		};
 	} catch {
 		if (request !== compareRequest) return;

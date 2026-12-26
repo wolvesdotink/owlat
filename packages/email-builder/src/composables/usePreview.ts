@@ -191,6 +191,8 @@ export function usePreview(options: UsePreviewOptions): UsePreviewReturn {
 				variableType: variableType.value,
 				language: lang ?? language?.value,
 				previewText: preheaderText ?? previewText?.value,
+				// The host puts the email's own choice into the theme it passes.
+				lightOnly: undefined,
 			},
 			{ theme: theme.value, assetBaseUrl: assetBaseUrl?.value },
 			{ ...panel, darkMode, variableValues: previewValues.value }

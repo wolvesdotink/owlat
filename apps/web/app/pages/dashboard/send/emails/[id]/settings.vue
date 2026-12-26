@@ -57,6 +57,8 @@ const form = reactive({
 	previewText: '',
 	defaultLanguage: 'en',
 	supportedLanguages: [] as string[],
+	/** `null` follows the brand kit. */
+	lightOnly: null as boolean | null,
 });
 
 // Translations keyed by language code (only the fields this page edits)
@@ -112,6 +114,7 @@ const { hasChanges, markClean } = useEditorDirtyTracking({
 		form.defaultLanguage = t.defaultLanguage || 'en';
 		persistedDefaultLanguage.value = t.defaultLanguage || 'en';
 		form.supportedLanguages = [...(t.supportedLanguages || [])];
+		form.lightOnly = t.lightOnly ?? null;
 
 		const overlays = readTranslationOverlays(t.translations);
 		storedTranslationsUnreadable.value = overlays === null;
@@ -183,6 +186,7 @@ const handleSave = async (): Promise<boolean> => {
 				defaultLanguage: form.defaultLanguage,
 				supportedLanguages: form.supportedLanguages,
 				translations: buildTranslationsJson(),
+				lightOnly: form.lightOnly,
 			},
 			base: {
 				content: row.content,
@@ -190,7 +194,11 @@ const handleSave = async (): Promise<boolean> => {
 				translations: row.translations,
 				revision: row.contentRevision ?? 0,
 			},
-			renderOptions: { organization: renderSettings.value, variableType: 'personalization' },
+			renderOptions: {
+				organization: renderSettings.value,
+				variableType: 'personalization',
+				lightOnly: form.lightOnly ?? undefined,
+			},
 			update: (payload) => updateTemplate({ templateId: templateId.value, ...payload }),
 			setDefaultLanguage: (payload) =>
 				promoteDefaultLanguage({ templateId: templateId.value, ...payload }),
@@ -363,6 +371,10 @@ const handleBack = () => {
 						v-model:preview-text="form.previewText"
 						:published="template.status === 'published'"
 					/>
+
+					<UiCard>
+						<EmailLightOnlySelect v-model="form.lightOnly" />
+					</UiCard>
 
 					<EmailTranslationsCard
 						v-model:translations="translations"

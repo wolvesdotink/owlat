@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The transactional editor's send options below the canvas. The unsubscribe
- * footer is part of the draft and saves with it. The rest leave what the email
+ * footer and the dark mode choice are part of the draft and save with it. The rest leave what the email
  * says alone, so they apply at once, also while the email is published: which
  * variables a caller may leave out (`transactional/sendOptions.ts`
  * `setVariableOptional`), each variable's example value for the preview and
@@ -30,6 +30,7 @@ const props = defineProps<{
 }>();
 
 const showUnsubscribe = defineModel<boolean>('showUnsubscribe', { required: true });
+const lightOnly = defineModel<boolean | null>('lightOnly', { required: true });
 
 const { t } = useI18n();
 const { isAdmin: canManage } = usePermissions();
@@ -78,6 +79,10 @@ async function toggleExempt(isExempt: boolean) {
 				:label="t('dashboard.send.transactional.detail.edit.unsubscribe.title')"
 				class="shrink-0"
 			/>
+		</div>
+
+		<div class="mt-3 rounded-lg shadow-surface-1 bg-bg-elevated px-10 py-5">
+			<EmailLightOnlySelect v-model="lightOnly" />
 		</div>
 
 		<section

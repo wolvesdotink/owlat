@@ -64,6 +64,20 @@ const status = (presend: ReturnType<typeof usePresendChecks>, id: string) =>
 	presend.checks.value.find((check) => check.id === id)?.status;
 
 describe('usePresendChecks', () => {
+	it('checks dark mode contrast unless the email goes out light only', () => {
+		const lightOnlyKit = () => ({
+			emailTheme: ref({ ...DEFAULT_EMAIL_THEME, lightOnly: true }),
+			senderAddress: ref(undefined),
+		});
+		expect(status(setup().presend, 'contrastDark')).toBe('pass');
+		expect(status(setup({ lightOnly: true }).presend, 'contrastDark')).toBeUndefined();
+
+		vi.stubGlobal('useEmailTheme', lightOnlyKit);
+		expect(status(setup().presend, 'contrastDark')).toBeUndefined();
+		// The email's own choice beats the brand kit's.
+		expect(status(setup({ lightOnly: false }).presend, 'contrastDark')).toBe('pass');
+	});
+
 	it('asks the server only when run, with the probe-ready URLs and the message', async () => {
 		const { presend } = setup();
 		await flushPromises();

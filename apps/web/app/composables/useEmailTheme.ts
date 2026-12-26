@@ -6,7 +6,19 @@ import {
 	senderPostalAddress,
 } from '@owlat/shared/brandKit';
 import type { OrganizationRenderSettings } from '@owlat/email-renderer';
+import type { EmailTheme } from '@owlat/shared';
 import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
+
+/**
+ * The theme one email is shown with: the brand kit's, with the email's own
+ * choice between light only and dark styles where it made one.
+ */
+export function emailThemeWithChoice(
+	theme: EmailTheme,
+	lightOnly: boolean | null | undefined
+): EmailTheme {
+	return typeof lightOnly === 'boolean' ? { ...theme, lightOnly } : theme;
+}
 
 /**
  * The organization's email theme and brand kit — the single source for every

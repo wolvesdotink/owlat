@@ -4,7 +4,9 @@ import {
 	diffTemplateVersions,
 	type BlockChangeKind,
 	type FieldChange,
+	type MetaChange,
 } from '@owlat/email-renderer';
+import { lightOnlyOption } from '~/utils/lightOnlyOption';
 
 /**
  * Two versions of an email side by side: each rendered with its changed Blocks
@@ -22,6 +24,8 @@ export interface CompareSide {
 	subject: string;
 	/** Compared only when both sides carry it. */
 	previewText?: string;
+	/** The choice this side was or would be sent with; `null` follows the brand kit. */
+	lightOnly: boolean | null;
 }
 
 const props = defineProps<{
@@ -49,11 +53,13 @@ const diff = computed(() => {
 			blocks: props.before.blocks,
 			subject: props.before.subject,
 			previewText: props.before.previewText,
+			lightOnly: props.before.lightOnly,
 		},
 		{
 			blocks: props.after.blocks,
 			subject: props.after.subject,
 			previewText: props.after.previewText,
+			lightOnly: props.after.lightOnly,
 		}
 	);
 });
@@ -73,6 +79,7 @@ const panes = computed(() => {
 			variableType: 'personalization',
 			language: props.language,
 			previewText: side.previewText,
+			lightOnly: side.lightOnly ?? undefined,
 			diffOutlines: outlines,
 		});
 	return [
@@ -151,6 +158,14 @@ const partsLabel = (parts: { copy: boolean; links: boolean; other: boolean }, mo
 		.filter(Boolean)
 		.join(' · ');
 
+/** A changed setting's value on one side, in words. */
+const metaLabel = (change: MetaChange, side: 'before' | 'after') => {
+	if (change.field === 'lightOnly') {
+		return t(`components.email.lightOnlySelect.${lightOnlyOption(change[side])}`);
+	}
+	return change[side] || t(`${KEY}.empty`);
+};
+
 const changeKey = (change: FieldChange, index: number) =>
 	`${change.blockId}:${change.field}:${change.kind}:${index}`;
 
@@ -195,10 +210,10 @@ const isOpen = computed({
 				<div v-for="change in diff.meta" :key="change.field" class="flex flex-wrap gap-x-2">
 					<dt class="text-text-secondary">{{ t(`${KEY}.meta.${change.field}`) }}</dt>
 					<dd class="min-w-0 break-words">
-						<del class="text-error">{{ change.before || t(`${KEY}.empty`) }}</del>
+						<del class="text-error">{{ metaLabel(change, 'before') }}</del>
 						<span class="text-text-tertiary" aria-hidden="true"> → </span>
 						<ins class="text-success underline decoration-success/40 underline-offset-2">{{
-							change.after || t(`${KEY}.empty`)
+							metaLabel(change, 'after')
 						}}</ins>
 					</dd>
 				</div>

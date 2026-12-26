@@ -72,6 +72,7 @@ function mountPanel(
 		props: {
 			templateId: 'template1' as never,
 			hasUnsavedChanges,
+			lightOnly: null,
 			autosaves,
 			...(readCurrent ? { readCurrent } : {}),
 		},

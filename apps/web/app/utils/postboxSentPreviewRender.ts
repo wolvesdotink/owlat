@@ -26,6 +26,14 @@ export interface SentPreview {
 	text: string;
 }
 
+/** What the instance decides about the rendering. */
+export interface SentPreviewSettings {
+	/** The address this instance is reached at, which stands for the server's SITE_URL. */
+	assetBaseUrl: string | undefined;
+	/** The brand kit's light-only setting; a design follows it. */
+	lightOnly: boolean;
+}
+
 /**
  * The three renderings of one draft. Blocks and HTML both flow through the
  * shared derivation, so simple-mode and designer drafts are previewed the same
@@ -37,19 +45,17 @@ export interface SentPreview {
  * (`inlineImageUrl`) instead, at the same step. One without a URL yet keeps no
  * src. The plain-text part carries no images, so it is the same either way.
  *
- * `assetBaseUrl` is the address this instance is reached at, which stands for
- * the server's SITE_URL.
  */
 export function buildSentPreview(
 	draft: DraftBodySource,
-	assetBaseUrl: string | undefined,
+	settings: SentPreviewSettings,
 	inlineImageUrl: (contentId: string) => string | undefined = () => undefined
 ): SentPreview {
 	const source = draft.bodyHtml
 		? { ...draft, bodyHtml: resolveInlineImageSrcs(draft.bodyHtml, inlineImageUrl) }
 		: draft;
-	const light = renderDraftBodies(source, { assetBaseUrl });
-	const dark = renderDraftBodies(source, { assetBaseUrl, darkMode: true });
+	const light = renderDraftBodies(source, settings);
+	const dark = renderDraftBodies(source, { ...settings, darkMode: true });
 	const shown = (html: string) => showDesignImages(html, inlineImageUrl);
 	return { html: shown(light.html), dark: shown(dark.html), text: light.text };
 }

@@ -76,6 +76,7 @@ const translationBase = computed<TranslationBase | null>(() =>
 const renderOptions = () => ({
 	organization: renderSettings.value,
 	variableType: props.emailType === 'marketing' ? ('personalization' as const) : ('data' as const),
+	lightOnly: email.value?.lightOnly,
 });
 
 // One write per save: the language's overlay and the HTML rendered from it,

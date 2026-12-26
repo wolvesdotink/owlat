@@ -92,8 +92,8 @@ export function useBuilderPreview({
 	watch(blocksVersion, () => {
 		if (previewMode.value !== 'edit') regenerate();
 	});
-	// A co-editor can change the preview text or the language while this preview is open.
-	watch([previewText, language], () => {
+	// A co-editor can change these while this preview is open.
+	watch([previewText, language, () => theme.value.lightOnly], () => {
 		if (previewMode.value !== 'edit') regenerateHtml();
 	});
 

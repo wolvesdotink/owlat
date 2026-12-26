@@ -60,6 +60,7 @@ function designFields(source: BrandKitFields): BrandKitFields {
 		buttonPaddingX: source.buttonPaddingX,
 		buttonPaddingY: source.buttonPaddingY,
 		baseWidth: source.baseWidth,
+		lightOnly: source.lightOnly,
 		footerCompanyName: source.footerCompanyName,
 		footerAddress: source.footerAddress,
 		footerSocialLinks: source.footerSocialLinks.map((link) => ({ ...link })),
@@ -333,6 +334,42 @@ const buttonFields = [
 								{{ t('dashboard.admin.instance.brandKit.layout.emailWidthHelp') }}
 							</p>
 						</div>
+					</section>
+
+					<!-- Dark mode -->
+					<section
+						id="brand-dark-mode"
+						class="card space-y-3"
+						aria-labelledby="brand-kit-dark-mode"
+					>
+						<div class="flex items-center justify-between gap-4">
+							<h2 id="brand-kit-dark-mode" class="text-base font-medium text-text-primary">
+								{{ t('dashboard.admin.instance.brandKit.darkMode.title') }}
+							</h2>
+							<div class="flex items-center gap-3">
+								<SettingsResetToDefault
+									:changed="isFieldChanged('lightOnly')"
+									:label="t('dashboard.admin.instance.brandKit.darkMode.lightOnly')"
+									:disabled="isSaving"
+									@reset="resetField('lightOnly')"
+								/>
+								<UiSwitch
+									v-model="form.lightOnly"
+									:label="t('dashboard.admin.instance.brandKit.darkMode.lightOnly')"
+									:disabled="isSaving"
+									data-testid="brand-kit-light-only"
+								/>
+							</div>
+						</div>
+						<p class="text-sm text-text-primary">
+							{{ t('dashboard.admin.instance.brandKit.darkMode.lightOnly') }}
+						</p>
+						<p class="text-sm text-text-secondary">
+							{{ t('dashboard.admin.instance.brandKit.darkMode.help') }}
+						</p>
+						<p class="text-sm text-text-secondary">
+							{{ t('dashboard.admin.instance.brandKit.darkMode.scope') }}
+						</p>
 					</section>
 
 					<!-- Footer -->

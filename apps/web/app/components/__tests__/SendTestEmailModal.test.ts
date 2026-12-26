@@ -83,6 +83,8 @@ describe('SendTestEmailModal', () => {
 		const [, args] = action.mock.calls[0] as unknown as [string, Record<string, unknown>];
 		expect(JSON.parse(args['content'] as string)).toEqual(blocks);
 		expect(args).not.toHaveProperty('htmlContent');
+		// Left out, the server takes the stored choice; `false` would override it.
+		expect(args['lightOnly']).toBeUndefined();
 		expect(args).toMatchObject({
 			previewText: 'Preview line',
 			plainTextOverride: '',

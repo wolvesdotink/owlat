@@ -264,7 +264,10 @@ export function buildPresendChecks(input: PresendInput, scan: PresendScan): Pres
 		imageAltCheck(input, scan),
 		imageWidthCheck(input, scan),
 		contrastCheck('contrastLight', lightContrastItems(input.blocks, input.theme)),
-		contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme)),
+		// A light-only email has no dark styles to check.
+		...(input.theme.lightOnly
+			? []
+			: [contrastCheck('contrastDark', darkContrastItems(input.blocks, input.theme))]),
 		screeningCheck(input, scan),
 		subjectCheck(input),
 		unsubscribeCheck(),

@@ -53,6 +53,7 @@ describe('admin settings controls', () => {
 			'alertChannels',
 			'webhookSecret',
 			'brandColors',
+			'brandDarkMode',
 			'operatingMode',
 			'transactionalSender',
 			'transactionalSendLimits',
@@ -132,6 +133,7 @@ describe('admin settings controls', () => {
 		expect(first('on-call')).toBe('alertChannels');
 		expect(first('webhook secret')).toBe('webhookSecret');
 		expect(first('brand colors')).toBe('brandColors');
+		expect(first('light only email')).toBe('brandDarkMode');
 		expect(first('operating mode')).toBe('operatingMode');
 		expect(first('transactional sender')).toBe('transactionalSender');
 		expect(first('password reset')).toBe('transactionalSender');

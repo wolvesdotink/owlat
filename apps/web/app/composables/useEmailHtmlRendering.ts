@@ -19,7 +19,10 @@ export interface RenderOptions extends EmailRenderSource {
 }
 
 /** The part of `RenderOptions` that is the same for every language of an email. */
-export type SharedRenderOptions = Pick<RenderOptions, 'variableType' | 'organization'>;
+export type SharedRenderOptions = Pick<
+	RenderOptions,
+	'variableType' | 'organization' | 'lightOnly'
+>;
 
 interface LanguageRenderContent {
 	content: string;

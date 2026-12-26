@@ -30,6 +30,7 @@ const FIELD_KEYS: Record<string, string> = {
 	plainTextOverride: 'components.email.coeditNotices.fields.plainText',
 	attachments: 'components.email.coeditNotices.fields.attachments',
 	showUnsubscribe: 'components.email.coeditNotices.fields.unsubscribe',
+	lightOnly: 'components.email.coeditNotices.fields.lightOnly',
 };
 
 function message(notice: CoeditNoticeView): string {

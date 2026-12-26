@@ -5,6 +5,7 @@ import { renderDraftBodies } from '@owlat/email-renderer';
 import { createTestI18n } from '~/__tests__/i18n';
 
 const ORIGIN = 'https://mail.example.com';
+const SETTINGS = { assetBaseUrl: ORIGIN, lightOnly: false };
 
 // The panes carry catalog KEYS, not copy — the component resolves them.
 const { t } = createTestI18n().global;
@@ -29,7 +30,7 @@ describe('buildSentPreview', () => {
 	};
 
 	it('derives the HTML, the real plain-text alternative and a dark rendering', () => {
-		const preview = buildSentPreview(draft, ORIGIN);
+		const preview = buildSentPreview(draft, SETTINGS);
 		expect(preview.html).toContain('Numbers attached.');
 		expect(preview.text).toContain('Numbers attached.');
 		expect(preview.text).not.toMatch(/<[a-z]/i);
@@ -48,11 +49,33 @@ describe('buildSentPreview', () => {
 			]),
 		};
 		for (const source of [draft, design]) {
-			expect(buildSentPreview(source, ORIGIN).html).toBe(
-				renderDraftBodies(source, { assetBaseUrl: ORIGIN }).html
+			expect(buildSentPreview(source, SETTINGS).html).toBe(
+				renderDraftBodies(source, SETTINGS).html
 			);
 		}
-		expect(buildSentPreview(design, ORIGIN).html).toContain(`src="${ORIGIN}/social-icons/`);
+		expect(buildSentPreview(design, SETTINGS).html).toContain(`src="${ORIGIN}/social-icons/`);
+	});
+});
+
+describe('buildSentPreview with a light-only brand kit', () => {
+	const settings = { ...SETTINGS, lightOnly: true };
+
+	it('shows a design the same in a dark client', () => {
+		const design = {
+			composerMode: 'full',
+			bodyBlocks: JSON.stringify([
+				{ id: 'b', type: 'button', content: { text: 'Pay', url: ORIGIN } },
+			]),
+			subject: 'Invoice 4471',
+		};
+		const preview = buildSentPreview(design, settings);
+		expect(preview.html).toContain('content="light only"');
+		expect(preview.dark).toBe(preview.html);
+	});
+
+	it('leaves a plain mail alone', () => {
+		const draft = { composerMode: 'simple', bodyHtml: '<p>Hi</p>', subject: 'Invoice 4471' };
+		expect(buildSentPreview(draft, settings)).toEqual(buildSentPreview(draft, SETTINGS));
 	});
 });
 
@@ -68,7 +91,7 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 	const imgOf = (html: string) => /<img\b[^>]*>/.exec(html)?.[0] ?? '';
 
 	it('shows each one from the URL the editor has for its part, light and dark', () => {
-		const preview = buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid));
+		const preview = buildSentPreview(draft, SETTINGS, (cid) => urls.get(cid));
 		const escaped = url.replace(/&/g, '&amp;');
 		expect(imgOf(preview.html)).toContain(`src="${escaped}"`);
 		expect(imgOf(preview.dark)).toContain(`src="${escaped}"`);
@@ -77,7 +100,9 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 	});
 
 	it('loads it under the frame policy: the proxy URL is https', () => {
-		const srcdoc = sentPreviewSrcdoc(buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid)).html);
+		const srcdoc = sentPreviewSrcdoc(
+			buildSentPreview(draft, SETTINGS, (cid) => urls.get(cid)).html
+		);
 		expect(srcdoc).toMatch(/img-src https: data:;/);
 		expect(new URL(url).protocol).toBe('https:');
 	});
@@ -94,20 +119,20 @@ describe('buildSentPreview with pasted images (#1301)', () => {
 				},
 			]),
 		};
-		const preview = buildSentPreview(design, ORIGIN, (cid) => (cid === part ? url : undefined));
+		const preview = buildSentPreview(design, SETTINGS, (cid) => (cid === part ? url : undefined));
 		expect(imgOf(preview.html)).toContain(`src="${url.replace(/&/g, '&amp;')}"`);
-		expect(imgOf(buildSentPreview(design, ORIGIN).html)).not.toContain('src=');
+		expect(imgOf(buildSentPreview(design, SETTINGS).html)).not.toContain('src=');
 	});
 
 	it('leaves one whose URL is not known yet without a src', () => {
-		const preview = buildSentPreview(draft, ORIGIN, () => undefined);
+		const preview = buildSentPreview(draft, SETTINGS, () => undefined);
 		expect(imgOf(preview.html)).not.toContain('src=');
 		expect(imgOf(preview.html)).toContain('alt="logo.png"');
 	});
 
 	it('derives the same plain-text part with or without the URLs', () => {
-		expect(buildSentPreview(draft, ORIGIN, (cid) => urls.get(cid)).text).toBe(
-			buildSentPreview(draft, ORIGIN).text
+		expect(buildSentPreview(draft, SETTINGS, (cid) => urls.get(cid)).text).toBe(
+			buildSentPreview(draft, SETTINGS).text
 		);
 	});
 });
