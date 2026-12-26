@@ -78,6 +78,7 @@ const realSend: CampaignEnvelopeInput = {
 	listId: '"March" <topic-1.org.example>',
 	footerLanguage: 'de',
 	senderAddress: 'Org GmbH\n1 Example Street',
+	gmailPromotionMarkup: '<script type="application/ld+json">[]</script>',
 };
 
 const shadow = buildSeedShadowEnvelope(realSend, {
@@ -97,6 +98,14 @@ describe('buildSeedShadowEnvelope — identical transport', () => {
 		expect(shadow.providerType).toBe(realSend.providerType);
 		expect(shadow.ipPool).toBe(realSend.ipPool);
 		expect(shadow.deliveryDomain).toBe(realSend.deliveryDomain);
+	});
+
+	it('carries the Gmail promotion a subscriber gets', () => {
+		for (const envelope of [realSend, shadow]) {
+			expect(buildComposeInput(envelope)).toMatchObject({
+				gmailPromotionMarkup: realSend.gmailPromotionMarkup,
+			});
+		}
 	});
 
 	it('addresses the seed mailbox and nobody else', () => {

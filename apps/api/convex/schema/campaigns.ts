@@ -12,6 +12,7 @@ import {
 	campaignStartRefusalValidator,
 	campaignUnreachedCountValidator,
 	engagementPassValidator,
+	gmailPromotionValidator,
 } from '../lib/validators/campaigns';
 import { sendTrackingFields } from '../lib/validators/send';
 import {
@@ -297,6 +298,8 @@ export const campaignTables = {
 		archiveToken: v.optional(v.string()),
 		archiveHtmlContent: v.optional(v.string()),
 		archiveSubject: v.optional(v.string()),
+		// The offer shown on the preview in Gmail's Promotions tab. Absent = off.
+		gmailPromotion: v.optional(gmailPromotionValidator),
 		// Content scanning: reason if content was blocked by scanner
 		contentBlockReason: v.optional(v.string()),
 		// Why the last scheduled start did not happen (the campaign went back to

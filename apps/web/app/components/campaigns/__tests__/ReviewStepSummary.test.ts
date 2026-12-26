@@ -120,6 +120,7 @@ function mountStep(overrides: Partial<Record<string, unknown>> = {}) {
 				UiConfirmationDialog: true,
 				UiErrorAlert: errorAlertStub,
 				UiIconBox: true,
+				GmailPromotionCard: true,
 				CampaignsCapacitySchedulePanel: true,
 				CampaignsSendReadinessNote: true,
 				CampaignsTestEmailModal: true,

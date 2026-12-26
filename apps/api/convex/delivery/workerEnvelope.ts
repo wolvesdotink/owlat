@@ -47,6 +47,9 @@ export const envelopeInputValidator = v.union(
 		// keeps both.
 		footerLanguage: v.optional(v.string()),
 		senderAddress: v.optional(v.string()),
+		// The campaign's Gmail promotion (`campaigns/gmailPromotion.ts`), the same
+		// for every recipient: a seed shadow copy keeps it too.
+		gmailPromotionMarkup: v.optional(v.string()),
 		// Deliverability SEED PROBE marker. Set ONLY on a shadow copy addressed
 		// to an operator-owned seed mailbox (see `delivery/seedShadowCopy.ts`);
 		// the campaign composer stamps it as `X-Owlat-Seed-Probe` so the IMAP

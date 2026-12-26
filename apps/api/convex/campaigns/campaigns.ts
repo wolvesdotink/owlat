@@ -259,6 +259,7 @@ export const duplicate = campaignsMutation({
 			replyTo: campaign.replyTo,
 			subject: campaign.subject,
 			audience: campaign.audience,
+			gmailPromotion: campaign.gmailPromotion,
 			searchableText,
 			createdAt: now,
 			updatedAt: now,

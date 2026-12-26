@@ -117,6 +117,9 @@ export function buildSeedShadowEnvelope(
 	// the recipient's, and the footer is part of what is measured.
 	if (base.footerLanguage !== undefined) shadow.footerLanguage = base.footerLanguage;
 	if (base.senderAddress !== undefined) shadow.senderAddress = base.senderAddress;
+	if (base.gmailPromotionMarkup !== undefined) {
+		shadow.gmailPromotionMarkup = base.gmailPromotionMarkup;
+	}
 	// Kept so the shadow carries the same wire features a subscriber's copy
 	// does — the one-click header pair and the tracking pixel / wrapped links
 	// are exactly what a filter weighs. Both are keyed by the opaque probe id,

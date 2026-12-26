@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveNextSendTime, isValidTimeZone } from '../emailHelpers';
+import { resolveNextSendTime, isValidTimeZone, toOffsetDateTime } from '../emailHelpers';
 
 /** The local wall-clock {hour, minute} an instant maps to in a given zone. */
 function localHourMinute(instant: number, timeZone: string): { hour: number; minute: number } {
@@ -60,5 +60,16 @@ describe('resolveNextSendTime', () => {
 		const now = Date.UTC(2026, 0, 15, 3, 0, 0);
 		const target = resolveNextSendTime('Mars/Olympus', 9, 0, now);
 		expect(localHourMinute(target, 'UTC')).toEqual({ hour: 9, minute: 0 });
+	});
+});
+
+describe('toOffsetDateTime', () => {
+	it.each([
+		['Europe/Berlin', Date.UTC(2027, 0, 1, 22, 30), '2027-01-01T23:30:00+01:00'],
+		['Europe/Berlin', Date.UTC(2027, 6, 1, 22, 30), '2027-07-02T00:30:00+02:00'],
+		['America/St_Johns', Date.UTC(2027, 0, 1, 1), '2026-12-31T21:30:00-03:30'],
+		['UTC', Date.UTC(2027, 0, 1) + 999, '2027-01-01T00:00:00+00:00'],
+	])('writes the wall clock of %s with its offset', (zone, instant, expected) => {
+		expect(toOffsetDateTime(instant, zone)).toBe(expected);
 	});
 });

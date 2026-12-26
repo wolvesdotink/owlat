@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toLocalInputValue } from '~/utils/localDateTimeInput';
 import { api } from '@owlat/api';
 
 const { t } = useI18n();
@@ -61,18 +62,6 @@ const draft = reactive(defaultDraft());
 // from the other mailbox, so the picker holds while the draft has moved off it.
 const seeded = ref(JSON.stringify(draft));
 const isDirty = computed(() => loaded.value && JSON.stringify(draft) !== seeded.value);
-
-/**
- * A stored instant as the wall-clock value a `datetime-local` input shows.
- * The input has no zone and the save parses it as local time, so it must be
- * rendered in local time too; `toISOString()` would show UTC and shift the
- * window by the zone offset on every save.
- */
-function toLocalInputValue(ts: number): string {
-	const d = new Date(ts);
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 // Keyed on the mailbox as well: two mailboxes with no responder deliver equal
 // reads, and the form must still start over for the other one.

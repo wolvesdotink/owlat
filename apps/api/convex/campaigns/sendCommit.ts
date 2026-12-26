@@ -32,6 +32,7 @@ import { internal } from '../_generated/api';
 import type { Doc } from '../_generated/dataModel';
 import { internalMutation } from '../lib/writeFence';
 import { getLive } from '../lib/softDelete';
+import type { GmailPromotion } from '../lib/validators/campaigns';
 import { contentScanResultsFields } from '../schema/delivery';
 import { assertTransitioned, transitionCampaign } from './lifecycle';
 import { validateReadyToSend } from './preflight';
@@ -55,21 +56,25 @@ export function scannedSubject(
 }
 
 /**
- * SHA-256 over the scanned subject, HTML and translations. The action sends it
- * with its verdict and the commit recomputes it from the rows it reads, so a
- * template, translation or subject edited during the scan is caught without
- * shipping the HTML twice.
+ * SHA-256 over the scanned subject, HTML, translations and Gmail promotion. The
+ * action sends it with its verdict and the commit recomputes it from the rows it
+ * reads, so a template, translation, subject or promotion edited during the scan
+ * is caught without shipping the HTML twice.
  */
 export async function scannedContentDigest(
 	subject: string,
 	htmlContent: string,
-	htmlTranslations?: string
+	htmlTranslations?: string,
+	gmailPromotion?: GmailPromotion
 ): Promise<string> {
 	// NUL separator so ('a', 'bc') and ('ab', 'c') cannot digest alike. A
 	// template without translations digests as subject and HTML alone, so a
 	// scan started by the previous release still commits.
 	const translated = htmlTranslations ? `\u0000${htmlTranslations}` : '';
-	const bytes = new TextEncoder().encode(`${subject}\u0000${htmlContent}${translated}`);
+	const promoted = gmailPromotion
+		? `\u0000${[gmailPromotion.description, gmailPromotion.discountCode, gmailPromotion.image?.link].join('\u0000')}`
+		: '';
+	const bytes = new TextEncoder().encode(`${subject}\u0000${htmlContent}${translated}${promoted}`);
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -149,7 +154,8 @@ export const commitPreparation = internalMutation({
 			(await scannedContentDigest(
 				scannedSubject(campaign, template),
 				htmlContent,
-				template.htmlTranslations
+				template.htmlTranslations,
+				campaign.gmailPromotion
 			)) !== read.contentDigest
 		) {
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.startCampaignSend, { campaignId });

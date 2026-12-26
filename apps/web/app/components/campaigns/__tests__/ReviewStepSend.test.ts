@@ -183,6 +183,7 @@ function mountStep(
 				UiConfirmationDialog: confirmationDialogStub,
 				UiErrorAlert: true,
 				UiIconBox: true,
+				GmailPromotionCard: true,
 				CampaignsCapacitySchedulePanel: true,
 				CampaignsSendReadinessNote: true,
 				CampaignsTestEmailModal: true,
@@ -335,6 +336,11 @@ describe('ReviewStep send confirmation threshold', () => {
 			}
 		);
 		expect(wrapper.find('campaigns-send-timing-options-stub').attributes('start-at')).toBe(
+			String(new Date('2026-03-11T09:30:00').getTime())
+		);
+
+		// The Gmail promotion warns against the same start.
+		expect(wrapper.find('gmail-promotion-card-stub').attributes('start-at')).toBe(
 			String(new Date('2026-03-11T09:30:00').getTime())
 		);
 
