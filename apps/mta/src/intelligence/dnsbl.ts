@@ -128,11 +128,14 @@ async function checkAllZones(
 	return results;
 }
 
-/** The reason shown for an address: Spamhaus's when it is unmeasured, else the first one. */
+/**
+ * The reason shown for an address: Spamhaus's, when Spamhaus is unmeasured. The
+ * reason travels without a list name and every reader words it as Spamhaus's,
+ * so another list's reason must not take its place; `unknownOn` names the lists.
+ */
 function unknownReasonFor(results: readonly DnsblResult[]): DnsblUnknownReason | undefined {
 	const spamhaus = results.find((result) => result.id === 'spamhaus');
-	if (spamhaus?.status === 'unknown') return spamhaus.reason ?? 'resolver_unreachable';
-	return results.find((result) => result.status === 'unknown')?.reason;
+	return spamhaus?.status === 'unknown' ? (spamhaus.reason ?? 'resolver_unreachable') : undefined;
 }
 
 /**
