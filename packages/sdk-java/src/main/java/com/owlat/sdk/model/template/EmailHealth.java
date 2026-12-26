@@ -38,7 +38,7 @@ public class EmailHealth {
         return overall;
     }
 
-    /** Support of the top-level blocks across the known mail clients, per block. */
+    /** Share of email opens in clients that show a top-level block as designed, per block. */
     public int getCompatibility() {
         return compatibility;
     }

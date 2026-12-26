@@ -13,7 +13,7 @@
 				"selectClient": "Select a client above to analyze compatibility.",
 				"checking": "Checking compatibility with {client}…",
 				"failed": "Could not check compatibility with {client}. Refresh the preview to try again.",
-				"compatible": "compatible",
+				"findings": "Findings for {client}",
 				"errors": "{count} Error | {count} Errors",
 				"warnings": "{count} Warning | {count} Warnings",
 				"notes": "{count} Note | {count} Notes",
@@ -47,6 +47,7 @@
 					"poor": "Poor"
 				},
 				"compatibility": "Compatibility",
+				"compatibilityNote": "Compatibility is the share of email opens in clients that show your blocks as designed ({source}, {month}). Clients that show them with differences count 70%.",
 				"accessibility": "Accessibility",
 				"deliverability": "Deliverability",
 				"outlook": "Outlook",
@@ -96,6 +97,7 @@
 				"all": "All Clients",
 				"title": "Email Client",
 				"clear": "Clear",
+				"openShare": "Share of email opens ({source}, {month}). Apple's share is too high, because its privacy feature opens emails nobody has read.",
 				"popular": "Popular"
 			},
 			"devices": {

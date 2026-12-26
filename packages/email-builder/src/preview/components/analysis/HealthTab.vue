@@ -3,11 +3,12 @@ import { computed } from 'vue';
 import { AccessibilityIcon, MailIcon, MonitorIcon, ShieldIcon } from '@coolicons/vue';
 import type { PreviewHealthScore } from '../../types';
 import { scoreBand, scoreColor } from '../../scoreBands';
+import { openSharesSource } from '../../openShares';
 import AnalysisEmpty from './AnalysisEmpty.vue';
 import { meterFillStyle } from '@owlat/ui/utils/meterFill';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
-const { t } = useBuilderI18n();
+const { t, locale } = useBuilderI18n();
 
 const props = defineProps<{
 	healthScore: PreviewHealthScore | null;
@@ -92,6 +93,10 @@ const scoreBarColor = scoreColor;
 				</div>
 			</div>
 		</div>
+
+		<p class="ep-health-note">
+			{{ t('builder.analysis.health.compatibilityNote', openSharesSource(locale)) }}
+		</p>
 
 		<!-- Recommendations -->
 		<div v-if="healthScore.recommendations.length > 0" class="ep-health-recommendations">
@@ -187,6 +192,13 @@ const scoreBarColor = scoreColor;
 	background: var(--ep-bg-overlay);
 	border-radius: 2px;
 	overflow: hidden;
+}
+
+.ep-health-note {
+	margin: 12px 0 0;
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--ep-text-tertiary);
 }
 
 .ep-health-recommendations {

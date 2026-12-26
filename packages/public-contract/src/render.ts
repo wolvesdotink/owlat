@@ -87,7 +87,7 @@ export const emailHealthSchema = z.strictObject({
 		'the weighted mean of the four scores below (compatibility 35%, deliverability 30%, accessibility 20%, Outlook 15%).'
 	),
 	compatibility: scoreMeta(
-		'how well the top-level blocks are supported across the mail clients the renderer knows, averaged per block.'
+		'the share of email opens in mail clients that show a top-level block as designed, averaged per block. Clients that show it with differences count 70%.'
 	),
 	accessibility: scoreMeta(
 		'100 less 20 per accessibility error and 10 per warning (contrast, missing alt text, link text, heading order).'

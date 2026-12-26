@@ -93,7 +93,7 @@ export interface EmailHtmlAnalysis {
 export interface EmailHealth {
 	/** Weighted: compatibility 35%, deliverability 30%, accessibility 20%, Outlook 15%. */
 	overall: number;
-	/** Support of the top-level blocks across the known mail clients, per block. */
+	/** Share of email opens in clients that show a top-level block as designed, per block. */
 	compatibility: number;
 	/** 100 less 20 per accessibility error and 10 per warning. */
 	accessibility: number;

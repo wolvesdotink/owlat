@@ -4,12 +4,8 @@
  * with recommendations for what pulled each one down.
  */
 
-import type {
-	EditorBlock,
-	ClientSupport,
-	CommonBlockProperties,
-	ValidationIssue,
-} from '@owlat/shared';
+import type { EditorBlock, CommonBlockProperties, ValidationIssue } from '@owlat/shared';
+import { emailClientColumns, emailClients } from '@owlat/shared';
 import { analyzeEmail, type EmailAnalysis } from './analyzer';
 import { scoreBlockCompatibility } from './compatibility';
 import { validateBlocks } from './validator';
@@ -31,6 +27,10 @@ interface EmailHealthScoreInputs {
 	 */
 	validationIssues?: ValidationIssue[];
 }
+
+const OUTLOOK_COLUMNS = emailClientColumns.filter((column) =>
+	emailClients.some((client) => client.support === column && client.family === 'outlook')
+);
 
 /** Calculate a comprehensive email health score across multiple dimensions */
 export const getEmailHealthScore = (
@@ -143,17 +143,11 @@ export const getEmailHealthScore = (
 	deliverability = Math.max(0, deliverability);
 
 	// --- 4. Outlook support score ---
-	const outlookClients: (keyof ClientSupport)[] = [
-		'outlookDesktop',
-		'outlook365',
-		'outlookNew',
-		'outlookMac',
-	];
 	let outlookTotal = 0;
 	let outlookCount = 0;
 	for (const score of blockScores) {
 		// Count Outlook clients in full/partial support
-		for (const client of outlookClients) {
+		for (const client of OUTLOOK_COLUMNS) {
 			outlookCount++;
 			if (score.fullSupportClients.includes(client)) {
 				outlookTotal += 100;

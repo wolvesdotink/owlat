@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { renderEmailHtml } from '@owlat/email-renderer';
 import type { EditorBlock } from '../../../types';
 import EmailPreviewer from '../EmailPreviewer.vue';
@@ -24,6 +24,9 @@ const previewAs = async (client: string, props: Record<string, unknown>) => {
 	const w = mount(EmailPreviewer, { props: { html: '', autoAnalyze: false, ...props } });
 	wrapper = w;
 	await w.findAll('.ep-selector-button')[0]!.trigger('click');
+	// The client list loads with its first opening (lazyPanels.ts).
+	await vi.dynamicImportSettled();
+	await flushPromises();
 	await w
 		.findAll('.ep-client-item')
 		.find((item) => item.text().includes(client))!

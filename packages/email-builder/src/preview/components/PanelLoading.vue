@@ -12,8 +12,8 @@ const props = withDefaults(
 		failed?: boolean;
 		/** Focus "Try again" on mount: this failure answers a retry. */
 		focusRetry?: boolean;
-		/** Which edge of the preview the panel docks to; picks the divider side. */
-		placement?: 'top' | 'bottom';
+		/** Which edge of the preview the panel docks to, or that it hangs below its button. */
+		placement?: 'top' | 'bottom' | 'dropdown';
 	}>(),
 	{ failed: false, focusRetry: false, placement: 'top' }
 );
@@ -66,6 +66,19 @@ onMounted(() => {
 
 .ep-panel-loading-bottom {
 	border-top: 1px solid var(--ep-border-subtle);
+}
+
+/* The frame of dropdown.css, so the list opens where its loading state was. */
+.ep-panel-loading-dropdown {
+	position: absolute;
+	top: calc(100% + 8px);
+	left: 0;
+	min-width: 320px;
+	background: var(--ep-bg-elevated);
+	border: 1px solid var(--ep-border-default);
+	border-radius: 12px;
+	box-shadow: var(--ep-shadow-lg);
+	z-index: 100;
 }
 
 .ep-panel-loading-icon {

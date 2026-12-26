@@ -9,13 +9,7 @@ export type {
 } from './caniemail';
 
 // Client types
-export type {
-	EmailClientFamily,
-	EmailPlatform,
-	EmailClient,
-	EmailClientGroup,
-	DevicePreset,
-} from './clients';
+export type { EmailClient, EmailClientGroup, DevicePreset } from './clients';
 
 export interface CompatibilityIssue {
 	severity: 'error' | 'warning' | 'info';
@@ -35,7 +29,6 @@ export interface CompatibilityIssue {
 }
 
 export interface CompatibilityReport {
-	score: number;
 	issues: CompatibilityIssue[];
 	testedClients: string[];
 	timestamp: Date;

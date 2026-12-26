@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { CircleInfoIcon, CircleWarningIcon, TriangleWarningIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import type { CompatibilityIssue, CompatibilityReport } from '../../types';
-import { scoreColor } from '../../scoreBands';
 import AnalysisEmpty from './AnalysisEmpty.vue';
 import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 
@@ -32,15 +31,6 @@ const compatibilityIssues = computed(() => {
 function issueMessage(issue: CompatibilityIssue): string {
 	return issue.messageKey ? t(issue.messageKey, issue.messageParams) : issue.message;
 }
-
-const compatibilityScore = computed(() => {
-	return props.compatibilityReport?.score ?? null;
-});
-
-const compatibilityScoreColor = computed(() => {
-	if (compatibilityScore.value === null) return 'var(--ep-text-tertiary)';
-	return scoreColor(compatibilityScore.value);
-});
 </script>
 
 <template>
@@ -61,17 +51,13 @@ const compatibilityScoreColor = computed(() => {
 		{{ t('builder.analysis.compatibility.failed', { client: selectedClientName }) }}
 	</AnalysisEmpty>
 	<template v-else-if="compatibilityReport">
-		<!-- Score -->
-		<div class="ep-compat-score">
-			<span class="ep-compat-score-value" :style="{ color: compatibilityScoreColor }">
-				{{ compatibilityScore }}%
-			</span>
-			<span class="ep-compat-score-label">{{
-				t('builder.analysis.compatibility.compatible')
-			}}</span>
-			<span class="ep-compat-clients">
-				{{ compatibilityReport.testedClients.join(', ') }}
-			</span>
+		<!-- No score here: the health score is the only one, and it covers every client. -->
+		<div class="ep-compat-title">
+			{{
+				t('builder.analysis.compatibility.findings', {
+					client: compatibilityReport.testedClients.join(', '),
+				})
+			}}
 		</div>
 
 		<!-- Issues -->
@@ -146,27 +132,11 @@ const compatibilityScoreColor = computed(() => {
 </template>
 
 <style scoped>
-.ep-compat-score {
-	display: flex;
-	align-items: baseline;
-	gap: 6px;
+.ep-compat-title {
 	margin-bottom: 12px;
-}
-
-.ep-compat-score-value {
-	font-size: 24px;
-	font-weight: 700;
-}
-
-.ep-compat-score-label {
 	font-size: 12px;
-	color: var(--ep-text-tertiary);
-}
-
-.ep-compat-clients {
-	margin-left: auto;
-	font-size: 11px;
-	color: var(--ep-text-tertiary);
+	font-weight: 600;
+	color: var(--ep-text-primary);
 }
 
 .ep-compat-group {

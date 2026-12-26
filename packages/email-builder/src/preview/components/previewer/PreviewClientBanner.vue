@@ -46,8 +46,8 @@ const simulationSummary = computed(() => {
 		<span class="ep-client-banner-text">
 			{{ t('builder.preview.client.previewingAs') }}
 			<strong>{{ selectedClient.name }}</strong>
-			<template v-if="selectedClient.renderingEngine">
-				{{ t('builder.preview.client.engine', { engine: selectedClient.renderingEngine }) }}
+			<template v-if="selectedClient.engine">
+				{{ t('builder.preview.client.engine', { engine: selectedClient.engine }) }}
 			</template>
 		</span>
 		<div class="ep-simulation-note">
