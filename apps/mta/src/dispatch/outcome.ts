@@ -260,7 +260,7 @@ function reduceDeferred(
 }
 
 /**
- * Our own wait for another source IP. It teaches nothing about the receiver, so
+ * Our own wait, for another source IP or a free connection. It teaches nothing about the receiver, so
  * the provider throttle, the warm-up and the deferral metrics stay untouched, and
  * the delay does not grow with the deferrals the receiver asked for.
  */

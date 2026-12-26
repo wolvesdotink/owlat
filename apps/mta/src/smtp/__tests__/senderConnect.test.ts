@@ -46,7 +46,7 @@ const {
 import { sendToMx } from '../sender.js';
 import type { MtaConfig } from '../../config.js';
 import type { SmtpConnection } from '@owlat/smtp-client';
-import { pool } from '../connectionPool.js';
+import { pool, PoolOverCapError } from '../connectionPool.js';
 import { resolveMxDestination } from '../mxResolver.js';
 import { createMxAddressResolver } from '../mxAddresses.js';
 import { classifyResult } from '../../dispatch/outcomeClassification.js';
@@ -117,6 +117,46 @@ describe('sendToMx connection handling', () => {
 		expect(connectMock).toHaveBeenCalledTimes(1);
 		expect(sendEnvelopeMock).not.toHaveBeenCalled();
 		expect(evictConnectionMock).toHaveBeenCalledWith('mx1.example.com:10.0.0.1', connection);
+	});
+
+	describe('at our own connection limit', () => {
+		const heldAtLimit = {
+			success: false,
+			bounceType: 'held',
+			error:
+				'Our connection limit for example.com is reached; the message waits for a free connection',
+		};
+
+		it('holds the message when every MX host is over the limit', async () => {
+			acquireMock.mockRejectedValue(new PoolOverCapError('mx'));
+
+			const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
+
+			expect(result).toEqual(heldAtLimit);
+			expect(acquireMock).toHaveBeenCalledTimes(2);
+			expect(connectMock).not.toHaveBeenCalled();
+		});
+
+		it('does not bounce for good on one host while the other was never asked', async () => {
+			acquireMock.mockRejectedValueOnce(new PoolOverCapError('mx'));
+			connectMock.mockRejectedValue(
+				smtpError({ phase: 'greeting', replyCode: 554, message: '554 No service', secured: false })
+			);
+
+			expect(await sendToMx(createJob(), config, redis, '10.0.0.1')).toEqual(heldAtLimit);
+		});
+
+		it('keeps the deferral of a host that did answer', async () => {
+			acquireMock.mockRejectedValueOnce(new PoolOverCapError('mx'));
+			connectMock.mockRejectedValue(
+				smtpError({ phase: 'greeting', replyCode: 421, message: '421 Try later', secured: false })
+			);
+
+			expect(await sendToMx(createJob(), config, redis, '10.0.0.1')).toMatchObject({
+				bounceType: 'deferred',
+				smtpCode: 421,
+			});
+		});
 	});
 
 	it('pins tls.minVersion TLSv1.2 when acquiring an outbound connection (RFC 8996/9325)', async () => {

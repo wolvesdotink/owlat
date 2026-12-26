@@ -449,7 +449,10 @@ function logOutcome(outcome: DispatchOutcome, job: EmailJob, ctx: AttemptCtx): v
 			);
 			return;
 		case 'held':
-			log.info(record({ detail: { error: outcome.error, ip: ctx.ip } }), 'Held for another IP');
+			log.info(
+				record({ detail: { error: outcome.error, ip: ctx.ip } }),
+				'Held on our side — will retry'
+			);
 			return;
 		case 'soft_bounce':
 			log.warn(record({ detail: { error: outcome.error } }), 'Soft bounce — connection failure');

@@ -195,9 +195,8 @@ export async function openMxConnection(
 			},
 		});
 	} catch (err) {
-		// Over the global per-host connection cap — treat like a connection
-		// failure: try the next MX, and if all are capped the loop falls through
-		// to a soft bounce so the job is re-queued with backoff.
+		// Over our own connection cap for this scope: try the next MX. When no
+		// host takes the message, the loop holds it instead of counting a bounce.
 		if (err instanceof PoolOverCapError) {
 			logger.warn(
 				{ mxHost, recipientDomain },
