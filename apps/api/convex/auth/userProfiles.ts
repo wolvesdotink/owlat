@@ -115,10 +115,9 @@ export async function ensureUserProfile(
  *
  * The `owlat-locale` cookie is still what decides the render, and it is still
  * written first — this is the copy that survives the cookie: a new device before
- * its first visit, and every system EMAIL, which the backend composes with no
- * request (and therefore no cookie) behind it. Someone who set the product to
- * German and then got their account-deletion confirmation in English was
- * reading a mail this field now fixes.
+ * its first visit, and every system EMAIL. Most of those are composed with no
+ * request (and therefore no cookie) behind them, and an account mail that has
+ * one (`auth/mailLocale.ts`) still takes this language over the request's.
  *
  * Auth: the authenticated-identity floor, and the row is looked up BY the
  * caller's own subject rather than by an id from the arguments — so there is no

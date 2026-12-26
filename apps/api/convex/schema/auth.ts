@@ -25,11 +25,11 @@ export const authTables = {
 		// `owlat-locale` cookie stays the fast path in the browser and is what
 		// actually decides the render. This is for the two places the cookie
 		// cannot reach: a fresh device before its first visit, and a system
-		// email, which is composed by the backend with no request behind it.
+		// email, most of which the backend composes with no request behind them.
 		//
-		// ABSENT MEANS ENGLISH, which is exactly what every account got before
-		// this field existed — nobody's mail changes language until they touch
-		// the picker.
+		// ABSENT MEANS ENGLISH for those mails. An account mail someone asked for
+		// (password reset, address confirmation, email change, invitation) has a
+		// request and tries its language first; see `auth/mailLocale.ts`.
 		locale: v.optional(appLocaleValidator),
 		// Soft-delete fields: when set, the user is considered deleted. Daily cron
 		// hard-deletes after the 30-day retention window (see auth/accountDeletion).
