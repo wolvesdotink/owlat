@@ -267,6 +267,7 @@ export const ORGANIZATION_DELETION_STEPS = {
 	automationStatShards: makeSweepStep('automationStatShards'),
 	automationHealthDays: makeSweepStep('automationHealthDays'),
 	campaignSendJobs: makeSweepStep('campaignSendJobs'),
+	campaignArchiveCopies: makeSweepStep('campaignArchiveCopies'),
 	audienceCountJobs: makeSweepStep('audienceCountJobs'),
 	campaignStatShards: makeSweepStep('campaignStatShards'),
 	sendTimeHistogramShards: makeSweepStep('sendTimeHistogramShards'),

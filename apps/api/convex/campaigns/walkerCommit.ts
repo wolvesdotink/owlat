@@ -6,12 +6,12 @@
  * The hop reads the job, the audience page, the route and each bucket's
  * content, and decides who goes out when; this mutation then writes all of it
  * in a single transaction: the page's `emailSends` rows, the enqueue chunks
- * for exactly the rows it inserted, the failure of the rows that cannot be
- * sent, the daily send count, the cursor advance, the day's plan line, and
- * either the next hop or, on an empty audience, the campaign's completion. A
- * hop that dies before its commit leaves the page unwritten and the cursor
- * where it was, so the re-driven hop sends it whole; one that dies after it
- * left nothing half done.
+ * for exactly the rows it inserted, the browser copy of each version they get,
+ * the failure of the rows that cannot be sent, the daily send count, the
+ * cursor advance, the day's plan line, and either the next hop or, on an empty
+ * audience, the campaign's completion. A hop that dies before its commit leaves
+ * the page unwritten and the cursor where it was, so the re-driven hop sends it
+ * whole; one that dies after it left nothing half done.
  *
  * The commit re-checks the job the hop read: the same walk (`startedAt`, reset
  * by a re-fired send or the winner phase) at the same cursor, still
@@ -32,6 +32,7 @@ import { insertCampaignSends } from '../delivery/sends';
 import { applySendTransition } from '../delivery/sendLifecycle';
 import { abVariantValidator } from '../lib/literalValidators';
 import { engagementPassValidator } from '../lib/validators/campaigns';
+import { keepArchiveCopy } from './archiveQueries';
 import { transitionCampaign } from './lifecycle';
 import { decideHopStart, decidePageEnd } from './pageDecision';
 import { bumpDailySendCount, freezeAudience } from './sendQueries';
@@ -246,6 +247,8 @@ async function enqueueBucket(
 			}))
 		)
 	);
+	if (created.length === 0) return 0;
+	const viewInBrowserUrl = await keepArchiveCopy(ctx, campaignId, envelope);
 	const sendIdByContact = new Map(created.map((row) => [row.contactId, row.emailSendId]));
 
 	const now = Date.now();
@@ -267,6 +270,7 @@ async function enqueueBucket(
 		for (let i = 0; i < emails.length; i += CAMPAIGN_ENQUEUE_CHUNK_SIZE) {
 			await ctx.scheduler.runAfter(delayMs, internal.delivery.enqueue.enqueueCampaignEmails, {
 				...envelope,
+				viewInBrowserUrl,
 				campaignId,
 				emails: emails.slice(i, i + CAMPAIGN_ENQUEUE_CHUNK_SIZE),
 			});

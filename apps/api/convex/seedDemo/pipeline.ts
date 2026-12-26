@@ -18,6 +18,8 @@
 
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { Id, TableNames } from '../_generated/dataModel';
+import { deleteArchiveCopies } from '../campaigns/archiveQueries';
+import { ErasureBudget } from '../contacts/erasure/budget';
 
 import accountsFixture from './fixtures/accounts.json';
 import topicsFixture from './fixtures/topics.json';
@@ -143,11 +145,11 @@ export interface SeedSummary {
 }
 
 /**
- * Delete a seeded campaign's stat shards. Shard rows carry no `seedTag`, so
- * every sweep that deletes a seeded campaign calls this first; a shard left
- * behind would point at a campaign that no longer exists.
+ * Delete a seeded campaign's stat shards and browser copies. They carry no
+ * `seedTag`, so every sweep that deletes a seeded campaign calls this first; a
+ * row left behind would point at a campaign that no longer exists.
  */
-export async function deleteCampaignStatShards(
+export async function deleteSeededCampaignChildren(
 	ctx: MutationCtx,
 	campaignId: Id<'campaigns'>
 ): Promise<void> {
@@ -156,6 +158,7 @@ export async function deleteCampaignStatShards(
 		.withIndex('by_campaign_and_shard', (q) => q.eq('campaignId', campaignId))
 		.collect(); // bounded: at most one row per shard
 	for (const shard of shards) await ctx.db.delete(shard._id);
+	await deleteArchiveCopies(ctx, campaignId, ErasureBudget.unlimited());
 }
 
 export function isRemovableSeedRow(row: unknown): boolean {

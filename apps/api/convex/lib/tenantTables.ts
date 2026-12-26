@@ -106,6 +106,7 @@ export const TENANT_TABLES = [
 
 	// ── Campaigns (children first) ──
 	'campaignSendJobs',
+	'campaignArchiveCopies',
 	'audienceCountJobs',
 	'campaignStatShards',
 	'sendTimeHistogramShards',
