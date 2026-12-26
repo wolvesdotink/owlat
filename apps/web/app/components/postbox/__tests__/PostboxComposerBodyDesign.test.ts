@@ -33,7 +33,7 @@ beforeEach(stubDesignHost);
 async function browseImages() {
 	button('Content')!.click();
 	await flushPromises();
-	button('Browse or upload images')!.click();
+	button('Browse or upload images: Image')!.click();
 	await flushPromises();
 }
 

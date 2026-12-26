@@ -95,6 +95,10 @@ export interface ContainerBlockContent
 	borderRadius: number;
 	/** Background image URL for hero-like sections */
 	backgroundImage?: string;
+	/** Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL. */
+	backgroundImageStorageId?: string;
+	/** Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL. */
+	backgroundImageMediaAssetId?: string;
 	/** Background image position */
 	backgroundPosition?: 'top' | 'center' | 'bottom';
 	/** Background image size */
@@ -167,6 +171,10 @@ export interface SocialLink {
 	enabled: boolean;
 	/** Custom icon URL */
 	iconUrl?: string;
+	/** Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL. */
+	iconStorageId?: string;
+	/** Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL. */
+	iconMediaAssetId?: string;
 }
 
 /**
@@ -220,6 +228,10 @@ export interface HeroBlockContent
 		ConditionalOption {
 	/** Background image URL (https). */
 	backgroundImage: string;
+	/** Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL. */
+	backgroundImageStorageId?: string;
+	/** Set by the media library for a picture picked as `backgroundImage`. Leave it out for an external URL. */
+	backgroundImageMediaAssetId?: string;
 	backgroundPosition: 'top' | 'center' | 'bottom';
 	backgroundSize: 'cover' | 'contain';
 	/** Height in px; with `fluid-height` the content may grow past it. */

@@ -78,6 +78,57 @@ describe('sanitizeStoredBlocksJson', () => {
 	});
 });
 
+describe('sanitizeStoredBlocksJson picture fields', () => {
+	it('keeps every picture address and its library identity', () => {
+		const json = JSON.stringify([
+			{
+				id: 'h',
+				type: 'hero',
+				content: {
+					backgroundImage: 'https://files.example.com/hero',
+					backgroundImageStorageId: 's1',
+					backgroundImageMediaAssetId: 'm1',
+					items: [],
+				},
+			},
+			{
+				id: 'c',
+				type: 'carousel',
+				content: {
+					images: [
+						{
+							src: 'https://files.example.com/slide',
+							storageId: 's2',
+							mediaAssetId: 'm2',
+							alt: '',
+							thumbnailSrc: 'https://files.example.com/thumb',
+							thumbnailStorageId: 's3',
+							thumbnailMediaAssetId: 'm3',
+						},
+					],
+				},
+			},
+			{
+				id: 's',
+				type: 'social',
+				content: {
+					links: [
+						{
+							platform: 'github',
+							url: 'https://example.com',
+							enabled: true,
+							iconUrl: 'https://example.com/{{icon}}.png',
+							iconStorageId: 's4',
+							iconMediaAssetId: 'm4',
+						},
+					],
+				},
+			},
+		]);
+		expect(sanitizeStoredBlocksJson(json)).toBe(json);
+	});
+});
+
 describe('sanitizeStoredBlocksJson numeric style fields', () => {
 	const BAD = '0" data-probe="1';
 

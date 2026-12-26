@@ -26,12 +26,25 @@ export interface ScannedHtml {
 	images: ScannedImage[];
 	/** Addresses of background pictures, from inline styles and `background` attributes. */
 	backgrounds: string[];
+	/** Addresses listed in `srcset` attributes. */
+	srcsets: string[];
 	/** The text a reader sees, whitespace collapsed. */
 	text: string;
 }
 
 /** `background: … url(…)` and `background-image: url(…)`, quoted or not. */
 const BACKGROUND_URL = /background(?:-image)?\s*:[^;]*?url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+
+/** A size on its own (`2x`, `600w`), or in front of the next address when no space follows the comma. */
+const SRCSET_SIZE = /^[\d.]+[wxh](?:,|$)/;
+
+/** The addresses of a `srcset`: `a.png, b.png 2x` gives `a.png` and `b.png`. */
+function srcsetAddresses(srcset: string): string[] {
+	return srcset
+		.split(/\s+/)
+		.map((part) => part.replace(SRCSET_SIZE, '').replace(/^,|,$/g, ''))
+		.filter(Boolean);
+}
 
 const collapse = (value: string) => value.replace(/\s+/g, ' ').trim();
 
@@ -64,11 +77,16 @@ export function scanHtml(html: string): ScannedHtml {
 		]
 	);
 
+	const srcsets = [...doc.querySelectorAll('[srcset]')].flatMap((element) =>
+		srcsetAddresses(element.getAttribute('srcset') ?? '')
+	);
+
 	return {
 		bytes,
 		links,
 		images,
 		backgrounds: backgrounds.filter(Boolean),
+		srcsets,
 		text: collapse(doc.body?.textContent ?? ''),
 	};
 }

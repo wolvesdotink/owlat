@@ -7,6 +7,8 @@ import { VueDraggable } from 'vue-draggable-plus';
 import IconButton from '../ui/IconButton.vue';
 import ActionButton from '../ui/ActionButton.vue';
 import FieldLabel from '../ui/FieldLabel.vue';
+import ImageField from './fields/ImageField.vue';
+import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { useBuilderI18n } from '../../i18n/useBuilderI18n';
 
 const { t, label } = useBuilderI18n();
@@ -76,9 +78,9 @@ function updateCell(rowIndex: number, cellIndex: number, value: string) {
 	emit('update', updated);
 }
 
-function updateItemField(index: number, key: string, value: unknown) {
+function updateItemFields(index: number, patch: Record<string, unknown>) {
 	const updated = [...items.value];
-	updated[index] = { ...(updated[index] as Record<string, unknown>), [key]: value };
+	updated[index] = { ...(updated[index] as Record<string, unknown>), ...patch };
 	emit('update', updated);
 }
 
@@ -167,8 +169,26 @@ function moveItem(index: number, delta: -1 | 1) {
 								:value="(item as Record<string, unknown>)[subField.key] ?? ''"
 								:placeholder="subField.placeholder && label(subField.placeholder)"
 								@input="
-									(e) => updateItemField(index, subField.key, (e.target as HTMLInputElement).value)
+									(e) =>
+										updateItemFields(index, {
+											[subField.key]: (e.target as HTMLInputElement).value,
+										})
 								"
+							/>
+							<!-- Picture sub-field -->
+							<ImageField
+								v-else-if="subField.type === 'image'"
+								compact
+								:value="String((item as Record<string, unknown>)[subField.key] ?? '')"
+								:label="
+									t('builder.panel.array.fieldOfItem', {
+										field: label(subField.label),
+										index: index + 1,
+									})
+								"
+								:placeholder="subField.placeholder && label(subField.placeholder)"
+								@update="(url) => updateItemFields(index, typedPicture(subField, url))"
+								@select="(result) => updateItemFields(index, pickedPicture(subField, result))"
 							/>
 							<!-- Toggle sub-field -->
 							<button
@@ -179,7 +199,7 @@ function moveItem(index: number, delta: -1 | 1) {
 								role="switch"
 								:aria-label="label(subField.label)"
 								:aria-checked="!!(item as Record<string, unknown>)[subField.key]"
-								@click="updateItemField(index, subField.key, !(item as Record<string, unknown>)[subField.key])"
+								@click="updateItemFields(index, { [subField.key]: !(item as Record<string, unknown>)[subField.key] })"
 							>
 								<span
 									class="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white transition-transform duration-(--motion-moderate)"
@@ -192,7 +212,7 @@ function moveItem(index: number, delta: -1 | 1) {
 								:aria-label="label(subField.label)"
 								class="w-full py-1 px-1.5 text-xs border border-border-strong rounded bg-bg-surface text-text-primary outline-none pointer-coarse:text-base transition-[border-color] duration-(--motion-fast) focus:border-brand"
 								:value="(item as Record<string, unknown>)[subField.key] ?? ''"
-								@change="(e) => updateItemField(index, subField.key, (e.target as HTMLSelectElement).value)"
+								@change="(e) => updateItemFields(index, { [subField.key]: (e.target as HTMLSelectElement).value })"
 							>
 								<option v-for="opt in subField.options" :key="String(opt.value)" :value="opt.value">
 									{{ label(opt.label) }}

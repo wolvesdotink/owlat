@@ -33,7 +33,12 @@ export const listSchema: BlockAttributeSchema = {
 				},
 				{ key: 'bulletColor', label: 'Bullet Color', type: 'color' },
 				{ key: 'bulletSize', label: 'Bullet Size', type: 'number', min: 8, max: 32, unit: 'px' },
-				{ key: 'iconUrl', label: 'Custom Icon', type: 'url', showWhen: { key: 'listType', value: 'icon' } },
+				{
+					key: 'iconUrl',
+					label: 'Custom Icon',
+					type: 'image',
+					showWhen: { key: 'listType', value: 'icon' },
+				},
 				{ key: 'fontSize', label: 'Font Size', type: 'number', min: 10, max: 32, unit: 'px' },
 				{ key: 'textColor', label: 'Text Color', type: 'color' },
 				{ key: 'itemSpacing', label: 'Item Spacing', type: 'number', min: 0, max: 24, unit: 'px' },

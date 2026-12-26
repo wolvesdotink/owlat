@@ -1,3 +1,4 @@
+import { PICTURE_FIELDS } from '@owlat/shared/blockPictures';
 import type { Doc, Id } from '../_generated/dataModel';
 import { bytesToBase64 } from './bytes';
 import type { BodyBlobStorageReader } from './messageBody';
@@ -13,6 +14,26 @@ type StoredContent = {
 const ACCOUNT_EXPORT_TEMPLATE_ASSET_MAX_BYTES = 8 * 1024 * 1024;
 export const ACCOUNT_EXPORT_TEMPLATE_MEDIA_MAX_BYTES = 16 * 1024 * 1024;
 class TemplateMediaLimitError extends Error {}
+
+/**
+ * The picture fields next to the image block's own `src` and `darkSrc`. With a
+ * picture from the media library, the address of each is a link to stored bytes,
+ * so the export carries the bytes instead. An address without a library
+ * identity is the author's own text and stays.
+ */
+const OTHER_PICTURES = Object.entries(PICTURE_FIELDS)
+	.filter(([sourceKey]) => sourceKey !== 'src' && sourceKey !== 'darkSrc')
+	.map(([sourceKey, keys]) => ({
+		sourceKey,
+		...keys,
+		exportKey: keys.storageId.replace(/StorageId$/, 'StoredContent'),
+	}));
+const OTHER_IDENTITY_KEYS: ReadonlySet<string> = new Set(
+	OTHER_PICTURES.flatMap((picture) => [picture.storageId, picture.mediaAssetId])
+);
+const MEDIA_ASSET_KEYS: ReadonlySet<string> = new Set(
+	Object.values(PICTURE_FIELDS).map((keys) => keys.mediaAssetId)
+);
 
 type AccountExportMediaAsset = {
 	mediaAssetId: string;
@@ -115,6 +136,11 @@ async function sanitizeEditorValue(
 	);
 	const hasPrimaryImage = storageId !== undefined || typeof source['src'] === 'string';
 	const hasDarkImage = darkStorageId !== undefined || typeof source['darkSrc'] === 'string';
+	const otherPictures = OTHER_PICTURES.filter(
+		(picture) =>
+			typeof source[picture.sourceKey] === 'string' && typeof source[picture.storageId] === 'string'
+	);
+	const libraryAddresses = new Set(otherPictures.map((picture) => picture.sourceKey));
 	const entries: Array<readonly [string, unknown]> = [];
 	for (const [key, nested] of Object.entries(source).filter(
 		([key]) =>
@@ -125,9 +151,22 @@ async function sanitizeEditorValue(
 			key !== 'src' &&
 			key !== 'darkSrc' &&
 			key !== 'srcset' &&
+			!OTHER_IDENTITY_KEYS.has(key) &&
+			!libraryAddresses.has(key) &&
 			(!storageId || key !== 'url')
 	)) {
 		entries.push([key, await sanitizeEditorValue(storage, nested, context)] as const);
+	}
+	for (const picture of otherPictures) {
+		const permitted = authorizedStorageId(
+			context,
+			source[picture.mediaAssetId],
+			source[picture.storageId]
+		);
+		entries.push([
+			picture.exportKey,
+			permitted ? await storedContent(storage, permitted, context) : unavailableStoredContent(),
+		]);
 	}
 	return {
 		...Object.fromEntries(entries),
@@ -318,7 +357,7 @@ export function referencedTemplateMediaAssetIds(template: {
 		}
 		if (value === null || typeof value !== 'object') return;
 		for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-			if ((key === 'mediaAssetId' || key === 'darkMediaAssetId') && typeof nested === 'string') {
+			if (MEDIA_ASSET_KEYS.has(key) && typeof nested === 'string') {
 				ids.add(nested);
 			} else {
 				visit(nested);

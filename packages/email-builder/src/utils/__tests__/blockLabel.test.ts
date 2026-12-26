@@ -16,6 +16,14 @@ describe('blockContentExcerpt — image file names', () => {
 		expect(blockContentExcerpt(image('https://cdn.example.com/assets/hero//'))).toBe('hero');
 	});
 
+	it('leaves out the id at the end of a library picture behind a hero', () => {
+		const hero = (content: Record<string, unknown>) =>
+			blockContentExcerpt({ id: 'h', type: 'hero', content } as unknown as EditorBlock);
+		const backgroundImage = 'https://files.example.com/api/storage/4f1c';
+		expect(hero({ backgroundImage })).toBe('4f1c');
+		expect(hero({ backgroundImage, backgroundImageStorageId: 's1' })).toBe('');
+	});
+
 	it('is empty for a URL with no path segment', () => {
 		expect(blockContentExcerpt(image(''))).toBe('');
 	});

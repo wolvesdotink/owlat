@@ -16,9 +16,8 @@ export const videoSchema: BlockAttributeSchema = {
 				},
 				{
 					key: 'thumbnailUrl',
-					label: 'Thumbnail URL',
-					type: 'url',
-					placeholder: 'https://',
+					label: 'Thumbnail',
+					type: 'image',
 					helpText: 'Shown at 16:9. Other formats are cropped.',
 				},
 				{ key: 'alt', label: 'Alt Text', type: 'text', placeholder: 'Video description' },

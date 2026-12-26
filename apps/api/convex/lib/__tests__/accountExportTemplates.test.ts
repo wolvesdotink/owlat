@@ -4,6 +4,7 @@ import { bytesToBase64 } from '../bytes';
 import {
 	ACCOUNT_EXPORT_TEMPLATE_MEDIA_MAX_BYTES,
 	openEmailTemplateContent,
+	referencedTemplateMediaAssetIds,
 } from '../accountExportTemplates';
 
 describe('account export template media projection', () => {
@@ -124,6 +125,103 @@ describe('account export template media projection', () => {
 		expect(serialized).not.toContain('storage-dark');
 		expect(serialized).not.toContain('storage-corrupt');
 		expect(serialized).not.toContain('srcset');
+	});
+
+	it('exports the pictures of the other blocks and keeps addresses typed by hand', async () => {
+		const storage = {
+			get: vi.fn(async (storageId: Id<'_storage'>) => new Blob([`bytes of ${storageId}`])),
+		};
+		const stored = (storageId: string) => ({
+			contentBase64: bytesToBase64(new TextEncoder().encode(`bytes of ${storageId}`)),
+			contentEncoding: 'base64',
+			availability: 'available',
+		});
+		const template = {
+			content: JSON.stringify([
+				{
+					type: 'hero',
+					content: {
+						backgroundImage: 'https://capability.example/hero',
+						backgroundImageStorageId: 'storage-hero',
+						backgroundImageMediaAssetId: 'asset-hero',
+					},
+				},
+				{
+					type: 'carousel',
+					content: {
+						images: [
+							{
+								src: 'https://capability.example/slide',
+								storageId: 'storage-slide',
+								mediaAssetId: 'asset-slide',
+								thumbnailSrc: 'https://capability.example/thumb',
+								thumbnailStorageId: 'storage-thumb',
+								thumbnailMediaAssetId: 'asset-thumb',
+							},
+						],
+					},
+				},
+				{
+					type: 'social',
+					content: {
+						links: [
+							{
+								platform: 'github',
+								url: 'https://example.com/profile',
+								iconUrl: 'https://capability.example/icon',
+								iconStorageId: 'storage-foreign',
+								iconMediaAssetId: 'asset-hero',
+							},
+						],
+					},
+				},
+				{ type: 'video', content: { thumbnailUrl: 'https://example.com/typed.png' } },
+			]),
+		} as unknown as Doc<'emailTemplates'>;
+
+		expect(referencedTemplateMediaAssetIds(template).sort()).toEqual([
+			'asset-hero',
+			'asset-slide',
+			'asset-thumb',
+		]);
+		const result = await openEmailTemplateContent(storage, template, [
+			{ mediaAssetId: 'asset-hero', storageId: 'storage-hero' },
+			{ mediaAssetId: 'asset-slide', storageId: 'storage-slide' },
+			{ mediaAssetId: 'asset-thumb', storageId: 'storage-thumb' },
+		]);
+
+		expect(result.editorContent.value).toEqual([
+			{ type: 'hero', content: { backgroundImageStoredContent: stored('storage-hero') } },
+			{
+				type: 'carousel',
+				content: {
+					images: [
+						{
+							storedContent: stored('storage-slide'),
+							thumbnailStoredContent: stored('storage-thumb'),
+						},
+					],
+				},
+			},
+			{
+				type: 'social',
+				content: {
+					links: [
+						{
+							platform: 'github',
+							url: 'https://example.com/profile',
+							iconStoredContent: {
+								contentBase64: '',
+								contentEncoding: 'base64',
+								availability: 'missing',
+							},
+						},
+					],
+				},
+			},
+			{ type: 'video', content: { thumbnailUrl: 'https://example.com/typed.png' } },
+		]);
+		expect(storage.get).not.toHaveBeenCalledWith('storage-foreign');
 	});
 
 	it('does not read an arbitrary storage ID under missing or mismatched media provenance', async () => {

@@ -77,6 +77,11 @@ export interface PropertyField {
 	itemDefault?: () => Record<string, unknown>;
 	/** Conditional visibility — only show this field when another field matches a value */
 	showWhen?: { key: string; value: unknown };
+	/**
+	 * For an 'image' field that holds a `srcset`: what a picked picture's address
+	 * is followed by. Such a field may list several addresses.
+	 */
+	descriptor?: string;
 	/** Placeholder text */
 	placeholder?: string;
 	/** Help text shown below the field */
