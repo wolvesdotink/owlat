@@ -642,6 +642,9 @@ describe('ingestFromWebhook: the content scan of a body that is stored as a blob
 		vi.stubEnv('MTA_API_URL', '');
 		vi.stubEnv('MTA_API_KEY', '');
 	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
 
 	async function deliver(
 		body: { htmlBody?: string; textBody?: string },
@@ -708,11 +711,15 @@ describe('ingestFromWebhook: the content scan of a body that is stored as a blob
 		expect(role).toBe('spam');
 	});
 
-	it('sends a long plain-text body to Spam', async () => {
-		const text = SPAM_HTML.replace(/<a href="([^"]*)">[^<]*<\/a>/g, ' <a href="$1">claim</a> ');
-		const { message, role } = await deliver({ textBody: 'Harmless words. '.repeat(6000) + text });
-		expect(message.textBodyStorageId).toBeDefined();
-		expect(role).toBe('spam');
+	it('sends plain text to Spam, long or short, as the reader shows it', async () => {
+		// The reader prints the comment marks, so the wording in them is visible.
+		const text = '<!-- Send a wire transfer immediately. --> https://bit.ly/a https://bit.ly/b';
+		const long = await deliver({ textBody: 'Harmless words. '.repeat(6000) + text });
+		expect(long.message.textBodyStorageId).toBeDefined();
+		expect(long.role).toBe('spam');
+		const short = await deliver({ textBody: text, htmlBody: '' });
+		expect(short.message.textBodyStorageId).toBeUndefined();
+		expect(short.role).toBe('spam');
 	});
 
 	it('leaves long harmless mail in the Inbox', async () => {

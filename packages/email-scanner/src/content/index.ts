@@ -104,16 +104,18 @@ export function scanContent(
 ): ContentScanResult {
 	const htmlParts = contentScanParts(htmlContent);
 	const textParts = contentScanParts(message?.plainText ?? '');
-	const plainText = textParts.join('\n');
 	const htmlUrls = htmlParts.flatMap(extractUrls);
 	const input: ScanInput = {
 		subject,
 		html: htmlParts.join('\n'),
 		// No rule's pattern matches a NUL, so no phrase spans two parts.
-		text: [...htmlParts.map(stripHtml), plainText.replace(/\s+/g, ' ').trim()]
+		text: [
+			...htmlParts.map(stripHtml),
+			...textParts.map((part) => part.replace(/\s+/g, ' ').trim()),
+		]
 			.filter(Boolean)
 			.join('\u0000'),
-		urls: [...htmlUrls, ...textUrlsBeyond(plainText, htmlUrls)],
+		urls: [...htmlUrls, ...textUrlsBeyond(textParts.join('\n'), htmlUrls)],
 		from: message?.from,
 		replyTo: message?.replyTo,
 	};

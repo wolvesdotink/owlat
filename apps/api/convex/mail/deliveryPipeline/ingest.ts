@@ -79,7 +79,7 @@ function scanLongBody(
 		return { spamScore: args.spamScore, spamVerdict: args.spamVerdict };
 	}
 	return {
-		...resolveSpamVerdict({ ...args, bodyHtml: args.bodyHtml || undefined }),
+		...resolveSpamVerdict(args),
 		hasLongBodyPhishing: hasPhishingContent(extractEmail(args.from), {
 			html: args.bodyHtml,
 			text: args.bodyText,

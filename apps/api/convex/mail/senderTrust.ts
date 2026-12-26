@@ -163,7 +163,8 @@ export async function storedTrustHold(
 ): Promise<TrustHold | null> {
 	const hold = envelopeHold(message);
 	if (hold) return hold;
-	return trustHold(message, await openStoredInlineBody(db, message));
+	const isJudged = message.hasLongBodyPhishing !== undefined;
+	return trustHold(message, isJudged ? {} : await openStoredInlineBody(db, message));
 }
 
 /** An enabled filter that keeps the sender it names out of Spam. */

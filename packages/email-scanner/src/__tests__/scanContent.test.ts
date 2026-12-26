@@ -146,6 +146,13 @@ describe('scanContent with a body over the scan limit', () => {
 		expect(scanContent('Notes', padding + link + padding).level).toBe('suspicious');
 		expect(scanContent('Notes', '<p>Hi</p>', { plainText: padding }).level).toBe('suspicious');
 	});
+
+	it('finds no phrase across the unread middle of the text part', () => {
+		const start = padding.slice(0, 499_992) + ' confirm';
+		const end = 'password ' + padding.slice(0, 499_991);
+		const { flags } = scanContent('Notes', '', { plainText: start + padding + end });
+		expect(flags.map((flag) => flag.type)).toEqual(['suspicious_pattern']);
+	});
 });
 
 describe('scanContent with a plain-text part', () => {

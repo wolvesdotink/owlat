@@ -55,9 +55,12 @@ export function resolveSpamVerdict(input: {
 	if (input.spamScore != null || input.spamVerdict != null) {
 		return { spamScore: input.spamScore, spamVerdict: input.spamVerdict };
 	}
-	const scan = scanContent(input.subject, input.bodyHtml ?? input.bodyText ?? '', {
+	const scan = scanContent(input.subject, input.bodyHtml || '', {
 		from: input.from,
 		replyTo: input.replyTo,
+		// The reader shows the text part only without an HTML part, and as it is
+		// written: a comment or a tag in it hides nothing.
+		...(input.bodyHtml ? {} : { plainText: input.bodyText }),
 	});
 	return {
 		spamScore: scan.score,
