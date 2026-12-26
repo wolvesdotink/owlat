@@ -11,7 +11,7 @@
 
 import { v } from 'convex/values';
 import { internalQuery, type DatabaseReader } from '../_generated/server';
-import { campaignSendHold } from '../campaigns/sendHold';
+import { campaignSendHold, readCampaignRelayWait } from '../campaigns/sendHold';
 import { readSendJob } from '../campaigns/sendJob';
 import { loadDeliveryHealthReport, readSendingHoldRecord } from '../delivery/healthReport';
 import { loadSendingDomainSetups } from '../domains/recordStates';
@@ -111,7 +111,8 @@ export const campaignStats = internalQuery({
 		const campaigns = [];
 		for (const campaign of matches) {
 			const job = await readSendJob(ctx, campaign._id);
-			const sendHold = campaignSendHold({ campaign, job, hold });
+			const sendHold =
+				campaignSendHold({ campaign, job, hold }) ?? (await readCampaignRelayWait(ctx, campaign));
 			campaigns.push({
 				...campaignSnapshot(campaign),
 				sendHold:

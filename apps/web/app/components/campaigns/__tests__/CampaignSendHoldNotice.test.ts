@@ -44,6 +44,13 @@ type Hold =
 	  }
 	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number }
 	| {
+			kind: 'waiting';
+			provider: string;
+			reason: 'quota' | 'rate' | 'unavailable';
+			since: number;
+			expiresAt: number;
+	  }
+	| {
 			kind: 'cancelled';
 			cancelledAt: number;
 			cancelledByName?: string | null;
@@ -90,6 +97,23 @@ describe('CampaignSendHoldNotice', () => {
 	it('renders nothing for a campaign that is not held', () => {
 		expect(render(null).text()).toBe('');
 		expect(render(undefined).text()).toBe('');
+	});
+
+	it.each([
+		['quota', 'en', 'the sending quota at Amazon SES is used up', 'Waiting since'],
+		['rate', 'en', 'Amazon SES takes it more slowly', 'Waiting since'],
+		['unavailable', 'en', 'Amazon SES is not taking mail right now', 'Waiting since'],
+		['quota', 'de', 'Das Sendekontingent bei Amazon SES ist aufgebraucht', 'Wartet seit'],
+	] as const)('says what mail waits for at the relay (%s, %s)', (reason, locale, title, since) => {
+		const hold = { kind: 'waiting', provider: 'Amazon SES', reason, since: SINCE } as const;
+		const wrapper = render({ ...hold, expiresAt: Date.now() + 60_000 }, undefined, locale);
+		expect(wrapper.text()).toContain(title);
+		expect(wrapper.text()).toContain(since);
+		// Nobody has to act: the mail goes out by itself.
+		expect(wrapper.find('button').exists()).toBe(false);
+		expect(wrapper.find('a').exists()).toBe(false);
+
+		expect(render({ ...hold, expiresAt: Date.now() - 1 }, undefined, locale).text()).toBe('');
 	});
 
 	it('says a suspended campaign is on hold and resumes once sending is restored', () => {

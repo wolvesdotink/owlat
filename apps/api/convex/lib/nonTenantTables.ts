@@ -68,6 +68,8 @@ export const NON_TENANT_TABLES = [
 	'urlReputationCache',
 	'providerRoutes',
 	'providerHealth',
+	// Which relay mail waits for, and since when: no address, no Send.
+	'relayWaits',
 	'warmingState',
 	'mtaIpReadinessAlerts',
 	// Deployment-scoped transport capability fact: does this send transport let us

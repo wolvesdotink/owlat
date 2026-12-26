@@ -11,6 +11,7 @@ import { recordDeferralOutcome } from './deferralOutcome';
 import { envelopeInputValidator, retryStateValidator } from './workerEnvelope';
 import { countableSendRefValidator } from '../lib/validators/send';
 import { recordCompletionFailure } from './sendCompletionFailures';
+import { recordRelayWait } from './relayWaits';
 import {
 	completionReadsSend,
 	planCompletionOutcome,
@@ -154,6 +155,14 @@ export const applyCompletion = internalMutation({
 				});
 				return;
 			case 'scheduleRetry':
+				if (step.relayWait) {
+					await recordRelayWait(ctx, {
+						...step.relayWait,
+						stream: sendRef.kind,
+						retryAt: now + step.delayMs,
+						now,
+					});
+				}
 				await ctx.scheduler.runAfter(step.delayMs, internal.delivery.sendCompletion.retrySend, {
 					sendRef,
 					envelopeInput: step.envelopeInput,

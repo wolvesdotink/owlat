@@ -30,6 +30,7 @@ import {
 	type SendRouteAddressContext,
 } from './routeMixContext';
 import { deliverabilityInput } from './routeDeliverabilityInput';
+import { routableHealthStatus } from './health';
 import { relayReturnPathHostFor } from '../../delivery/relayReturnPath';
 import { isDkimSignatureRequired } from '../../delivery/dkimSignatureRequirement';
 import { isProbeDecidedReturnPathKind, SEND_PROVIDER_CATALOG } from './catalog';
@@ -183,9 +184,10 @@ export async function loadSendRouteFacts(
 		.first();
 
 	const healthRecords = await ctx.db.query('providerHealth').collect(); // bounded: providerHealth has one row per provider kind (3 today)
+	const now = Date.now();
 	const healthStatuses: ProviderHealthStatus[] = healthRecords.map((h) => ({
 		providerType: h.providerType,
-		status: h.status,
+		status: routableHealthStatus(h, now),
 		successRate: h.successRate,
 	}));
 	// TOTAL over the ENABLED entries of `routeConfig.providers` + the env default

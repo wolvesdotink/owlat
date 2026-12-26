@@ -4,6 +4,7 @@ import type { envelopeInputValidator, retryStateValidator } from './workerEnvelo
 import { deferralExhaustedBy, governedRetryDelayMs } from './sendRetryPlan';
 import { isSendWorkerOutcome, type DeliveryHold, type SendWorkerOutcome } from './workerOutcome';
 import type { MarketingDispatchRefusalReason } from './marketingDispatchGate';
+import type { RelayWaitReason } from '../lib/validators/relayWait';
 import { InternalFailure } from '../_utils/errors';
 
 // ============================================================================
@@ -56,6 +57,8 @@ export type CompletionStep =
 			readonly delayMs: number;
 			readonly envelopeInput: Infer<typeof envelopeInputValidator>;
 			readonly retryState: Infer<typeof retryStateValidator>;
+			/** The provider the Send waits for, recorded for the people who wonder where their mail is. */
+			readonly relayWait?: { readonly providerType: string; readonly reason: RelayWaitReason };
 	  }
 	/** Record the custodian's identity on the still-queued Send. */
 	| {
@@ -175,7 +178,12 @@ const EXHAUSTED_HOLD_FAILURE = {
 	},
 	relay_throttled: {
 		message:
-			'The delivery provider kept declining the message for its rate limit or sending quota until the delivery deadline passed',
+			'The delivery provider kept declining the message for its rate limit until the delivery deadline passed',
+		code: 'RELAY_RATE_LIMITED',
+	},
+	relay_quota_used: {
+		message:
+			"The delivery provider's sending quota stayed used up until the delivery deadline passed",
 		code: 'RELAY_RATE_LIMITED',
 	},
 	relay_unavailable: {
@@ -420,6 +428,12 @@ export function planCompletionOutcome(input: {
 	}
 }
 
+const RELAY_WAIT_REASON: Partial<Record<DeliveryHold, RelayWaitReason>> = {
+	relay_quota_used: 'quota',
+	relay_throttled: 'rate',
+	relay_unavailable: 'unavailable',
+};
+
 /**
  * The re-entry for a retryable arm, or null once its budget ran out. A replay
  * of a record that kept no envelope refuses rather than re-enter with a stub.
@@ -432,10 +446,15 @@ function retryStep(
 	const delayMs = governedRetryDelayMs(outcome, now);
 	if (delayMs === null) return null;
 	if (isEnvelopeStripped) return { kind: 'refuse', failure: 'delivery.envelope_not_stored' };
+	const reason =
+		outcome.kind === 'deferred' && outcome.hold ? RELAY_WAIT_REASON[outcome.hold] : undefined;
 	return {
 		kind: 'scheduleRetry',
 		delayMs,
 		envelopeInput: outcome.envelopeInput,
 		retryState: outcome.retryState,
+		...(outcome.kind === 'deferred' && outcome.providerType !== undefined && reason
+			? { relayWait: { providerType: outcome.providerType, reason } }
+			: {}),
 	};
 }

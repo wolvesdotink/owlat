@@ -8,6 +8,7 @@ import { automationTables } from './schema/automations';
 import { campaignTables } from './schema/campaigns';
 import { domainTables } from './schema/domains';
 import { relayIdentitiesTables } from './schema/relayIdentities';
+import { sendProviderStateTables } from './schema/sendProviderState';
 import { dmarcReportTables } from './schema/dmarcReports';
 import { contactTables } from './schema/contacts';
 import { contactErasureTables } from './schema/contactErasure';
@@ -78,6 +79,7 @@ export default defineSchema({
 	...campaignTables,
 	...domainTables,
 	...relayIdentitiesTables,
+	...sendProviderStateTables,
 	...dmarcReportTables,
 	...contactTables,
 	...contactErasureTables,

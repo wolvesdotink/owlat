@@ -22,6 +22,7 @@ import {
 	EmailErrorCode,
 	isRetryableErrorCode,
 	LOCAL_DEFER_MS,
+	namesUsedUpQuota,
 	RETRY_AFTER_MIN_MS,
 } from '../lib/sendProviders/errors';
 import { defaultSendTransportId } from '../lib/sendProviders/transports';
@@ -418,7 +419,10 @@ export async function dispatchGovernedEmail(
 		// count it.
 		const [throttled, unavailable] = transportTakesCustody
 			? (['mta_busy', 'mta_unreachable'] as const)
-			: (['relay_throttled', 'relay_unavailable'] as const);
+			: ([
+					namesUsedUpQuota(dispatched.result.errorMessage) ? 'relay_quota_used' : 'relay_throttled',
+					'relay_unavailable',
+				] as const);
 		return {
 			kind: 'deferred',
 			retryAfterMs: Math.max(
@@ -427,6 +431,7 @@ export async function dispatchGovernedEmail(
 			),
 			deferralOrigin: 'local',
 			hold: dispatched.result.errorCode === EmailErrorCode.RATE_LIMIT ? throttled : unavailable,
+			...(transportTakesCustody ? {} : { providerType: dispatched.providerType }),
 			envelopeInput: request.envelopeInput,
 			retryState: nextRetryState(retryState, { isPolicyHold: true }),
 		};

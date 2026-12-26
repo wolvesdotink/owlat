@@ -19,7 +19,6 @@ import {
 } from '../lib/validators/deliveryChecklist';
 import {
 	blockedEmailReasonValidator,
-	healthStatusValidator,
 	authResultValidator,
 	bounceTypeValidator,
 } from '../lib/literalValidators';
@@ -293,23 +292,6 @@ export const deliveryTables = {
 	}).index('by_message_type', ['messageType']),
 
 	...deliverabilityRoutingTables,
-
-	// Provider Health - tracks email provider health for failover decisions
-	providerHealth: defineTable({
-		// A `SendTransportKind` (`@owlat/shared`), stored open
-		// — see `providerRoutes.providers[].providerType` above.
-		providerType: v.string(),
-		status: healthStatusValidator,
-		// Rolling metrics
-		recentSuccesses: v.number(),
-		recentFailures: v.number(),
-		successRate: v.number(), // 0-1 ratio
-		avgLatencyMs: v.number(),
-		// Timestamps
-		lastCheckedAt: v.number(),
-		lastErrorAt: v.optional(v.number()),
-		consecutiveFailures: v.number(),
-	}).index('by_provider_type', ['providerType']),
 
 	// Durable, idempotent operator alerts for confirmed IPv6 identity/SPF
 	// regressions. Retained for 90 days and exposed only through an admin query.

@@ -12,6 +12,13 @@ describe('smtpReplyCodeToErrorCode — SMTP reply code taxonomy (RFC 5321 §4.2)
 		// 4xx that names a rate limit → RATE_LIMIT (still retryable).
 		[421, '4.7.0 Too many messages, slow down', EmailErrorCode.RATE_LIMIT],
 		[450, 'rate limit exceeded for this sender', EmailErrorCode.RATE_LIMIT],
+		// The wordings SES answers a throttle and a used-up quota with.
+		[454, 'Throttling failure: Daily message quota exceeded.', EmailErrorCode.RATE_LIMIT],
+		[454, 'Daily message quota exceeded', EmailErrorCode.RATE_LIMIT],
+		[454, 'Maximum sending rate exceeded.', EmailErrorCode.RATE_LIMIT],
+		[451, '4.7.0 Daily sending quota exceeded', EmailErrorCode.RATE_LIMIT],
+		// A full mailbox is about one recipient, not about the relay account.
+		[452, '4.2.2 Mailbox quota exceeded', EmailErrorCode.SERVER_ERROR],
 		// 5xx — permanent.
 		[530, '5.7.0 Authentication required', EmailErrorCode.AUTH_FAILED],
 		[535, '5.7.8 Authentication credentials invalid', EmailErrorCode.AUTH_FAILED],

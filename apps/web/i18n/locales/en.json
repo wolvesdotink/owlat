@@ -18572,6 +18572,23 @@
 				"summary": "{relay} can sign and send as this domain. Nothing to publish."
 			}
 		},
+		"relayWait": {
+			"title": {
+				"quota": "Mail is waiting: the sending quota at {provider} is used up",
+				"rate": "Mail is waiting: {provider} takes it more slowly than Owlat sends it",
+				"unavailable": "Mail is waiting: {provider} is not taking mail right now"
+			},
+			"body": {
+				"quota": "This is a limit of your {provider} account, not an outage. Owlat keeps trying and sends the mail once {provider} takes it again. Anything still waiting after four days is not sent. If this happens often, ask {provider} for a higher quota.",
+				"rate": "Your {provider} account has a limit on how fast it takes mail. The rest goes out by itself, a little later. Anything still waiting after four days is not sent. If this happens often, ask {provider} for a higher rate.",
+				"unavailable": "{provider} answered with a temporary error or could not be reached. Owlat keeps trying and sends the mail once it answers again. Anything still waiting after four days is not sent. If this lasts, check the status page of {provider} and your transport settings."
+			},
+			"since": {
+				"any": "Waiting since {date}",
+				"campaign": "Campaigns: waiting since {date}",
+				"transactional": "Transactional and automation mail: waiting since {date}"
+			}
+		},
 		"replyCollision": {
 			"collisionToast": "{name} just sent a reply — review the thread",
 			"genericTeammateName": "A teammate",
@@ -18745,6 +18762,7 @@
 				"hardBounce": "Hard bounce",
 				"mailServerUnreachable": "Mail server unreachable",
 				"noFeedback": "No delivery report",
+				"providerLimit": "Provider limit reached",
 				"providerRefused": "Refused by the provider",
 				"providerUnavailable": "Provider error",
 				"recipientRefused": "Address refused",
@@ -18771,6 +18789,7 @@
 				"hardBounce": "The receiving server refused the message for good. When the address does not exist, Owlat stops mailing it on its own. If many addresses bounce at once, check delivery health for a problem with your setup.",
 				"mailServerUnreachable": "The mail server could not be reached before the delivery deadline, although Owlat kept retrying.",
 				"noFeedback": "The provider accepted the message, but its delivery reports cannot reach Owlat because the webhook key is not set. Whether it arrived is unknown.",
+				"providerLimit": "The delivery provider kept saying its sending limit was reached. Owlat retried on its own until the delivery deadline ran out.",
 				"providerRefused": "The delivery provider reported that it could not send the message. The error details say why.",
 				"providerUnavailable": "Owlat ran into an error while sending through the delivery provider.",
 				"recipientRefused": "The provider refused to send to this address. The error details say why.",

@@ -3,7 +3,8 @@
  * Why a sending campaign is not sending: the workspace's sending is suspended
  * or disabled, a person paused the campaign, or it paused itself on its own
  * complaints or refused addresses. Or, afterwards, that the hold outlasted the delivery deadline, or
- * the campaign's topic or segment was lost, and the rest was never mailed.
+ * the campaign's topic or segment was lost, and the rest was never mailed. Or
+ * nobody holds it, but its mail waits for a relay and goes out by itself.
  *
  * A campaign held by a suspension resumes by itself once sending is restored,
  * so the notice offers no action on the campaign; the account status lives on
@@ -20,6 +21,7 @@ import type { api } from '@owlat/api';
 import { CircleCloseIcon, CircleWarningIcon } from '@coolicons/vue';
 import type { WaitingPeople } from '~/composables/useCampaignCancel';
 import { formatNumber, formatPercentage } from '~/utils/formatters';
+import { useRelayWaitCopy } from '~/composables/useRelayWaitCopy';
 
 type SendHold = NonNullable<FunctionReturnType<typeof api.campaigns.sendHold.getCampaignSendHold>>;
 type PausedHold = Extract<SendHold, { kind: 'paused' }>;
@@ -39,6 +41,7 @@ const emit = defineEmits<{ resume: [pausedAt: number]; cancelRest: [waiting: Wai
 
 const { t } = useI18n();
 const { isAdmin, canSendCampaigns } = usePermissions();
+const relayWait = useRelayWaitCopy();
 
 const prefix = 'components.campaigns.campaignSendHoldNotice';
 
@@ -129,6 +132,14 @@ const copy = computed(() => {
 			since: hold.cancelledByName
 				? t(`${prefix}.cancelledBy`, { name: hold.cancelledByName, date })
 				: t(`${prefix}.cancelledOn`, { date }),
+		};
+	}
+	if (hold.kind === 'waiting') {
+		if (!relayWait.isInForce(hold)) return null;
+		return {
+			title: relayWait.title(hold),
+			body: relayWait.body(hold),
+			since: relayWait.since(hold.since, 'any'),
 		};
 	}
 	if (hold.kind === 'stopped') {

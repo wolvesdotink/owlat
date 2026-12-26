@@ -17,7 +17,7 @@ convex/lib/convexLimitErrors.ts:.test(message)
 
 # A relay's reply naming a used-up quota. SES sends the same throttle code for a
 # rate per second and for the daily quota, so only its wording tells them apart.
-convex/lib/sendProviders/dispatch.ts:.test(result.errorMessage)
+convex/lib/sendProviders/errors.ts:.test(errorMessage)
 
 # Mandrill's free-text rejection reasons (quota, rate limit, backlog).
 convex/lib/sendProviders/mandrill/errors.ts:lowerMessage.includes
@@ -28,7 +28,8 @@ convex/lib/sendProviders/mandrill/errors.ts:lowerMessage.includes
 convex/lib/sendProviders/mandrill/errors.ts:lowerMessage.includes
 convex/lib/sendProviders/mandrill/errors.ts:lowerMessage.includes
 
-# SMTP server replies naming a rate limit or throttle.
+# SMTP server replies naming a rate limit, a used-up sending quota or a throttle.
+convex/lib/sendProviders/smtp/index.ts:.test(lowerMessage)
 convex/lib/sendProviders/smtp/index.ts:lowerMessage.includes
 convex/lib/sendProviders/smtp/index.ts:lowerMessage.includes
 convex/lib/sendProviders/smtp/index.ts:lowerMessage.includes

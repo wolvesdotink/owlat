@@ -20,7 +20,9 @@ import { healthChipClass, healthDotClass, healthTextClass } from '~/utils/health
 import { formatCompactRelativeTime, formatNumber } from '~/utils/formatters';
 import { useLocalized } from '~/composables/useLocalized';
 import { useInstanceTransportPage } from '~/composables/useInstanceTransportPage';
+import { useRelayWaitCopy } from '~/composables/useRelayWaitCopy';
 import InstanceTransportNotice from './InstanceTransportNotice.vue';
+import RelayWaitNotice from './RelayWaitNotice.vue';
 import {
 	CircleCheckIcon,
 	CircleCloseIcon,
@@ -68,6 +70,14 @@ const isCoveredByReadiness = computed(
 const lastCheckedLabel = computed(() => {
 	const at = summary.value?.infrastructure?.observedAt ?? summary.value?.health?.lastCheckedAt;
 	return at ? formatCompactRelativeTime(at) : null;
+});
+
+const { isInForce } = useRelayWaitCopy();
+/** A limit is no failure, so the health stays good; "Sending normally" above waiting mail would be wrong. */
+const isHealthShown = computed(() => {
+	const waits = summary.value?.relayWaits;
+	const isWaiting = !!waits && [...waits.campaign, ...waits.transactional].some(isInForce);
+	return !(isWaiting && display.value?.healthTone === 'success');
 });
 
 const infrastructureChecks = computed(() => {
@@ -131,7 +141,7 @@ const infrastructureChecks = computed(() => {
 			</div>
 
 			<!-- Health + last-checked line -->
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+			<div v-if="isHealthShown" class="flex flex-wrap items-center gap-x-4 gap-y-2">
 				<span
 					class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium"
 					:class="healthChipClass[display.healthTone]"
@@ -209,6 +219,9 @@ const infrastructureChecks = computed(() => {
 					</p>
 				</div>
 			</div>
+
+			<!-- An instance older than this desktop app does not report waits. -->
+			<RelayWaitNotice v-if="summary.relayWaits" :waits="summary.relayWaits" />
 
 			<!-- Advanced-routing-in-use note. A missing transport gets no nudge here:
 			     the readiness panel directly above already names it as the first

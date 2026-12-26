@@ -18572,6 +18572,23 @@
 				"summary": "{relay} kann als diese Domain signieren und senden. Es ist nichts zu veröffentlichen."
 			}
 		},
+		"relayWait": {
+			"title": {
+				"quota": "Mails warten: Das Sendekontingent bei {provider} ist aufgebraucht",
+				"rate": "Mails warten: {provider} nimmt sie langsamer an, als Owlat sie sendet",
+				"unavailable": "Mails warten: {provider} nimmt gerade keine an"
+			},
+			"body": {
+				"quota": "Das ist eine Grenze deines Kontos bei {provider}, kein Ausfall. Owlat versucht es weiter und verschickt die Mails, sobald {provider} wieder welche annimmt. Was nach vier Tagen noch wartet, wird nicht verschickt. Passiert das öfter, beantrage bei {provider} ein höheres Kontingent.",
+				"rate": "Dein Konto bei {provider} begrenzt, wie schnell es Mails annimmt. Der Rest geht von selbst raus, nur etwas später. Was nach vier Tagen noch wartet, wird nicht verschickt. Passiert das öfter, beantrage bei {provider} eine höhere Rate.",
+				"unavailable": "{provider} hat mit einem vorübergehenden Fehler geantwortet oder war nicht erreichbar. Owlat versucht es weiter und verschickt die Mails, sobald wieder eine Antwort kommt. Was nach vier Tagen noch wartet, wird nicht verschickt. Hält das an, prüf die Statusseite von {provider} und deine Transporteinstellungen."
+			},
+			"since": {
+				"any": "Wartet seit {date}",
+				"campaign": "Kampagnen: warten seit {date}",
+				"transactional": "Transaktions- und Automationsmails: warten seit {date}"
+			}
+		},
 		"replyCollision": {
 			"collisionToast": "{name} hat gerade geantwortet — sieh dir die Unterhaltung an",
 			"genericTeammateName": "Ein Teammitglied",
@@ -18745,6 +18762,7 @@
 				"hardBounce": "Harter Bounce",
 				"mailServerUnreachable": "Mailserver nicht erreichbar",
 				"noFeedback": "Kein Zustellbericht",
+				"providerLimit": "Limit beim Anbieter erreicht",
 				"providerRefused": "Vom Anbieter abgelehnt",
 				"providerUnavailable": "Fehler beim Anbieter",
 				"recipientRefused": "Adresse abgelehnt",
@@ -18771,6 +18789,7 @@
 				"hardBounce": "Der empfangende Server hat die Nachricht endgültig abgelehnt. Gibt es die Adresse nicht, schreibt Owlat sie von selbst nicht mehr an. Wenn viele Adressen auf einmal unzustellbar sind, prüfe im Zustellstatus, ob deine Einrichtung die Ursache ist.",
 				"mailServerUnreachable": "Der Mailserver war vor Ablauf der Zustellfrist nicht erreichbar, obwohl Owlat es immer wieder versucht hat.",
 				"noFeedback": "Der Anbieter hat die Nachricht angenommen, aber seine Zustellberichte erreichen Owlat nicht, weil der Webhook-Schlüssel fehlt. Ob sie angekommen ist, ist unbekannt.",
+				"providerLimit": "Der Zustellanbieter hat immer wieder gemeldet, dass sein Sendelimit erreicht ist. Owlat hat es von selbst erneut versucht, bis die Zustellfrist abgelaufen war.",
 				"providerRefused": "Der Zustellanbieter hat gemeldet, dass er die Nachricht nicht senden konnte. Den Grund findest du in den Fehlerdetails.",
 				"providerUnavailable": "Beim Senden über den Zustellanbieter ist ein Fehler aufgetreten.",
 				"recipientRefused": "Der Anbieter hat abgelehnt, an diese Adresse zu senden. Den Grund findest du in den Fehlerdetails.",
