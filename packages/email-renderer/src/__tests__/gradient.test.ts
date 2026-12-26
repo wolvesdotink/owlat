@@ -364,7 +364,9 @@ describe('A gradient on a full-width section', () => {
 	it('gives way to the dark background of its block', () => {
 		const dark = { darkBackgroundColor: '#1e293b' };
 		const flat = '.owlat-dark-flat{background-image:none!important}';
-		expect(section(dark)).toMatch(/class="[^"]*\bowlat-dark-flat\b/);
+		for (const fullWidth of [true, false]) {
+			expect(section({ ...dark, fullWidth })).toMatch(/class="[^"]*\bowlat-dark-flat\b/);
+		}
 		expect(renderEmailHtml([block(dark)])).toContain(`@media (prefers-color-scheme:dark){${flat}}`);
 		expect(renderEmailHtml([block(dark)], { darkMode: true })).toContain(`\n${flat}`);
 		// The picture is not part of the colours.

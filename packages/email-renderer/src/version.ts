@@ -152,5 +152,8 @@
  *      also works in GMX, WEB.DE, Orange and Outlook on Windows. That is the
  *      reset of tables with borders, the separate borders of rounded tables,
  *      and custom CSS that uses `!important`.
+ *   36  A long address or word in a table, menu label or accordion title breaks
+ *      where it does not fit. In dark mode the gradient of a block of any width
+ *      gives way to the block's dark background. Other emails are unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 35;
+export const EMAIL_RENDERER_VERSION = 36;

@@ -142,6 +142,32 @@ const CASES: Record<string, LayoutCase> = {
 			block('list', { listType: 'numbered', items: ['Short', LONG_ADDRESS] }),
 		],
 	},
+	'long addresses in tables, menus and accordions': {
+		blocks: [
+			...(['default', 'stack', 'scroll'] as const).map((responsiveMode) =>
+				block('table', {
+					responsiveMode,
+					captionText: LONG_ADDRESS,
+					headers: ['Name', LONG_ADDRESS],
+					rows: [['Support', LONG_ADDRESS]],
+					footerRow: ['Sum', TOKEN],
+				})
+			),
+			block('table', {
+				headers: ['Name', 'Address'],
+				rows: [],
+				cells: [[{ content: 'Support' }, { content: LONG_ADDRESS, fontWeight: 700 }]],
+			}),
+			block('menu', {
+				align: 'center',
+				items: [
+					{ label: 'Shop', url: 'https://example.com' },
+					{ label: LONG_ADDRESS, url: 'https://example.com' },
+				],
+			}),
+			block('accordion', { sections: [{ id: 's', title: LONG_ADDRESS, items: [text('A')] }] }),
+		],
+	},
 	'long words in narrow columns and large headings': {
 		blocks: [
 			text('kontakt@example.com', { blockType: 'h1', fontSize: 32 }),

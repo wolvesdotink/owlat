@@ -195,8 +195,7 @@ export const wrapSection = (
 	if (paintsBackground && !c.darkBackgroundColor && !c.darkTextColor) {
 		classes.push(OWN_BACKGROUND_CLASS);
 	}
-	// A section as wide as the content keeps its gradient in dark mode.
-	if (isFullWidth && gradientCss && !backgroundImage && c.darkBackgroundColor) {
+	if (gradientCss && !backgroundImage && c.darkBackgroundColor) {
 		const { className, rule } = darkFlatBackground(ctx);
 		classes.push(className);
 		if (!ctx.darkColorRules.includes(rule)) ctx.darkColorRules.push(rule);
