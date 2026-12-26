@@ -30,9 +30,12 @@ export const BRAND_BUTTON_PADDING_X_RANGE = { min: 4, max: 64 } as const;
 export const BRAND_BUTTON_PADDING_Y_RANGE = { min: 4, max: 32 } as const;
 export const BRAND_BASE_WIDTH_RANGE = { min: 400, max: 800 } as const;
 
-/** A font an admin can pick. `webFontUrl` is set for fonts loaded from Google Fonts. */
+/**
+ * A font for the brand kit or a single Block. `webFontUrl` is set for fonts
+ * loaded from Google Fonts.
+ */
 export interface BrandFont {
-	/** Stable id; also the i18n key suffix for the label. */
+	/** Stable id. */
 	id: string;
 	/** The CSS font stack written into the email, ending in an email-safe fallback. */
 	stack: string;
@@ -43,10 +46,10 @@ const googleFont = (family: string) =>
 	`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}:wght@400;700&display=swap`;
 
 /**
- * The fonts on offer. The email-safe stacks render the same everywhere; the web
- * fonts load in clients that fetch remote fonts (Apple Mail, iOS, Thunderbird,
- * Samsung Mail) and fall back to the safe font named after them elsewhere
- * (Gmail, Outlook). The first eight stacks are the ones the email theme page
+ * The fonts on offer, in the brand kit and on every Block. The email-safe
+ * stacks render the same everywhere; the web fonts load in clients that fetch
+ * remote fonts (Apple Mail, iOS, Thunderbird, Samsung Mail) and fall back to the
+ * safe font named after them elsewhere (Gmail, Outlook). The first eight stacks are the ones the email theme page
  * offered before the brand kit, spelled identically so stored themes still
  * match an option.
  */
@@ -59,6 +62,7 @@ export const BRAND_FONTS: readonly BrandFont[] = [
 	{ id: 'trebuchetMs', stack: "'Trebuchet MS', sans-serif" },
 	{ id: 'courierNew', stack: "'Courier New', monospace" },
 	{ id: 'systemDefault', stack: 'system-ui, sans-serif' },
+	{ id: 'tahoma', stack: 'Tahoma, Geneva, sans-serif' },
 	{ id: 'inter', stack: "'Inter', Arial, sans-serif", webFontUrl: googleFont('Inter') },
 	{ id: 'roboto', stack: "'Roboto', Arial, sans-serif", webFontUrl: googleFont('Roboto') },
 	{ id: 'openSans', stack: "'Open Sans', Arial, sans-serif", webFontUrl: googleFont('Open Sans') },
@@ -84,6 +88,24 @@ export const BRAND_FONTS: readonly BrandFont[] = [
 
 export function brandFontByStack(stack: string): BrandFont | undefined {
 	return BRAND_FONTS.find((font) => font.stack === stack);
+}
+
+/** The names of the stacks that are not called after their first font. */
+const OTHER_NAMES: Readonly<Record<string, string>> = {
+	'Helvetica Neue': 'Helvetica',
+	'system-ui': 'System default',
+};
+
+/**
+ * What a font list calls a CSS font stack: its first font. Every name is a
+ * proper noun except `System default`, which the list translates.
+ */
+export function fontName(stack: string): string {
+	const first = stack
+		.split(',')[0]!
+		.trim()
+		.replace(/^['"]|['"]$/g, '');
+	return OTHER_NAMES[first] ?? first;
 }
 
 /** The `emailTheme` column, as stored. */

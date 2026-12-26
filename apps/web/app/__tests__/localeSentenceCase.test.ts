@@ -124,11 +124,6 @@ const PROPER_PHRASES = [
 	'Yahoo Mail',
 	'Apple Mail',
 	'WhatsApp Business',
-	'Times New Roman',
-	'Courier New',
-	// Brand kit web fonts (Google Fonts family names)
-	'Open Sans',
-	'Playfair Display',
 ];
 
 /** Keys whose values are example data or names, not UI copy. */
