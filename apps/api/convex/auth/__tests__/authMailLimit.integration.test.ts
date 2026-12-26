@@ -1,21 +1,12 @@
-import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newBetterAuthHarness } from '../../__tests__/testModules';
 import { api, components } from '../../_generated/api';
-import type { ActionCtx } from '../../_generated/server';
-import { createAuth, createAuthOptions } from '../auth';
+import { createAuthOptions } from '../auth';
+import { authRouteHarness, type SentEmail } from './authRouteHarness';
 
 /**
  * The limits on auth mail a stranger can trigger, driven through the instance
- * the `/api/auth/*` route serves (`createAuth`) over the real BetterAuth and
- * rate-limiter components.
- *
- * OWLAT_DEV_MODE turns BetterAuth's own in-memory limiter off, so every refusal
- * seen here comes from the stored limits. Each request builds a fresh auth
- * instance, as the route does.
+ * the `/api/auth/*` route serves (`authRouteHarness`).
  */
-
-type SentEmail = { to: string; subject: string; idempotencyKey?: string; expiresAt?: number };
 
 const sent = vi.hoisted(() => [] as SentEmail[]);
 
@@ -61,50 +52,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-function harness() {
-	const t = newBetterAuthHarness();
-	rateLimiterTest.register(t);
-	const forward = t as unknown as {
-		query: (ref: unknown, args: unknown) => Promise<unknown>;
-		mutation: (ref: unknown, args: unknown) => Promise<unknown>;
-	};
-	const ctx = {
-		runQuery: (ref: unknown, args: unknown) => forward.query(ref, args),
-		runMutation: (ref: unknown, args: unknown) => forward.mutation(ref, args),
-		runAction: async (_ref: unknown, params: SentEmail) => {
-			sent.push(params);
-		},
-	} as unknown as ActionCtx;
-
-	async function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-		const response = await createAuth(ctx).handler(
-			new Request(`https://owlat.example/api/auth${path}`, {
-				method: 'POST',
-				headers: {
-					'content-type': 'application/json',
-					origin: 'https://owlat.example',
-					...headers,
-				},
-				body: JSON.stringify(body),
-			})
-		);
-		return { status: response.status, body: await response.text() };
-	}
-
-	/** An unconfirmed account, written directly: a second sign-up needs an invitation. */
-	async function createAccount(email: string): Promise<string> {
-		const now = Date.now();
-		const user = (await t.mutation(components.betterAuth.adapter.create, {
-			input: {
-				model: 'user',
-				data: { email, name: 'Ada', emailVerified: false, createdAt: now, updatedAt: now },
-			},
-		} as never)) as { _id: string };
-		return user._id;
-	}
-
-	return { t, ctx, post, createAccount };
-}
+const harness = () => authRouteHarness(sent);
 
 const requestReset = (h: ReturnType<typeof harness>, email: string, headers = {}) =>
 	h.post('/request-password-reset', { email }, headers);
@@ -324,6 +272,7 @@ describe('auth mail requests per client address', () => {
 
 	it('refuses the fourth request within a minute from one client, before any account lookup', async () => {
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', 'xrealip');
+		vi.stubEnv('RATE_LIMIT_PROXY_SECRET', SECRET);
 		const h = harness();
 		await h.createAccount('ada@owlat.example');
 		for (let i = 0; i < 3; i += 1) {

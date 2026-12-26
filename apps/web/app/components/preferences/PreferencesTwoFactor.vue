@@ -42,6 +42,7 @@ const isTwoFactorOn = computed(
 const FAILURE_MESSAGES: Record<SecurityFailure, string> = {
 	'wrong-password': 'dashboard.preferences.security.twoFactor.errors.wrongPassword',
 	'invalid-code': 'dashboard.preferences.security.twoFactor.errors.invalidCode',
+	'too-many-attempts': 'shared.authErrors.tooManyAttempts',
 	failed: 'dashboard.preferences.security.twoFactor.errors.failed',
 };
 

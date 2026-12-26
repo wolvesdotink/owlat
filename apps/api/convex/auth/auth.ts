@@ -21,7 +21,6 @@ import type { ActionCtx } from '../_generated/server';
 // still work (BetterAuth plane) but every `ctx.auth.getUserIdentity()` returns
 // null and every authed query throws "Not authenticated".
 import authConfig from '../auth.config';
-import { isDevDeployment } from '../devShortcuts/_guard';
 import {
 	changeLoginEmailEmail,
 	inboxInviteEmail,
@@ -31,7 +30,8 @@ import {
 	type SystemEmailContent,
 } from '../lib/systemEmails';
 import { linkEmailCopy } from '../lib/linkEmailCopy';
-import { AUTH_LINK_LIFETIME_MS, limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
+import { attemptLimits } from './attemptLimit';
+import { AUTH_LINK_LIFETIME_MS, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
 import { accountMailLocale } from './mailLocale';
@@ -109,11 +109,11 @@ export const createAuthOptions = (
 			name: user.name || undefined,
 		});
 	};
+	const limits = attemptLimits(ctx);
 	return {
 		// Cast required: BetterAuth component bundles its own copy of Convex types
 		// which are structurally identical but nominally different (bun duplicate resolution)
 		database: authComponent.adapter(ctx as Parameters<typeof authComponent.adapter>[0]),
-		hooks: { before: limitAuthMailPerClient(ctx) },
 		// H3: enforce invite-only registration on the server. Fires for every email
 		// signup routed through the BetterAuth instance (the seed path uses the raw
 		// component adapter and is intentionally not gated). See
@@ -144,6 +144,8 @@ export const createAuthOptions = (
 			enabled: true,
 			minPasswordLength: MIN_PASSWORD_LENGTH,
 			maxPasswordLength: MAX_PASSWORD_LENGTH,
+			password: { verify: limits.verify },
+			onPasswordReset: limits.onPasswordReset,
 			// When enabled (REQUIRE_EMAIL_VERIFICATION), an unverified account cannot
 			// sign in — BetterAuth sends a verification link instead. Guarded so
 			// existing installs default to the prior behavior.
@@ -289,17 +291,9 @@ export const createAuthOptions = (
 				maxAge: 5 * 60, // 5 minutes
 			},
 		},
-		rateLimit: {
-			// BetterAuth's built-in login/reset limiter keys on the resolved client
-			// IP (see `advanced.ipAddress` below; the trust policy is lib/clientIp.ts).
-			// Production deployments get the client IP from the fronting proxy
-			// (Caddy, and the web app's /api/auth proxy extends the chain). Traffic
-			// that reaches a DEV deployment directly (the desktop app in `tauri dev`,
-			// curl against :3211) carries no such header, so the limiter would skip
-			// every request and log a WARN each time — disable it where OWLAT_DEV_MODE
-			// is set, keep the default elsewhere.
-			enabled: !isDevDeployment(),
-		},
+		// Off: `limits` (auth/attemptLimit.ts) does this with stored counts. This one
+		// counts in module memory, which Convex drops between requests.
+		rateLimit: { enabled: false },
 		advanced: {
 			// The client-IP header list derives from the same RATE_LIMIT_TRUSTED_PROXY
 			// policy as publicRateLimit.getClientIp (lib/clientIp.ts), replacing
@@ -314,6 +308,9 @@ export const createAuthOptions = (
 		// there to register the routes) would fail a push that comes before SITE_URL.
 		trustedOrigins: () => resolveTrustedOrigins(),
 		plugins: [
+			// First, so a refused request reaches no other hook and `crossDomain`
+			// still sees the cookie it sets.
+			limits.plugin,
 			// Mints the short-lived token the desktop app redeems on the
 			// cross-domain verify route below.
 			desktopConnectToken(),

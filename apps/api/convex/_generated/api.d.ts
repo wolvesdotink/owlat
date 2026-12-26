@@ -169,6 +169,8 @@ import type * as auth_apiKeys from "../auth/apiKeys.js";
 import type * as auth_apiRequestReceipts from "../auth/apiRequestReceipts.js";
 import type * as auth_apiResponses from "../auth/apiResponses.js";
 import type * as auth_apiScopes from "../auth/apiScopes.js";
+import type * as auth_attemptCounts from "../auth/attemptCounts.js";
+import type * as auth_attemptLimit from "../auth/attemptLimit.js";
 import type * as auth_auth from "../auth/auth.js";
 import type * as auth_authMailLimit from "../auth/authMailLimit.js";
 import type * as auth_desktopConnectToken from "../auth/desktopConnectToken.js";
@@ -2453,6 +2455,8 @@ declare const fullApi: ApiFromModules<{
 	"auth/apiRequestReceipts": typeof auth_apiRequestReceipts;
 	"auth/apiResponses": typeof auth_apiResponses;
 	"auth/apiScopes": typeof auth_apiScopes;
+	"auth/attemptCounts": typeof auth_attemptCounts;
+	"auth/attemptLimit": typeof auth_attemptLimit;
 	"auth/auth": typeof auth_auth;
 	"auth/authMailLimit": typeof auth_authMailLimit;
 	"auth/desktopConnectToken": typeof auth_desktopConnectToken;

@@ -32,11 +32,12 @@ export type SecurityResult<T = undefined> =
 
 /**
  * The failures the UI distinguishes. `wrong-password` and `invalid-code` are
- * the two the user can fix by trying again, so they must never collapse into
+ * the two the user can fix by trying again at once, `too-many-attempts` the one
+ * that only waiting fixes, so they must never collapse into
  * the generic bucket — "Something went wrong" next to a password field is the
  * single most useless thing a security page can say.
  */
-export type SecurityFailure = 'wrong-password' | 'invalid-code' | 'failed';
+export type SecurityFailure = 'wrong-password' | 'invalid-code' | 'too-many-attempts' | 'failed';
 
 function fail(code: SecurityFailure = 'failed'): { ok: false; code: SecurityFailure } {
 	return { ok: false, code };
@@ -49,9 +50,13 @@ function ok<T>(data: T): { ok: true; data: T } {
 /**
  * BetterAuth reports a rejected password and a rejected code as plain 400s that
  * differ only by error code, so the mapping is by code — not by message, which
- * is server prose and would break the moment it were reworded.
+ * is server prose and would break the moment it were reworded. A refused
+ * attempt is a 429, which may carry no code.
  */
-function classify(error: { code?: string | undefined } | null | undefined): SecurityFailure {
+function classify(
+	error: { code?: string | undefined; status?: number } | null | undefined
+): SecurityFailure {
+	if (error?.status === 429) return 'too-many-attempts';
 	const code = error?.code ?? '';
 	if (code === 'INVALID_PASSWORD' || code === 'INVALID_EMAIL_OR_PASSWORD') return 'wrong-password';
 	if (code.includes('INVALID_CODE') || code.includes('INVALID_BACKUP_CODE')) return 'invalid-code';

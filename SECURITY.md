@@ -134,8 +134,11 @@ Convex-side rate limits _are_ in place for:
   per UTC day (`apps/api/convex/transactional/sendCaps.ts`)
 - Form submissions, and the double opt-in mail one form may cause
   (`apps/api/convex/forms/confirmationQueue.ts`)
-- Password-reset, verification and email-change mail per recipient, and
-  anonymous requests for it per client
+- `/api/auth/*`: every endpoint except the polled session and token reads,
+  per client where the client address is known, and wrong passwords per account whatever the client
+  (`apps/api/convex/auth/attemptLimit.ts`). Two-factor codes per sign-in
+  and per account (BetterAuth's two-factor plugin, stored counts)
+- Password-reset, verification and email-change mail per recipient
   (`apps/api/convex/auth/authMailLimit.ts`)
 
 If you add a new public Convex `httpAction`, run it through

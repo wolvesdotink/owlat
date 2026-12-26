@@ -4,7 +4,8 @@ import { secretMatches } from './crypto';
 /**
  * Client-IP trust policy shared by BOTH rate limiters:
  *   - the public-endpoint limiter (`publicRateLimit.getClientIp`), and
- *   - BetterAuth's sign-in / password-reset limiter (`auth/ipAddress.ts`).
+ *   - the per-client limit on `/api/auth/*` (`auth/ipAddress.ts`,
+ *     `auth/attemptLimit.ts`).
  *
  * `RATE_LIMIT_TRUSTED_PROXY` is parsed here, once, and the rule "a header the
  * client can set is believed only when the proxy secret verifies" lives here,
@@ -17,7 +18,9 @@ import { secretMatches } from './crypto';
  * would give every distinct value its own bucket.
  *
  * Modes:
- *   - unset / unrecognised → no header is trusted; every caller shares one bucket.
+ *   - unset / unrecognised → no header is trusted. Callers of the public endpoints
+ *     share one bucket; the auth limiter skips a client it cannot name, since
+ *     one caller could otherwise keep everyone from signing in.
  *   - `xforwarded[:<hops>]` → `X-Forwarded-For`, read from the right, where the
  *     trusted proxy appends the peer it saw. Needs no secret. The two limiters
  *     read the chain differently (see `resolveBetterAuthIpAddressConfig`).
@@ -26,7 +29,7 @@ import { secretMatches } from './crypto';
  *     presents `X-Owlat-Proxy-Secret` equal to `RATE_LIMIT_PROXY_SECRET`
  *     (constant-time compared). The proxy injects that header and strips any
  *     client copy. No secret configured, or a missing/wrong one → the header is
- *     not trusted and the caller lands in the shared bucket.
+ *     not trusted, as if no mode were set.
  */
 
 /** Header the trusted reverse proxy injects, carrying `RATE_LIMIT_PROXY_SECRET`. */
@@ -107,9 +110,8 @@ export function resolveClientIp(
  * Return the request with the secret-gated IP header removed when the proxy
  * secret does not verify. For the sign-in limiter, whose header list is static
  * configuration and cannot check a per-request secret: with the header gone,
- * BetterAuth resolves no client IP and keys the request into its single shared
- * bucket, the same outcome as the public limiter's `'unknown'` bucket. Other
- * modes, and requests that verify, pass through unchanged.
+ * BetterAuth resolves no client IP, as the public limiter resolves `'unknown'`.
+ * Other modes, and requests that verify, pass through unchanged.
  */
 export function withoutUnverifiedForwardedIp(
 	request: Request,

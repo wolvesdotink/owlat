@@ -39,6 +39,7 @@ const status = ref<
 const errorMessage = ref('');
 const sessionEmail = ref('');
 const resendState = ref<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+const resendMessage = ref('');
 const checkingVerification = ref(false);
 const organizationName = ref('');
 const claimedMailboxAddress = ref('');
@@ -116,6 +117,9 @@ async function resendVerification() {
 		email: sessionEmail.value,
 		callbackURL: acceptPath.value,
 	});
+	resendMessage.value = result.error
+		? authErrorCopy(t, result.error, 'invite.accept.verifyEmailResendFailed')
+		: t('invite.accept.verifyEmailResent');
 	resendState.value = result.error ? 'failed' : 'sent';
 }
 
@@ -317,11 +321,7 @@ function redirectToRegister() {
 						class="text-sm mb-4"
 						:class="resendState === 'sent' ? 'text-text-secondary' : 'text-error'"
 					>
-						{{
-							resendState === 'sent'
-								? t('invite.accept.verifyEmailResent')
-								: t('invite.accept.verifyEmailResendFailed')
-						}}
+						{{ resendMessage }}
 					</p>
 					<div class="flex flex-col gap-3">
 						<UiButton full-width :loading="checkingVerification" @click="checkSessionAndAccept">

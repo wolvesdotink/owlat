@@ -27,7 +27,9 @@ async function changePassword() {
 		});
 		if (res.error) {
 			showToast(
-				res.error.message ?? t('dashboard.preferences.account.passwordChangeFailed'),
+				res.error.status === 429
+					? t('shared.authErrors.tooManyAttempts')
+					: (res.error.message ?? t('dashboard.preferences.account.passwordChangeFailed')),
 				'error'
 			);
 			return;

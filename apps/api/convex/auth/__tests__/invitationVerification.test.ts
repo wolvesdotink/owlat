@@ -202,6 +202,8 @@ describe('accepting an invitation', () => {
 				const fn = getFunctionName(ref);
 				// The recipient limit of the sign-up's confirmation mail: not held back.
 				if (fn === 'auth/authMailLimit:isHeldBack') return false;
+				// The password limit of the sign-in: a slot is free.
+				if (fn.startsWith('auth/attemptCounts:')) return null;
 				profileWrites.push({ fn, args });
 				return null;
 			}),
