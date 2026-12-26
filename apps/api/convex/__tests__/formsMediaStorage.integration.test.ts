@@ -142,6 +142,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	process.env = { ...SAVED_ENV };
 	vi.clearAllMocks();
 });
@@ -516,6 +517,9 @@ describe('submitForm (POST /forms/{formId})', () => {
 	});
 
 	it('rate-limits after the formSubmission bucket (5/min) is drained → 429', async () => {
+		// The window starts at a random offset into its minute, so on a moving
+		// clock it can end between two of these requests.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const t = setupTest();
 		const formId = await seedForm(t);
 
@@ -539,6 +543,9 @@ describe('submitForm (POST /forms/{formId})', () => {
 	});
 
 	it('isolates the rate-limit bucket per form id (ip+token key)', async () => {
+		// The window starts at a random offset into its minute, so on a moving
+		// clock it can end between two of these requests.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const t = setupTest();
 		const formA = await seedForm(t);
 		const formB = await seedForm(t);

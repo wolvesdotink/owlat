@@ -408,6 +408,8 @@ describe('completeConnection — two deep links at once', () => {
 			mod.completeConnection({ ott: 'a', state: first }),
 			mod.completeConnection({ ott: 'b', state: second }),
 		]);
+		// The auth client that sends the redeem is a dynamic import.
+		await vi.dynamicImportSettled();
 		await flushPromises();
 		// The second completion waits for the first one's redeem to finish.
 		expect(authFetch).toHaveBeenCalledTimes(1);

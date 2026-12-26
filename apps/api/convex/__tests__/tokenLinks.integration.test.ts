@@ -80,6 +80,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	process.env = { ...SAVED_ENV };
 });
 
@@ -1181,6 +1182,9 @@ describe('seedAdmin (POST /seed/admin)', () => {
 	});
 
 	it('rate-limits the endpoint per IP (429) before the secret check (L5)', async () => {
+		// The window starts at a random offset into its minute, so on a moving
+		// clock it can end between two of these requests.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const t = setupTest();
 		// The adminSeed limiter is a 5/min fixed window; getClientIp collapses to
 		// the shared 'unknown' bucket (no trusted proxy), so the 6th call in the

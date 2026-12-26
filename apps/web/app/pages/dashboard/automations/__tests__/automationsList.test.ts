@@ -246,6 +246,8 @@ async function mountList() {
 			},
 		},
 	});
+	// The notes under the counts load lazily.
+	await vi.dynamicImportSettled();
 	await flushPromises();
 	return wrapper;
 }

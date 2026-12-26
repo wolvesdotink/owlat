@@ -67,6 +67,7 @@ beforeEach(() => {
 	vi.stubEnv('INSTANCE_SECRET', 'unit-test-instance-secret-value');
 });
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllEnvs();
 });
 
@@ -279,6 +280,9 @@ describe('re-verifying signed mail stored before verdict scopes (#1320)', () => 
 	});
 
 	it('only a reader of the mailbox can queue it, once per message per window', async () => {
+		// The window starts at a random offset into its period, so on a moving
+		// clock it can end between the two requests.
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const { t, mailboxId, sender } = await setup();
 		const raw = await signedMime(sender.privateKeyArmored);
 		const messageId = await seedStored(t, mailboxId, raw, LEGACY_VERIFIED(sender.fingerprint));
