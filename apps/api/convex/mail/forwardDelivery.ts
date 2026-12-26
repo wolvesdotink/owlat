@@ -2,20 +2,24 @@
 
 /**
  * Forwards a delivered message to the mailbox's forwarding targets, as far as
- * its sending limit allows. The step before the vacation reply in
- * `deliveryHooks.ts`.
+ * its sending limit allows and the MTA takes them; the rest waits for a later
+ * run. The step before the vacation reply in `deliveryHooks.ts`.
  */
 
+import { createHash } from 'node:crypto';
+import { v, type Infer } from 'convex/values';
 import sanitizeHtml from 'sanitize-html';
 import { POSTBOX_SANITIZE_CONFIG } from '@owlat/shared/postboxSanitize';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
-import type { MtaSendRequest } from '@owlat/mta-protocol/send';
 import type { ActionCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { logEvent } from '../lib/runtimeLog';
-import { FETCH_TIMEOUTS, fetchWithTimeout } from '../lib/fetchWithTimeout';
+import { fileForwardFailure } from './forwardFailureFiling';
+import type { ForwardFailureReason } from './forwardFailure';
+import { postPostboxMessage, type MtaConfig, type MtaPostRefusal } from './mtaClient';
+import { decideAfterPostRefusal, LAST_RETRIED_ATTEMPT } from './outbound/decision';
 
 /**
  * Sanitize inbound HTML before re-emitting it through our outbound MTA.
@@ -30,7 +34,19 @@ function sanitizeForwardedHtml(html: string): string {
 }
 
 /**
+ * The id a forward is posted under. It names the message and the target, so
+ * every repeat has the same one and the MTA drops a copy it already took. The
+ * letter before the hash keeps `parsePostboxMtaId` from reading the hash as a
+ * recipient index of a sent message.
+ */
+function forwardMessageId(messageId: string, target: string): string {
+	const hash = createHash('sha256').update(target.toLowerCase()).digest('hex').slice(0, 16);
+	return `pb-fwd-${messageId}-t${hash}`;
+}
+
+/**
  * Re-emit a delivered message to a forwarding target via the outbound MTA.
+ * Null when the MTA took it, else why not.
  *
  * Exported for unit testing: the forward re-originates under the mailbox's own
  * domain (so the outbound DKIM/SPF check passes) and therefore must carry the
@@ -38,9 +54,9 @@ function sanitizeForwardedHtml(html: string): string {
  * instead of the person who actually wrote the message.
  */
 export async function forwardToTarget(
-	mta: { baseUrl: string; apiKey: string },
+	mta: MtaConfig,
 	args: {
-		mailboxId: string;
+		messageId: string;
 		mailboxAddress: string;
 		fromAddress: string;
 		subject: string;
@@ -51,58 +67,45 @@ export async function forwardToTarget(
 	},
 	target: string,
 	correlationId?: string
-): Promise<void> {
+): Promise<MtaPostRefusal | null> {
 	const selfLower = args.mailboxAddress.toLowerCase();
-	// Same intake budget as a Postbox send: a hung MTA would otherwise hold the
-	// hook action, and every later forwarding target behind it, until the runtime
-	// kills it.
-	await fetchWithTimeout(
-		`${mta.baseUrl}/send/postbox`,
+	return postPostboxMessage(
+		mta,
 		{
-			method: 'POST',
+			messageId: forwardMessageId(args.messageId, target),
+			from: args.mailboxAddress,
+			// Re-originating under the mailbox's domain (so DKIM/SPF pass on the
+			// outbound hop) drops the original sender from the From line. Point
+			// Reply-To at the original sender so a reply reaches them, not the
+			// forwarder. A non-ARC remail: legitimate, but it must preserve the
+			// original sender's reply context (RFC 7960).
+			replyTo: args.fromAddress,
+			to: target,
+			subject: `Fwd: ${args.subject}`,
+			html: args.bodyHtml
+				? sanitizeForwardedHtml(args.bodyHtml)
+				: `<pre>${(args.bodyText ?? '').replace(/</g, '&lt;')}</pre>`,
+			text: args.bodyText,
 			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${mta.apiKey}`,
-				...correlationHeader(correlationId, 'fwd'),
+				'X-Owlat-Forwarded': args.mailboxAddress,
+				'X-Owlat-Forwarded-From': args.fromAddress,
+				'Auto-Submitted': 'auto-forwarded',
 			},
-			// Typed against the wire's one declaration: this is the same
-			// `/send/postbox` body `mail/outbound.ts` posts, and `allowedFromAddresses`
-			// is the field the MTA enforces From ownership with — a rename that left
-			// this literal behind would refuse every forward with a 403.
-			body: JSON.stringify({
-				messageId: `pb-fwd-${args.mailboxId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-				from: args.mailboxAddress,
-				// Re-originating under the mailbox's domain (so DKIM/SPF pass on the
-				// outbound hop) drops the original sender from the From line. Point
-				// Reply-To at the original sender so a reply reaches them, not the
-				// forwarder. A non-ARC remail: legitimate, but it must preserve the
-				// original sender's reply context (RFC 7960).
-				replyTo: args.fromAddress,
-				to: target,
-				subject: `Fwd: ${args.subject}`,
-				html: args.bodyHtml
-					? sanitizeForwardedHtml(args.bodyHtml)
-					: `<pre>${(args.bodyText ?? '').replace(/</g, '&lt;')}</pre>`,
-				text: args.bodyText,
-				headers: {
-					'X-Owlat-Forwarded': args.mailboxAddress,
-					'X-Owlat-Forwarded-From': args.fromAddress,
-					'Auto-Submitted': 'auto-forwarded',
-				},
-				ipPool: 'transactional',
-				organizationId: 'postbox',
-				dkimDomain: selfLower.split('@')[1] ?? 'localhost',
-				...(args.requireDkimSignature ? { requireDkimSignature: true } : {}),
-				allowedFromAddresses: [args.mailboxAddress.toLowerCase()],
-			} satisfies MtaSendRequest),
+			ipPool: 'transactional',
+			organizationId: 'postbox',
+			dkimDomain: selfLower.split('@')[1] ?? 'localhost',
+			...(args.requireDkimSignature ? { requireDkimSignature: true } : {}),
+			allowedFromAddresses: [selfLower],
 		},
-		FETCH_TIMEOUTS.mtaIntake
+		correlationHeader(correlationId, 'fwd')
 	);
 }
 
 /**
- * How long a forward waits for its mailbox to have room under the sending
- * limit. The message itself stays in the mailbox either way.
+ * How long a forward waits, for its mailbox to have room under the sending
+ * limit and for the MTA to take it together. Long enough for a weekend without
+ * a mail server, and less than the four days the MTA remembers the ids it took,
+ * so the last repeat of a post that got no answer is still recognised.
  */
 const HELD_FORWARD_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -114,6 +117,20 @@ const UNCOUNTED_FORWARD_RETRY_MS = 60 * 1000;
  * counters, so their runs are spread out to keep them from conflicting.
  */
 const HELD_FORWARD_SPREAD_MS = 5 * 60 * 1000;
+
+/** Forwards of one message that wait for a later run. */
+export const heldForwardsValidator = v.object({
+	/** Lower case. */
+	targets: v.array(v.string()),
+	/** When the message was first forwarded or held. */
+	since: v.number(),
+	/**
+	 * How often the MTA did not take them. Set only when they are counted against
+	 * the sending limit already; absent when the limit is what holds them.
+	 */
+	attempt: v.optional(v.number()),
+});
+type HeldForwards = Infer<typeof heldForwardsValidator>;
 
 /**
  * Where a message is forwarded: each address once, never the mailbox itself (a
@@ -135,104 +152,160 @@ function forwardTargets(input: {
 }
 
 /**
+ * The filter targets that still apply, or null when a held message must not be
+ * forwarded any more: its mailbox was suspended or deleted, or the message was
+ * deleted or marked as spam. A target no rule or filter names now is not sent
+ * to, and a new target gets only mail that arrives after it was added.
+ */
+async function currentFilterTargets(
+	ctx: ActionCtx,
+	args: { mailboxId: Id<'mailboxes'>; messageId: Id<'mailMessages'>; filterForwardTo?: string[] }
+): Promise<string[] | null> {
+	const { mailboxId, messageId } = args;
+	const state = await ctx.runQuery(internal.mail.forwarding.internalLoadHeld, {
+		mailboxId,
+		messageId,
+	});
+	if (!state || state.folderRole === 'spam') return null;
+	return (args.filterForwardTo ?? []).filter((target) =>
+		state.filterForwardTo.includes(target.toLowerCase())
+	);
+}
+
+/**
  * Forward a delivered message to every target its mailbox still has room for
- * under the sending limit. Returns the rest with the moment to try them again,
- * or null when nothing is left to do.
+ * under the sending limit. Returns the forwards that wait, with the moment to
+ * try them again: those over the limit and those the MTA did not take. A forward
+ * that is given up leaves a notice in the mailbox.
  */
 export async function sendForwards(
 	ctx: ActionCtx,
-	mta: { baseUrl: string; apiKey: string },
-	args: Parameters<typeof forwardToTarget>[1] & {
+	mta: MtaConfig,
+	args: Omit<Parameters<typeof forwardToTarget>[1], 'messageId'> & {
 		mailboxId: Id<'mailboxes'>;
+		messageId: Id<'mailMessages'>;
 		filterForwardTo?: string[];
-		heldForwards?: { targets: string[]; since: number };
+		heldForwards?: HeldForwards;
 	},
 	isDkimSignatureRequired: () => Promise<boolean>
-): Promise<{ runAt: number; heldForwards: { targets: string[]; since: number } } | null> {
+): Promise<Array<{ runAt: number; heldForwards: HeldForwards }>> {
+	const held = args.heldForwards;
+	const since = held?.since ?? Date.now();
+	const filterTargets = held ? await currentFilterTargets(ctx, args) : (args.filterForwardTo ?? []);
+	if (!filterTargets) return [];
 	const forwarding = await ctx.runQuery(internal.mail.forwarding.internalListForMailbox, {
 		mailboxId: args.mailboxId,
 	});
-	const held = args.heldForwards;
 	const targets = forwardTargets({
-		candidates: [
-			...forwarding.filter((r) => r.isEnabled).map((r) => r.forwardTo),
-			...(args.filterForwardTo ?? []),
-		],
+		candidates: [...forwarding.map((r) => r.forwardTo), ...filterTargets],
 		mailboxAddress: args.mailboxAddress,
 		heldTargets: held?.targets,
 	});
-	const heldTargets: string[] = [];
-	let retryAt: number | undefined;
-	let heldReason = 'mailbox_limit';
+	const attempt = held?.attempt ?? 0;
+	const overLimit: string[] = [];
+	const notTaken: string[] = [];
+	const failed: Array<{ target: string; reason: ForwardFailureReason; detail?: string }> = [];
+	let limitRetryAt: number | undefined;
+	let heldReason: 'mailbox_limit' | 'not_counted' = 'mailbox_limit';
+	let mtaDelayMs = 0;
 	for (const target of targets) {
-		if (retryAt !== undefined) {
-			heldTargets.push(target.toLowerCase());
+		if (limitRetryAt !== undefined) {
+			overLimit.push(target.toLowerCase());
 			continue;
 		}
-		// checkpoint: each forward is counted right before it is posted, so a
-		// run that dies here has counted at most one that did not leave.
-		const charged = await ctx
-			.runMutation(internal.mail.sendingLimit.charge, {
-				mailboxId: args.mailboxId,
-				recipientCount: 1,
-			})
-			.catch(() => {
-				heldReason = 'not_counted';
-				return { ok: false as const, retryAt: Date.now() + UNCOUNTED_FORWARD_RETRY_MS };
-			});
-		if (!charged) return null;
-		if (!charged.ok) {
-			retryAt = charged.retryAt;
-			heldTargets.push(target.toLowerCase());
-			continue;
+		if (held?.attempt === undefined) {
+			// checkpoint: each forward is counted right before it is posted, so a
+			// run that dies here has counted at most one that did not leave.
+			const charged = await ctx
+				.runMutation(internal.mail.sendingLimit.charge, {
+					mailboxId: args.mailboxId,
+					recipientCount: 1,
+				})
+				.catch(() => {
+					heldReason = 'not_counted';
+					return { ok: false as const, retryAt: Date.now() + UNCOUNTED_FORWARD_RETRY_MS };
+				});
+			if (!charged) break;
+			if (!charged.ok) {
+				limitRetryAt = charged.retryAt;
+				overLimit.push(target.toLowerCase());
+				continue;
+			}
 		}
 		const correlationId = mintCorrelationId('fwd');
-		try {
-			await forwardToTarget(
-				mta,
-				{ ...args, requireDkimSignature: await isDkimSignatureRequired() },
-				target,
-				correlationId
-			);
-			logEvent('postbox.forward.sent', {
+		const refusal = await isDkimSignatureRequired()
+			.then((requireDkimSignature) =>
+				forwardToTarget(mta, { ...args, requireDkimSignature }, target, correlationId)
+			)
+			.catch((err: unknown) => ({
+				status: null,
+				detail: err instanceof Error ? err.message : String(err),
+			}));
+		const detail = {
+			mailbox: redactEmailAddress(args.mailboxAddress),
+			target: redactEmailAddress(target),
+		};
+		if (!refusal) {
+			logEvent('postbox.forward.sent', { correlationId, outcome: 'sent', detail });
+			continue;
+		}
+		// The waits of a personal message, then its longest one until the age limit.
+		const plan = decideAfterPostRefusal({
+			...refusal,
+			attempt: Math.min(attempt, LAST_RETRIED_ATTEMPT),
+		});
+		const isRetried =
+			plan.kind === 'retry' && Date.now() + plan.delayMs - since <= HELD_FORWARD_MAX_AGE_MS;
+		logEvent(
+			isRetried ? 'postbox.forward.waiting' : 'postbox.forward.failed',
+			{
 				correlationId,
-				outcome: 'sent',
-				detail: {
-					mailbox: redactEmailAddress(args.mailboxAddress),
-					target: redactEmailAddress(target),
-				},
-			});
-		} catch (err) {
-			logEvent(
-				'postbox.forward.failed',
-				{
-					correlationId,
-					outcome: 'failed',
-					detail: { error: err instanceof Error ? err.message : String(err) },
-				},
-				'error'
-			);
+				outcome: isRetried ? 'waiting' : 'failed',
+				detail: { ...detail, status: refusal.status, error: refusal.detail, attempt },
+			},
+			isRetried ? 'warn' : 'error'
+		);
+		if (isRetried) {
+			notTaken.push(target.toLowerCase());
+			mtaDelayMs = plan.delayMs;
+		} else if (plan.kind === 'retry') {
+			failed.push({ target, reason: 'unavailable' });
+		} else {
+			failed.push({ target, reason: 'refused', detail: refusal.detail });
 		}
 	}
-	if (retryAt === undefined) return null;
 
-	const since = held?.since ?? Date.now();
-	const isGivenUp = retryAt - since > HELD_FORWARD_MAX_AGE_MS;
-	logEvent(
-		isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
-		{
-			outcome: isGivenUp ? 'dropped' : 'held',
-			detail: {
-				mailbox: redactEmailAddress(args.mailboxAddress),
-				targets: heldTargets.length,
-				reason: heldReason,
+	const waiting: Array<{ runAt: number; heldForwards: HeldForwards }> = [];
+	if (notTaken.length > 0) {
+		waiting.push({
+			runAt: Date.now() + mtaDelayMs,
+			heldForwards: { targets: notTaken, since, attempt: attempt + 1 },
+		});
+	}
+	if (limitRetryAt !== undefined) {
+		const isGivenUp = limitRetryAt - since > HELD_FORWARD_MAX_AGE_MS;
+		logEvent(
+			isGivenUp ? 'postbox.forward.dropped' : 'postbox.forward.held',
+			{
+				outcome: isGivenUp ? 'dropped' : 'held',
+				detail: {
+					mailbox: redactEmailAddress(args.mailboxAddress),
+					targets: overLimit.length,
+					reason: heldReason,
+				},
 			},
-		},
-		'warn'
-	);
-	if (isGivenUp) return null;
-	return {
-		runAt: retryAt + Math.floor(Math.random() * HELD_FORWARD_SPREAD_MS),
-		heldForwards: { targets: heldTargets, since },
-	};
+			'warn'
+		);
+		if (isGivenUp) {
+			const reason = heldReason === 'mailbox_limit' ? 'limit' : 'unavailable';
+			failed.push(...overLimit.map((target) => ({ target, reason }) as const));
+		} else {
+			waiting.push({
+				runAt: limitRetryAt + Math.floor(Math.random() * HELD_FORWARD_SPREAD_MS),
+				heldForwards: { targets: overLimit, since },
+			});
+		}
+	}
+	for (const failure of failed) await fileForwardFailure(ctx, { ...args, ...failure, since });
+	return waiting;
 }

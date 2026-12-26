@@ -110,3 +110,35 @@ export const internalListForMailbox = internalQuery({
 		return rows.filter((r) => r.isEnabled);
 	},
 });
+
+/**
+ * What a forward or a vacation reply that waited is checked against before it
+ * is tried again. Null when its mailbox may no longer send or its message is
+ * gone. `filterForwardTo` (lower case) is where the mailbox's filters forward
+ * to now.
+ */
+export const internalLoadHeld = internalQuery({
+	args: { mailboxId: v.id('mailboxes'), messageId: v.id('mailMessages') },
+	handler: async (
+		ctx,
+		args
+	): Promise<{ folderRole: string | undefined; filterForwardTo: string[] } | null> => {
+		const mailbox = await ctx.db.get(args.mailboxId);
+		const message = await ctx.db.get(args.messageId);
+		if (mailbox?.status !== 'active' || message?.mailboxId !== args.mailboxId) return null;
+		const folder = await ctx.db.get(message.folderId);
+		const filters = await ctx.db
+			.query('mailFilters')
+			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
+			.collect(); // bounded: one mailbox's filters
+		return {
+			folderRole: folder?.role,
+			filterForwardTo: filters
+				.filter((filter) => filter.isEnabled)
+				.flatMap((filter) => filter.actions)
+				.flatMap((action) =>
+					action.type === 'forward' && action.forwardTo ? [action.forwardTo.toLowerCase()] : []
+				),
+		};
+	},
+});

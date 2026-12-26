@@ -18,7 +18,7 @@ import type { Id } from '../../_generated/dataModel';
 import { logError, logEvent } from '../../lib/runtimeLog';
 import { correlationHeader, mintCorrelationId } from '@owlat/shared/correlation';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
-import type { MtaConfig } from '../mtaClient';
+import { postPostboxMessage, type MtaConfig } from '../mtaClient';
 import { FETCH_TIMEOUTS, fetchWithTimeout } from '../../lib/fetchWithTimeout';
 import { mapWithConcurrency } from '../../lib/mapWithConcurrency';
 import type { DraftRow } from '../rfc822';
@@ -286,51 +286,29 @@ async function dispatchToMta(ctx: ActionCtx, send: MtaDispatch): Promise<void> {
 	await mapWithConcurrency(send.recipients, POSTBOX_SEND_CONCURRENCY, async (recipient) => {
 		const { idx: i, address: to } = recipient;
 		const mtaMessageId = mtaMessageIdOf(i);
-		let refusal: { status: number | null; detail: string };
-		try {
-			const res = await fetchWithTimeout(
-				`${mta.baseUrl}/send/postbox`,
-				{
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-						Authorization: `Bearer ${mta.apiKey}`,
-						...correlation,
-					},
-					// The postbox intake wire, typed against its one declaration.
-					// `sealedMimeBase64` and `allowedFromAddresses` exist on
-					// `MtaSendRequest` for THIS producer and the two in
-					// `deliveryHooks.ts` only, so without the annotation they had no
-					// compile-time producer at all: renaming one on the MTA side would
-					// leave this literal emitting the old key, and the MTA silently
-					// dropping the ciphertext / the From allow-list.
-					body: JSON.stringify({
-						messageId: mtaMessageId,
-						from: send.fromAddress,
-						to,
-						...send.content,
-						...(contentId ? { contentId } : {}),
-						headers: send.headers,
-						// Same IP pool as system/API mail, but not the same queue: the
-						// MTA's /send/postbox route puts every job on the `postbox`
-						// lane (its own per-domain group), so a transactional burst to
-						// a domain does not hold a person's reply back. The lane comes
-						// from the route, never from this body.
-						ipPool: 'transactional',
-						organizationId: 'postbox',
-						dkimDomain,
-						...(send.requireDkimSignature ? { requireDkimSignature: true } : {}),
-						allowedFromAddresses: send.allowedFromAddresses,
-					} satisfies MtaSendRequest),
-				},
-				FETCH_TIMEOUTS.mtaIntake
-			);
-			if (res.ok) return;
-			const body = await res.text().catch(() => '');
-			refusal = { status: res.status, detail: body.slice(0, 200) };
-		} catch (err) {
-			refusal = { status: null, detail: err instanceof Error ? err.message : String(err) };
-		}
+		const refusal = await postPostboxMessage(
+			mta,
+			{
+				messageId: mtaMessageId,
+				from: send.fromAddress,
+				to,
+				...send.content,
+				...(contentId ? { contentId } : {}),
+				headers: send.headers,
+				// Same IP pool as system/API mail, but not the same queue: the
+				// MTA's /send/postbox route puts every job on the `postbox`
+				// lane (its own per-domain group), so a transactional burst to
+				// a domain does not hold a person's reply back. The lane comes
+				// from the route, never from this body.
+				ipPool: 'transactional',
+				organizationId: 'postbox',
+				dkimDomain,
+				...(send.requireDkimSignature ? { requireDkimSignature: true } : {}),
+				allowedFromAddresses: send.allowedFromAddresses,
+			},
+			correlation
+		);
+		if (!refusal) return;
 
 		const plan = decideAfterPostRefusal({ ...refusal, attempt: send.attempt });
 		logEvent(

@@ -239,6 +239,9 @@ export function sendingMailboxId(
  */
 const MTA_RETRY_DELAYS_MS = [30, 60, 120, 300, 600, 900, 1_800].map((s) => s * 1_000);
 
+/** The last attempt that is still followed by another; its wait is the longest. */
+export const LAST_RETRIED_ATTEMPT = MTA_RETRY_DELAYS_MS.length - 1;
+
 /** What to do with a send whose message the MTA did not store. */
 export type UploadRefusalPlan =
 	/** Let the MTA compose the message itself: nothing is lost by it. */

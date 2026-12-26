@@ -13,6 +13,7 @@
 import { v } from 'convex/values';
 import { CORRELATION_HEADER, mintCorrelationId } from '@owlat/shared/correlation';
 import { validatorDecoder } from '@owlat/worker-protocol/decodeJson';
+import type { MtaSendRequest } from '@owlat/mta-protocol/send';
 import { getOptional } from '../lib/env';
 import { FETCH_TIMEOUTS, fetchWithTimeout } from '../lib/fetchWithTimeout';
 import { logError, logWarn } from '../lib/runtimeLog';
@@ -72,6 +73,44 @@ export async function mtaFetch(
 		});
 	} finally {
 		clearTimeout(timer);
+	}
+}
+
+/** A post the MTA did not take: the HTTP status, or null when no answer came back. */
+export interface MtaPostRefusal {
+	status: number | null;
+	detail: string;
+}
+
+/**
+ * Post one message to the MTA's personal-mail intake. Null when the MTA took
+ * it; never throws. `request` is typed against the wire's one declaration, so a
+ * field renamed on the MTA side stops compiling in every producer.
+ */
+export async function postPostboxMessage(
+	mta: MtaConfig,
+	request: MtaSendRequest,
+	correlation: Record<string, string>
+): Promise<MtaPostRefusal | null> {
+	try {
+		const res = await fetchWithTimeout(
+			`${mta.baseUrl}/send/postbox`,
+			{
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Authorization: `Bearer ${mta.apiKey}`,
+					...correlation,
+				},
+				body: JSON.stringify(request),
+			},
+			FETCH_TIMEOUTS.mtaIntake
+		);
+		if (res.ok) return null;
+		const body = await res.text().catch(() => '');
+		return { status: res.status, detail: body.slice(0, 200) };
+	} catch (err) {
+		return { status: null, detail: err instanceof Error ? err.message : String(err) };
 	}
 }
 

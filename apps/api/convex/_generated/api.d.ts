@@ -1472,6 +1472,8 @@ import type * as mail_folderMembership from "../mail/folderMembership.js";
 import type * as mail_folders from "../mail/folders.js";
 import type * as mail_followUps from "../mail/followUps.js";
 import type * as mail_forwardDelivery from "../mail/forwardDelivery.js";
+import type * as mail_forwardFailure from "../mail/forwardFailure.js";
+import type * as mail_forwardFailureFiling from "../mail/forwardFailureFiling.js";
 import type * as mail_forwarding from "../mail/forwarding.js";
 import type * as mail_handlingRules from "../mail/handlingRules.js";
 import type * as mail_handlingRules_engine from "../mail/handlingRules/engine.js";
@@ -1753,6 +1755,7 @@ import type * as mail_trashRetention from "../mail/trashRetention.js";
 import type * as mail_triageTally from "../mail/triageTally.js";
 import type * as mail_unsubscribe from "../mail/unsubscribe.js";
 import type * as mail_vacation from "../mail/vacation.js";
+import type * as mail_vacationReply from "../mail/vacationReply.js";
 import type * as mail_webhookHttp from "../mail/webhookHttp.js";
 import type * as maintenance_backups from "../maintenance/backups.js";
 import type * as maintenance_counterBackfill from "../maintenance/counterBackfill.js";
@@ -3707,6 +3710,8 @@ declare const fullApi: ApiFromModules<{
 	"mail/folders": typeof mail_folders;
 	"mail/followUps": typeof mail_followUps;
 	"mail/forwardDelivery": typeof mail_forwardDelivery;
+	"mail/forwardFailure": typeof mail_forwardFailure;
+	"mail/forwardFailureFiling": typeof mail_forwardFailureFiling;
 	"mail/forwarding": typeof mail_forwarding;
 	"mail/handlingRules": typeof mail_handlingRules;
 	"mail/handlingRules/engine": typeof mail_handlingRules_engine;
@@ -3988,6 +3993,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/triageTally": typeof mail_triageTally;
 	"mail/unsubscribe": typeof mail_unsubscribe;
 	"mail/vacation": typeof mail_vacation;
+	"mail/vacationReply": typeof mail_vacationReply;
 	"mail/webhookHttp": typeof mail_webhookHttp;
 }> & ApiFromModules<{
 	"maintenance/backups": typeof maintenance_backups;

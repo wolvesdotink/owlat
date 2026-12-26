@@ -52,7 +52,7 @@ function captureSend() {
 describe('forwardToTarget', () => {
 	const mta = { baseUrl: 'https://mta.test', apiKey: 'secret' };
 	const baseArgs = {
-		mailboxId: 'mailbox1',
+		messageId: 'message1',
 		mailboxAddress: 'me@owlat.test',
 		fromAddress: 'alice@external.example',
 		subject: 'Hello',
@@ -117,9 +117,9 @@ describe('forwardToTarget', () => {
 		const sent = forwardToTarget(mta, baseArgs, 'forward-target@elsewhere.example');
 		deadline.abort();
 
-		await expect(sent).rejects.toMatchObject({
-			name: 'TimeoutError',
-			timeoutMs: FETCH_TIMEOUTS.mtaIntake,
+		await expect(sent).resolves.toEqual({
+			status: null,
+			detail: `Request timed out after ${FETCH_TIMEOUTS.mtaIntake} ms`,
 		});
 		expect(timeoutSpy).toHaveBeenCalledWith(FETCH_TIMEOUTS.mtaIntake);
 	});
