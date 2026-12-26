@@ -3,14 +3,17 @@
 import { v } from 'convex/values';
 import { internalAction } from '../_generated/server';
 import { internal } from '../_generated/api';
+import type { Id } from '../_generated/dataModel';
 import { SEND_PAGE_SIZE } from './audienceCandidates';
 import { getOptional } from '../lib/env';
 import {
 	bucketPageRecipients,
+	campaignVersions,
 	classifyContentScan,
 	classifyStartSendSkip,
 	isSendPrepared,
 	makeVariantBucketer,
+	resolveVariantBSource,
 	type CampaignSendResult,
 	type WinnerRemainderResult,
 } from './sendPlanning';
@@ -33,7 +36,7 @@ import {
 // audience resolution, A/B variant fanout (test cohort), and workpool
 // enqueue. See CONTEXT.md "Campaign send orchestrator (module)".
 import { levelForScore } from '@owlat/email-scanner';
-import { scannedContentDigest, scannedSubject } from './sendCommit';
+import { campaignContentDigest, scannedSubject } from './sendCommit';
 import { logWarn } from '../lib/runtimeLog';
 import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
 import { loadPromotionMarkup } from './gmailPromotion';
@@ -180,6 +183,16 @@ export const startCampaignSend = internalAction({
 			throw new Error('Email template has no HTML content');
 		}
 
+		// A content test sends variant B's template too, so it is judged as well.
+		const variantBId = resolveVariantBSource(campaign).templateId;
+		const variantBTemplate = variantBId
+			? await ctx.runQuery(internal.campaigns.sendQueries.getEmailTemplate, {
+					templateId: variantBId as Id<'emailTemplates'>,
+				})
+			: null;
+		if (variantBId && !variantBTemplate) throw new Error('Variant B email template not found');
+		const versions = campaignVersions(campaign, template, variantBTemplate);
+
 		// Log (do not gate) when sending against stale HTML —
 		// a saved-block edit propagated to the consumer's content JSON but the
 		// rerender pool has not yet caught up. Cached `htmlContent` is used.
@@ -190,7 +203,7 @@ export const startCampaignSend = internalAction({
 		// EXTERNAL I/O. Content scanning: spam, phishing and prohibited content,
 		// plus URL reputation via Google Safe Browsing (blocking for campaigns).
 		const subject = scannedSubject(campaign, template);
-		const verdict = await scanCampaignContent(ctx, campaign, template, template.htmlContent);
+		const verdict = await scanCampaignContent(ctx, campaign, versions);
 		const combinedLevel = levelForScore(verdict.score);
 		const scanOutcome = classifyContentScan(combinedLevel, verdict);
 		const scan = { score: verdict.score, level: combinedLevel, flags: verdict.flags };
@@ -211,13 +224,7 @@ export const startCampaignSend = internalAction({
 			read: {
 				status: campaign.status,
 				templateId: campaign.emailTemplateId,
-				contentDigest: await scannedContentDigest(
-					subject,
-					template.htmlContent,
-					template.htmlTranslations,
-					campaign.gmailPromotion,
-					template.plainTextContent
-				),
+				contentDigest: await campaignContentDigest(campaign, versions),
 			},
 			verdict: commitVerdict,
 		});

@@ -283,6 +283,55 @@ describe('Campaign send orchestrator — pre-send content scan gate', () => {
 		expect(campaign?.contentBlockReason).toMatch(/Prohibited content/);
 	});
 
+	it.each([
+		['HTML of the variant B template', 'content', { htmlContent: '<p>BLOCKED-MARKER</p>' }],
+		['text of the variant B template', 'content', { plainTextContent: 'BLOCKED-MARKER' }],
+		['variant B subject', 'subject', {}],
+	] as const)('scans the %s like variant A', async (_part, testType, blocked) => {
+		(mockedScanContent as Mock).mockImplementation((...email: unknown[]) =>
+			JSON.stringify(email).includes('BLOCKED-MARKER')
+				? {
+						score: 80,
+						pass: false,
+						flags: [
+							{ type: 'prohibited_content', severity: 'high', description: 'Prohibited content' },
+						],
+						level: 'blocked',
+					}
+				: { score: 0, pass: true, flags: [], level: 'clean' }
+		);
+		const t = convexTest(schema, modules);
+		const { campaignId } = await setupSendableCampaign(t);
+		await t.run(async (ctx) => {
+			const variantB = await ctx.db.insert(
+				'emailTemplates',
+				createTestEmailTemplate({ status: 'published', htmlContent: '<p>B</p>', ...blocked })
+			);
+			await ctx.db.patch(campaignId, {
+				isABTest: true,
+				abTestStatus: 'testing',
+				abTestConfig: {
+					testType,
+					splitPercentage: 20,
+					winnerCriteria: 'manual',
+					...(testType === 'content'
+						? { variantBTemplateId: variantB }
+						: { variantBSubject: 'BLOCKED-MARKER' }),
+				},
+			});
+		});
+
+		try {
+			await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+		} finally {
+			(mockedScanContent as Mock).mockReset();
+		}
+
+		const campaign = await t.run(async (ctx) => ctx.db.get(campaignId));
+		expect(campaign?.status).toBe('draft');
+		expect(campaign?.contentBlockReason).toMatch(/Prohibited content/);
+	});
+
 	it('scans the text body that goes out beside clean HTML', async () => {
 		const { scanContent } =
 			await vi.importActual<typeof EmailScannerModule>('@owlat/email-scanner');

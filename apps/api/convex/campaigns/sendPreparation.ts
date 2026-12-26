@@ -19,7 +19,7 @@ import { getOptional } from '../lib/env';
 import type { GmailPromotion } from '../lib/validators/campaigns';
 import { composeForSend } from '../delivery/sendComposition';
 import type { ArchiveSnapshot } from './archiveQueries';
-import { combineContentScan, type ContentScanVerdict } from './sendPlanning';
+import { combineContentScan, type CampaignVersion, type ContentScanVerdict } from './sendPlanning';
 import { scanPublishableVariants } from '../transactional/lifecycleReducer';
 import { htmlTranslationEntries } from '../lib/emailJson';
 
@@ -95,23 +95,40 @@ function promotionScanHtml({ description, discountCode, image }: GmailPromotion)
 }
 
 /**
- * The content verdict for what a campaign sends: the scanner's score plus the
- * URL reputation flags. The walker sends each recipient the translation for
- * their language (`sendQueries.getEmailTemplateForLanguage`), so every stored
- * translation is scanned, and its links checked, with the default and its text
- * body; the campaign's subject override replaces the subject of each. Its Gmail
- * promotion is scanned with the default: Gmail shows it beside every version.
+ * The content verdict for what a campaign sends: that of its worst version
+ * (`campaignVersions`). Each is judged alone, since the scanner's size cap counts
+ * per email.
  */
 export async function scanCampaignContent(
 	ctx: ActionCtx,
-	campaign: Pick<Doc<'campaigns'>, 'subject' | 'gmailPromotion'>,
-	template: Pick<Doc<'emailTemplates'>, 'subject' | 'plainTextContent' | 'htmlTranslations'>,
-	htmlContent: string
+	campaign: Pick<Doc<'campaigns'>, 'gmailPromotion'>,
+	versions: readonly CampaignVersion[]
 ): Promise<ContentScanVerdict> {
+	let worst: ContentScanVerdict = { flags: [], score: 0 };
+	for (const version of versions) {
+		const verdict = await scanCampaignVersion(ctx, campaign, version);
+		if (verdict.score > worst.score) worst = verdict;
+	}
+	return worst;
+}
+
+/**
+ * The verdict for one version: the scanner's score plus the URL reputation
+ * flags. The walker sends each recipient the translation for their language
+ * (`sendQueries.getEmailTemplateForLanguage`), so every stored translation is
+ * scanned, and its links checked, with the default and its text body; the version's subject override replaces the subject of each. The Gmail
+ * promotion is scanned with the default: Gmail shows it beside every version.
+ */
+async function scanCampaignVersion(
+	ctx: ActionCtx,
+	campaign: Pick<Doc<'campaigns'>, 'gmailPromotion'>,
+	{ template, subject }: CampaignVersion
+): Promise<ContentScanVerdict> {
+	const htmlContent = template.htmlContent ?? '';
 	const promotion = campaign.gmailPromotion ? promotionScanHtml(campaign.gmailPromotion) : '';
 	const base = scanPublishableVariants(
 		{ ...template, htmlContent: promotion + htmlContent },
-		campaign.subject
+		subject
 	);
 
 	const safeBrowsingApiKey = getOptional('GOOGLE_SAFE_BROWSING_API_KEY');

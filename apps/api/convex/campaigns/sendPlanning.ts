@@ -413,6 +413,36 @@ export function resolveVariantBSource(campaign: Pick<Doc<'campaigns'>, 'abTestCo
 	};
 }
 
+/** The template columns a send reads, and so the ones judged before it. */
+type ScannedTemplate = Pick<
+	Doc<'emailTemplates'>,
+	'subject' | 'htmlContent' | 'plainTextContent' | 'htmlTranslations'
+>;
+
+/** One version of a campaign's email: a template, under the campaign's subject if it sets one. */
+export interface CampaignVersion {
+	readonly template: ScannedTemplate;
+	readonly subject: string | undefined;
+}
+
+/**
+ * Every version a campaign can send, as `pageDecision.ts` `bucketContent`
+ * composes them: variant A, and in an A/B test variant B. A content test sends
+ * variant B's template under its own subject; a subject test sends variant A's
+ * template again. The content scan judges each of them.
+ */
+export function campaignVersions(
+	campaign: Pick<Doc<'campaigns'>, 'subject' | 'abTestConfig'>,
+	template: ScannedTemplate,
+	variantBTemplate: ScannedTemplate | null
+): CampaignVersion[] {
+	const versions: CampaignVersion[] = [{ template, subject: campaign.subject }];
+	const variantB = resolveVariantBSource(campaign);
+	if (variantBTemplate) versions.push({ template: variantBTemplate, subject: undefined });
+	else if (variantB.subject !== undefined) versions.push({ template, subject: variantB.subject });
+	return versions;
+}
+
 /**
  * Can the campaign complete the moment the walk's last page lands?
  *

@@ -21,10 +21,10 @@
  * The commit re-checks what the action read, because the scan can take long
  * enough for the campaign to move: the fire-time guards, the status the action
  * saw, the pre-flight, whether this send was already prepared by another hop,
- * and that the scanned subject, HTML and text body are still the ones on the
- * campaign. A moved campaign is skipped. Changed content is never sent on a
- * stale verdict: the commit writes nothing and schedules a fresh start, which
- * scans the new content.
+ * and that the scanned subject, HTML and text body of every version are still
+ * the ones on the campaign. A moved campaign is skipped. Changed content is
+ * never sent on a stale verdict: the commit writes nothing and schedules a
+ * fresh start, which scans the new content.
  */
 
 import { v } from 'convex/values';
@@ -40,7 +40,13 @@ import { captureTemplateVersion } from '../emailTemplates/versions';
 import { writeArchiveSnapshot } from './archiveQueries';
 import { freezeAudience } from './sendQueries';
 import { openSendJob, readSendJob } from './sendJob';
-import { classifyStartSendSkip, isSendPrepared, resolveVariantBSource } from './sendPlanning';
+import {
+	campaignVersions,
+	classifyStartSendSkip,
+	isSendPrepared,
+	resolveVariantBSource,
+	type CampaignVersion,
+} from './sendPlanning';
 import { resolveAbFanout, testFractionForSplit } from './sendVariantSplit';
 
 const LIFECYCLE_USER_SCHEDULER_TICK = 'system:scheduler_tick';
@@ -56,12 +62,12 @@ export function scannedSubject(
 }
 
 /**
- * SHA-256 over the scanned subject, HTML, translations, Gmail promotion and
- * text body. The action sends it with its verdict and the commit recomputes it
+ * SHA-256 over one version's scanned subject, HTML, translations, Gmail
+ * promotion and text body. The action sends it with its verdict and the commit recomputes it
  * from the rows it reads, so any of them edited during the scan is caught
  * without shipping the HTML twice.
  */
-export async function scannedContentDigest(
+async function scannedContentDigest(
 	subject: string,
 	htmlContent: string,
 	htmlTranslations?: string,
@@ -81,6 +87,28 @@ export async function scannedContentDigest(
 	);
 	const digest = await crypto.subtle.digest('SHA-256', bytes);
 	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The digest of everything the scan judged: one per version the campaign can
+ * send, so an edit of variant B counts like one of variant A.
+ */
+export async function campaignContentDigest(
+	campaign: Pick<Doc<'campaigns'>, 'gmailPromotion'>,
+	versions: readonly CampaignVersion[]
+): Promise<string> {
+	const digests = await Promise.all(
+		versions.map(({ template, subject }) =>
+			scannedContentDigest(
+				subject ?? template.subject,
+				template.htmlContent ?? '',
+				template.htmlTranslations,
+				campaign.gmailPromotion,
+				template.plainTextContent
+			)
+		)
+	);
+	return digests.join(':');
 }
 
 const scanVerdictValidator = v.object({
@@ -151,17 +179,15 @@ export const commitPreparation = internalMutation({
 
 		const template =
 			campaign.emailTemplateId === read.templateId ? await getLive(ctx, read.templateId) : null;
-		const htmlContent = template?.htmlContent;
+		// A content test sends Variant B's template too. Pre-flight refused a
+		// campaign whose Variant B is gone.
+		const variantBSource = resolveVariantBSource(campaign).templateId;
+		const variantBId = variantBSource ? ctx.db.normalizeId('emailTemplates', variantBSource) : null;
+		const variantB = variantBId ? await getLive(ctx, variantBId) : null;
 		if (
-			!template ||
-			!htmlContent ||
-			(await scannedContentDigest(
-				scannedSubject(campaign, template),
-				htmlContent,
-				template.htmlTranslations,
-				campaign.gmailPromotion,
-				template.plainTextContent
-			)) !== read.contentDigest
+			!template?.htmlContent ||
+			(await campaignContentDigest(campaign, campaignVersions(campaign, template, variantB))) !==
+				read.contentDigest
 		) {
 			await ctx.scheduler.runAfter(0, internal.campaigns.send.startCampaignSend, { campaignId });
 			return {
@@ -226,15 +252,8 @@ export const commitPreparation = internalMutation({
 		// what moves an A/B campaign's test into `testing`.
 		const sending = await ctx.db.get(campaignId);
 		const abFanout = sending ? resolveAbFanout(sending) : null;
-		// A content test sends Variant B's template too, so its history records
-		// what went out the same way. A Variant B that vanished is not a reason
-		// to refuse the send here; pre-flight owns that decision.
-		const variantBSource =
-			abFanout && sending ? resolveVariantBSource(sending).templateId : undefined;
-		const variantBId = variantBSource ? ctx.db.normalizeId('emailTemplates', variantBSource) : null;
-		const variantB =
-			variantBId && variantBId !== template._id ? await getLive(ctx, variantBId) : null;
-		if (variantB) {
+		// Variant B's history records what went out the same way.
+		if (abFanout && variantB && variantB._id !== template._id) {
 			await captureTemplateVersion(ctx, {
 				template: variantB,
 				trigger: 'send',
