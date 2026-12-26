@@ -1,7 +1,7 @@
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { ActionCtx } from '../_generated/server';
-import { shouldCountAudience, startsPlanDay } from './planDay';
+import { needsProviderCount, shouldCountAudience, startsPlanDay } from './planDay';
 import { lookUpProviders } from './providerLookup';
 import type { ProviderMail } from './providerRoom';
 import type { WaitingPage } from './sendPlanQueries';
@@ -10,34 +10,55 @@ import type { WaitingPage } from './sendPlanQueries';
  * What the hop plans its slice of the day with. The first hop of a day also
  * counts the mail that is still waiting, and makes sure that the limits of a
  * relay are known: a campaign that starts without them is queued in full.
+ *
+ * A mailbox provider can also be narrowed later in the day. What waits is then
+ * counted once more, for the providers only: the day's own counter runs already.
  */
 export async function loadHopCapacity(
 	ctx: ActionCtx,
-	{ job, now }: { readonly job: Doc<'campaignSendJobs'>; readonly now: number }
+	{
+		job,
+		fromEmail,
+		now,
+	}: {
+		readonly job: Doc<'campaignSendJobs'>;
+		readonly fromEmail: string;
+		readonly now: number;
+	}
 ) {
 	const isFirstOfDay = startsPlanDay(job, now);
-	if (isFirstOfDay) await readRelayAccounts(ctx, now);
+	if (isFirstOfDay) await readRelayAccounts(ctx, { fromEmail, now });
 	const capacity = await ctx.runQuery(internal.campaigns.sendPlanQueries.getSendPlanCapacity, {
 		audience: job.audience,
+		fromEmail,
 		now,
 		countAudienceSize: shouldCountAudience(job),
 	});
 	const today = capacity.capacityByDay[0];
-	if (!isFirstOfDay || today === undefined) return capacity;
+	if (today === undefined || !(isFirstOfDay || needsProviderCount(job, capacity, now))) {
+		return capacity;
+	}
+	const waiting = await countWaitingMail(ctx, {
+		campaignId: job.campaignId,
+		today,
+		walks: capacity.walks,
+		now,
+		isByProvider: capacity.providerShares !== undefined,
+	});
 	return {
 		...capacity,
-		...(await countWaitingMail(ctx, {
-			campaignId: job.campaignId,
-			today,
-			walks: capacity.walks,
-			now,
-			isByProvider: capacity.providerShares !== undefined,
-		})),
+		...(isFirstOfDay ? waiting : { carriedOverByProvider: waiting.carriedOverByProvider }),
 	};
 }
 
-async function readRelayAccounts(ctx: ActionCtx, now: number): Promise<void> {
-	const relays = await ctx.runQuery(internal.campaigns.sendPlanQueries.listCampaignRelays, { now });
+async function readRelayAccounts(
+	ctx: ActionCtx,
+	campaign: { readonly fromEmail: string; readonly now: number }
+): Promise<void> {
+	const relays = await ctx.runQuery(
+		internal.campaigns.sendPlanQueries.listCampaignRelays,
+		campaign
+	);
 	for (const providerType of relays) {
 		const isDue = await ctx.runMutation(internal.delivery.relayPacing.claimAccountRead, {
 			providerType,

@@ -31,7 +31,7 @@ import { DAY_MS } from '../lib/constants';
 import { utcDayStart } from '../lib/clock';
 import { logWarn } from '../lib/runtimeLog';
 import type { CapacityUnknownReason } from './capacityPreflight';
-import { loadRelayCapacity, type CampaignDayCapacity } from './dayCapacity';
+import { loadOverflowCapacity, loadRelayCapacity, type CampaignDayCapacity } from './dayCapacity';
 
 type Ctx = MutationCtx | QueryCtx;
 
@@ -136,8 +136,14 @@ async function measureSendingReadiness(
 	// Does the own-MTA warming cap bind this deployment's campaign traffic at
 	// all? Asked FIRST and exactly as the binding gate asks it: warm-up overflow
 	// to a verified relay, or a campaign route that never touches the own MTA,
-	// means there is no cap to quote and saying otherwise would invent a limit.
+	// leaves only the limits of the relays' accounts to quote, if they are known.
 	const verdict = await campaignWarmingCapBinds(ctx, { fromEmail, now });
+	if (!verdict.binds && verdict.why === 'warmup_overflow_absorbs') {
+		const capacity = await loadOverflowCapacity(ctx, verdict.relay, { now });
+		return capacity === null
+			? { capped: false, reason: verdict.why }
+			: summarizeProjectedCapacity(capacity, now);
+	}
 	if (!verdict.binds) {
 		const relays = verdict.why === 'not_own_mta' ? await loadCampaignRelays(ctx, now) : null;
 		return relays === null

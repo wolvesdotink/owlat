@@ -156,14 +156,19 @@ export type WarmingCapVerdict =
 			 */
 			ownArmShare: OwnArmShareBounds;
 	  }
-	| { binds: false; why: WarmingCapNotBindingReason };
+	| { binds: false; why: DispatchNotBindingReason }
+	/** `relay` takes what is over the cap. */
+	| { binds: false; why: 'warmup_overflow_absorbs'; relay: SendProviderKind };
+
+/** The reasons that the dispatch surface alone decides. */
+type DispatchNotBindingReason = Exclude<WarmingCapNotBindingReason, 'warmup_overflow_absorbs'>;
 
 /**
  * The own arm's share of the campaign stream, or why the cap does not bind at
  * all — the two halves of the verdict that the dispatch surface decides, before
  * warm-up overflow is considered.
  */
-type CampaignDispatch = { ownArmShare: OwnArmShareBounds } | { why: WarmingCapNotBindingReason };
+type CampaignDispatch = { ownArmShare: OwnArmShareBounds } | { why: DispatchNotBindingReason };
 
 /**
  * Every strategy that puts a WHOLE audience on ONE transport: both bounds
@@ -476,20 +481,14 @@ export async function campaignWarmingCapBinds(
 	// that relay ready and enabled as a route entry, and the From-domain's relay
 	// proof still current. Any missing link and the tail defers exactly as it
 	// would with no relay at all, so the cap still binds.
-	if (
-		!fallbackConfig?.isEnabled ||
-		!fallbackConfig.isWarmupOverflowEnabled ||
-		!enabledKinds.some((kind) => kind === fallbackConfig.relayProviderType)
-	) {
+	const relay = enabledKinds.find((kind) => kind === fallbackConfig?.relayProviderType);
+	if (!fallbackConfig?.isEnabled || !fallbackConfig.isWarmupOverflowEnabled || !relay) {
 		return bindingVerdict;
 	}
 	const fromDomain = options.fromEmail ? extractDomainOrNull(options.fromEmail) : null;
 	if (!fromDomain) return bindingVerdict;
-	const overflowAvailable = await relayDomainVerified(
-		ctx,
-		fromDomain,
-		fallbackConfig.relayProviderType,
-		options.now
-	);
-	return overflowAvailable ? { binds: false, why: 'warmup_overflow_absorbs' } : bindingVerdict;
+	const overflowAvailable = await relayDomainVerified(ctx, fromDomain, relay, options.now);
+	return overflowAvailable
+		? { binds: false, why: 'warmup_overflow_absorbs', relay }
+		: bindingVerdict;
 }

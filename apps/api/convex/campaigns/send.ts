@@ -313,7 +313,7 @@ export const resolveCampaignPage = internalAction({
 		const now = Date.now();
 		const hop = decideHopPlan({
 			job,
-			capacity: await loadHopCapacity(ctx, { job, now }),
+			capacity: await loadHopCapacity(ctx, { job, fromEmail: campaign.fromEmail, now }),
 			fullPageSize: SEND_PAGE_SIZE,
 			now,
 		});

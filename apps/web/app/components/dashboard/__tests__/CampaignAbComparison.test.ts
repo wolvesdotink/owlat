@@ -8,6 +8,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { FunctionReturnType } from 'convex/server';
 import type { api } from '@owlat/api';
 
+import de from '~~/i18n/locales/de.json';
 import CampaignAbComparison from '../CampaignAbComparison.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
@@ -142,5 +143,48 @@ describe('CampaignAbComparison', () => {
 		// 52% − 40% open rate = +12.0 pts.
 		expect(summary.text()).toContain('+12.0 pts');
 		expect(summary.text()).toContain('open rate');
+	});
+
+	describe.each([
+		[
+			'en' as const,
+			'Variant B won, although its open rate is 1.0 pts lower.',
+			'Variant B won. Both variants have the same open rate.',
+		],
+		[
+			'de' as const,
+			'Variante B hat gewonnen, obwohl die Öffnungsrate 1.0 Pkt. niedriger ist.',
+			'Variante B hat gewonnen. Beide Varianten haben die gleiche Öffnungsrate.',
+		],
+	])('a winner without the higher rate (%s)', (locale, lower, equal) => {
+		const summaryOf = (openRateOfWinner: number) => {
+			const i18n = createTestI18n();
+			i18n.global.setLocaleMessage('de', de);
+			i18n.global.locale.value = locale;
+			return mount(CampaignAbComparison, {
+				props: {
+					stats: {
+						status: 'winner_selected' as const,
+						winner: 'B' as const,
+						winnerSelectedAt: undefined,
+						config: { testType: 'subject' as const, winnerCriteria: 'manual' as const },
+						variantA: variant(40, 8),
+						variantB: variant(openRateOfWinner, 9),
+					},
+					isSelectingWinner: false,
+				},
+				global: { plugins: [i18n], stubs },
+			})
+				.find('[data-testid="ab-winner-summary"]')
+				.text();
+		};
+
+		it('says that the rate is lower', () => {
+			expect(summaryOf(39)).toBe(lower);
+		});
+
+		it('says that the rate is the same', () => {
+			expect(summaryOf(39.98)).toBe(equal);
+		});
 	});
 });

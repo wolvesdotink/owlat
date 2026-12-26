@@ -72,23 +72,24 @@ const criteriaLabel = computed(() => {
 	}
 });
 
-// How much better the winner was, on the deciding metric — ported from the old
-// ab-results list so the fold-in keeps that at-a-glance summary.
+// How the winner compares on the deciding metric. Its rate can also be the lower
+// one: a person picked it, or the rates went on changing after the pick. Compared
+// as rounded, so that the sentence agrees with the rates in the columns.
 const winnerDifference = computed(() => {
 	const { winner, config, variantA, variantB } = props.stats;
 	if (!winner) return null;
 	const winnerStats = winner === 'A' ? variantA : variantB;
 	const loserStats = winner === 'A' ? variantB : variantA;
-	const criteria = config?.winnerCriteria ?? 'open_rate';
-	if (criteria === 'click_rate') {
-		return {
-			metric: t('components.dashboard.campaignAbComparison.metric.clickRate'),
-			diff: (winnerStats.clickRate - loserStats.clickRate).toFixed(1),
-		};
-	}
+	const rate = config?.winnerCriteria === 'click_rate' ? 'clickRate' : 'openRate';
+	const lead = Number(winnerStats[rate].toFixed(1)) - Number(loserStats[rate].toFixed(1));
+	const suffix = props.stats.winnerSelectedAt ? 'Picked' : '';
+	const outcome = lead > 0 ? '' : lead < 0 ? 'Lower' : 'Equal';
 	return {
-		metric: t('components.dashboard.campaignAbComparison.metric.openRate'),
-		diff: (winnerStats.openRate - loserStats.openRate).toFixed(1),
+		metric: t(`components.dashboard.campaignAbComparison.metric.${rate}`),
+		points: t(`components.dashboard.campaignAbComparison.points${lead < 0 ? 'Lower' : ''}`, {
+			points: Math.abs(lead).toFixed(1),
+		}),
+		keypath: `components.dashboard.campaignAbComparison.winnerSummary${outcome}${suffix}`,
 	};
 });
 
@@ -237,19 +238,11 @@ const variants = computed(() => [
 			data-testid="ab-winner-summary"
 		>
 			<CircleCheckIcon class="w-4 h-4 text-success shrink-0" />
-			<I18nT
-				:keypath="
-					stats.winnerSelectedAt
-						? 'components.dashboard.campaignAbComparison.winnerSummaryPicked'
-						: 'components.dashboard.campaignAbComparison.winnerSummary'
-				"
-				tag="span"
-				scope="global"
-			>
+			<I18nT :keypath="winnerDifference.keypath" tag="span" scope="global">
 				<template #variant>{{ stats.winner }}</template>
 				<template #difference>
 					<span class="font-medium text-text-primary tabular-nums">{{
-						t('components.dashboard.campaignAbComparison.points', { points: winnerDifference.diff })
+						winnerDifference.points
 					}}</span>
 				</template>
 				<template #metric>{{ winnerDifference.metric }}</template>

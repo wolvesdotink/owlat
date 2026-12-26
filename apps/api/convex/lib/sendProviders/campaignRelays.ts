@@ -47,6 +47,18 @@ export async function loadCampaignRelays(
 	}
 }
 
+/**
+ * The relay that takes what is over the own MTA's warm-up, or `null` when nothing
+ * does. It depends on the sender, whose domain has to be verified for the relay.
+ */
+export async function loadOverflowRelay(
+	ctx: QueryCtx | MutationCtx,
+	campaign: { readonly fromEmail: string | undefined; readonly now: number }
+): Promise<SendProviderKind | null> {
+	const verdict = await campaignWarmingCapBinds(ctx, campaign);
+	return !verdict.binds && verdict.why === 'warmup_overflow_absorbs' ? verdict.relay : null;
+}
+
 /** Without the relays that are failing. One that is only used up is back within a day. */
 function inService(facts: SendRouteFacts, relays: SendProviderKind[]): SendProviderKind[] {
 	const failing = new Set(

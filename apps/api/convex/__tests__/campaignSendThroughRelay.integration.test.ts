@@ -18,6 +18,7 @@ import {
 	MIDNIGHT,
 	seedCampaignRoute,
 	seedSendableCampaign,
+	seedVerifiedRelayIdentity,
 	seedWarmingState,
 	useMtaPreflightEnv,
 	type TestRunner,
@@ -276,6 +277,93 @@ describe('a campaign larger than the daily quota of its relay', () => {
 		const t = await setUp({ resend: null });
 		const campaignId = await start(t, 400);
 		expect(await hop(t, campaignId)).toEqual({ done: true, pageEnqueued: 400 });
+	});
+});
+
+describe('a campaign with a relay for what is over the warm-up', () => {
+	/** The own MTA carries campaigns, 50 today, and SES takes the rest. */
+	async function setUpOverflow(limits: Partial<Doc<'relayLimits'>> | null) {
+		readAccountLimits.mockResolvedValue(null);
+		const t = convexTest(schema, modules);
+		rateLimiterTest.register(t);
+		await seedWarmingState(t, { totalSentToday: 0 });
+		await seedCampaignRoute(t, {
+			providers: [
+				{ providerType: 'mta', isEnabled: true },
+				{ providerType: 'ses', isEnabled: true },
+			],
+			deliverabilityFallback: {
+				isEnabled: true,
+				relayProviderType: 'ses',
+				isWarmupOverflowEnabled: true,
+			},
+		});
+		if (limits) {
+			await t.run((ctx) => ctx.db.insert('relayLimits', { providerType: 'ses', ...limits }));
+		}
+		return t;
+	}
+
+	const startVerified = async (t: TestRunner, audience: number) => {
+		const campaignId = await start(t, audience);
+		await seedVerifiedRelayIdentity(t, 'verified.example.com');
+		return campaignId;
+	};
+
+	const FROM = { fromEmail: 'sender@verified.example.com' };
+
+	it('sends in one go while no limit of the relay is known', async () => {
+		const t = await setUpOverflow(null);
+		const campaignId = await startVerified(t, 300);
+
+		expect(await walkDay(t, campaignId)).toBe(300);
+		expect((await readJob(t)).phase).toBe('done');
+		expect(await t.query(api.campaigns.sendingReadiness.getSendingReadiness, FROM)).toEqual({
+			capped: false,
+			reason: 'warmup_overflow_absorbs',
+		});
+		expect(
+			await t.query(api.analytics.reputationQueries.getCampaignSendEstimate, {
+				recipientCount: 300,
+				...FROM,
+			})
+		).toMatchObject({ estimatedDays: 1 });
+	});
+
+	it('queues each day what the warm-up and the relay carry together', async () => {
+		const t = await setUpOverflow({ operator: operator({ maxPer24Hours: 100 }) });
+		const campaignId = await startVerified(t, 300);
+
+		// The warm-up carries 50 and then 100, the relay 90 of its 100 on each day.
+		expect(await t.query(api.campaigns.sendingReadiness.getSendingReadiness, FROM)).toEqual({
+			capped: true,
+			today: 140,
+			growsTo: 190,
+			growsAt: MIDNIGHT + DAY_MS,
+		});
+		expect(
+			await t.query(api.analytics.reputationQueries.getCampaignSendEstimate, {
+				recipientCount: 300,
+				...FROM,
+			})
+		).toMatchObject({ estimatedDays: 2, remainingToday: 140 });
+		expect(await walkDay(t, campaignId)).toBe(140);
+		expect((await readJob(t)).resumeAt).toBe(MIDNIGHT + DAY_MS);
+	});
+
+	it('asks for the limits of the relay before the first page', async () => {
+		const t = await setUpOverflow(null);
+		readAccountLimits.mockResolvedValueOnce({ maxPer24Hours: 100, sentLast24Hours: 0 });
+		const campaignId = await startVerified(t, 300);
+
+		expect(await walkDay(t, campaignId)).toBe(140);
+	});
+
+	it('keeps to the warm-up while the sender is not verified for the relay', async () => {
+		const t = await setUpOverflow(null);
+		const campaignId = await start(t, 300);
+
+		expect(await walkDay(t, campaignId)).toBe(50);
 	});
 });
 

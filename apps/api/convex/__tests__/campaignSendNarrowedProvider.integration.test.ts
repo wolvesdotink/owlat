@@ -196,10 +196,13 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
 		expect(await readSends(t)).toHaveLength(500);
 
+		// The 500 still wait and are more than a tenth of the day.
 		await patchIp(t, { narrowedProviders: TENTH });
-		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 75, others: 10 });
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 0, others: 10 });
 		await nextDay(t, 5);
-		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 15, others: 0 });
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 70, others: 0 });
+		await nextDay(t, 6);
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 20, others: 0 });
 
 		expect((await readJob(t)).phase).toBe('done');
 		const contacts = (await readSends(t)).map((send) => send.contactId);

@@ -2798,6 +2798,7 @@
 				"pickPrompt": "Pick the winning variant to send to the rest of the audience.",
 				"pickVariant": "Pick variant {variant}",
 				"points": "+{points} pts",
+				"pointsLower": "{points} pts",
 				"sampleCount": "the first {count} sent",
 				"sentCount": "{count} sent",
 				"testType": {
@@ -2811,6 +2812,10 @@
 				"winnerChip": "Variant {variant} won",
 				"winnerSummary": "Variant {variant} won with {difference} higher {metric}.",
 				"winnerSummaryPicked": "Variant {variant} won with {difference} higher {metric} · picked by {criteria} {date}.",
+				"winnerSummaryLower": "Variant {variant} won, although its {metric} is {difference} lower.",
+				"winnerSummaryLowerPicked": "Variant {variant} won, although its {metric} is {difference} lower · picked by {criteria} {date}.",
+				"winnerSummaryEqual": "Variant {variant} won. Both variants have the same {metric}.",
+				"winnerSummaryEqualPicked": "Variant {variant} won. Both variants have the same {metric} · picked by {criteria} {date}.",
 				"confirmTitle": "Send variant {variant} to the rest of the audience?",
 				"confirmBody": "This ends the test. Everyone who has not received the campaign yet gets variant {variant}. You can't change the winner afterwards."
 			},
