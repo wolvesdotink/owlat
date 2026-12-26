@@ -15,6 +15,7 @@ import {
 	runComplaintEffect,
 	generateDedupKey,
 } from '../fblProcessor.js';
+import { buildVerpAddress as buildLongVerpAddress } from '@owlat/shared/verp';
 import { buildVerpAddress } from '../verp.js';
 import {
 	FEEDBACK_RECORD_RETENTION_SECONDS,
@@ -293,6 +294,80 @@ describe('tryParseARF — forged-complaint poisoning (audit PR-03, key configure
 
 		expect(result).not.toBeNull();
 		expect(result!.originalMessageId).toBe(realId);
+	});
+});
+
+describe('tryParseARF: hostile report bytes', () => {
+	const KEY = 'fbl-limits-signing-key-32-bytes-long';
+	const SCANNED = 64 * 1024;
+
+	/** The longest text each regular expression and signature check reads. */
+	function parseMetered(parts: Array<[contentType: string, content: string]>, text = '') {
+		const lengths: number[] = [];
+		const exec = RegExp.prototype.exec;
+		const spy = vi.spyOn(RegExp.prototype, 'exec').mockImplementation(function (
+			this: RegExp,
+			input: string
+		) {
+			lengths.push(input.length);
+			return exec.call(this, input);
+		});
+		try {
+			const result = tryParseARF(
+				createMockParsedMail({
+					text,
+					headers: new Map([['content-type', 'multipart/report; report-type=feedback-report']]),
+				}),
+				parts.map(([contentType, content]) => ({ contentType, content: Buffer.from(content) }))
+			);
+			return { result, longest: Math.max(...lengths) };
+		} finally {
+			spy.mockRestore();
+		}
+	}
+
+	beforeEach(() => vi.stubEnv('BOUNCE_VERP_KEY', KEY));
+	afterEach(() => vi.unstubAllEnvs());
+
+	it.each([
+		['blank lines', '\n'],
+		['indented blank lines', ' \n'],
+		['opening brackets in a recipient', '<'],
+	])('scans only the start of a part full of %s', (_name, unit) => {
+		const filler = unit.repeat((2 * SCANNED) / unit.length);
+		const { result, longest } = parseMetered([
+			['application/octet-stream', `Original-Rcpt-To: ${filler}`],
+			['message/feedback-report', 'Feedback-Type: abuse\r\nUser-Agent: Yahoo!-Mail-Feedback/2.0'],
+		]);
+		expect(result).toMatchObject({ type: 'complained', feedbackType: 'abuse', sourceIsp: 'yahoo' });
+		expect(longest).toBeLessThan(SCANNED + 1024);
+	});
+
+	it('scans only the start of an inline report', () => {
+		const text = `Feedback-Type: abuse\nX-Pad: ${'a'.repeat(2 * SCANNED)}\nReported-Domain: late.example`;
+		const { result, longest } = parseMetered([], text);
+		expect(result).toMatchObject({ feedbackType: 'abuse', reportedDomain: undefined });
+		expect(longest).toBeLessThan(SCANNED + 1024);
+	});
+
+	it('still reads an indented Feedback-Type in a mislabeled part', () => {
+		const { result } = parseMetered([
+			['application/octet-stream', 'Report\r\n  Feedback-Type: abuse\r\nSource-IP: 192.0.2.7'],
+		]);
+		expect(result).toMatchObject({ sourceIp: '192.0.2.7' });
+	});
+
+	it('takes no recipient and no sender longer than an address can be', () => {
+		const long = `${'r'.repeat(320)}@example.com`;
+		const sender = buildLongVerpAddress('m'.repeat(300), 'bounces.example.com', KEY, Date.now());
+		const { result } = parseMetered([
+			[
+				'message/feedback-report',
+				`Feedback-Type: abuse\r\nOriginal-Rcpt-To: <${long}>\r\nOriginal-Mail-From: ${sender}`,
+			],
+			['message/rfc822', `Return-Path: <${sender}>\r\nSubject: hi\r\n\r\nbody`],
+		]);
+		expect(result).toMatchObject({ recipient: undefined, originalMessageId: undefined });
 	});
 });
 
