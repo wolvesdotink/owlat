@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { classifyResult, reduce, type DispatchOutcome } from '../outcome.js';
 import { dispatchOutcomeCause } from '../../intelligence/bounceCause.js';
-import { classifySmtpResponse } from '../../intelligence/smtpClassifier.js';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 import type { AttemptCtx } from '../types.js';

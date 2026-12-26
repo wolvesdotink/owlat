@@ -466,6 +466,10 @@
 			"types": "./src/dnsbl.ts",
 			"import": "./src/dnsbl.ts"
 		},
+		"./smtpClassifier": {
+			"types": "./src/smtpClassifier.ts",
+			"import": "./src/smtpClassifier.ts"
+		},
 		"./smtpBlockCategories": {
 			"types": "./src/smtpBlockCategories.ts",
 			"import": "./src/smtpBlockCategories.ts"

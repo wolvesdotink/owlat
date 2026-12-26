@@ -239,12 +239,13 @@ describe('resendAdapter — who a bounce is about', () => {
 		}
 	);
 
-	it.each(['permanentGeneralIpBlocked', 'transientContentRejected'])(
-		'%s neither blocklists nor counts toward suppression',
-		(name) => {
-			const event = parse(name);
-			expect(event).toMatchObject({ kind: 'email.bounced', bounceCause: 'sender' });
-			expect(addressEffects(event)).toEqual([]);
-		}
-	);
+	it.each([
+		'permanentGeneralIpBlocked',
+		'permanentGeneralPolicyWithoutCode',
+		'transientContentRejected',
+	])('%s neither blocklists nor counts toward suppression', (name) => {
+		const event = parse(name);
+		expect(event).toMatchObject({ kind: 'email.bounced', bounceCause: 'sender' });
+		expect(addressEffects(event)).toEqual([]);
+	});
 });

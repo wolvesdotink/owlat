@@ -1,6 +1,6 @@
 /**
  * SMTP failure categories — THE ONE VOCABULARY, shared by the classifier that
- * produces them (apps/mta/src/intelligence/smtpClassifier.ts) and the ramp gate
+ * produces them (./smtpClassifier.ts, run by the MTA) and the ramp gate
  * that consumes them (apps/api/convex/delivery/ramp/trailingBaselineGates.ts).
  *
  * WHY THIS LIVES IN `shared`. Standalone mode is meant to lean
@@ -21,16 +21,12 @@
  * names and the block set from here, which is what keeps them from drifting
  * apart.
  *
- * PURE DATA. No regexes, no classification, no I/O: the pattern matching stays in
- * the MTA where the SMTP session is. This module only names the categories, says
+ * PURE DATA. No regexes, no classification, no I/O. This module only names the categories, says
  * which of them mean "the receiver is refusing this sending identity", and names
  * the two parties a bounce can be about.
  */
 
-/**
- * Every category the shipped classifier can return. The MTA's classifier
- * re-exports this type rather than declaring its own copy.
- */
+/** Every category the shipped classifier can return. */
 export type SmtpFailureCategory =
 	/** Temporary — try again in a few minutes. */
 	| 'greylisted'
@@ -120,6 +116,26 @@ export const SMTP_BLOCK_CATEGORIES: ReadonlySet<SmtpFailureCategory> = new Set<S
 );
 
 /**
+ * THE VOLUME-PRESSURE SET: categories that mean "this provider is signalling
+ * volume pressure".
+ *
+ * Greylisting is deliberately excluded: it is a per-message challenge, not a
+ * statement about our sending volume, and treating it as pressure would tighten
+ * caps for every well-behaved greylisting receiver.
+ */
+const VOLUME_PRESSURE_CATEGORIES: ReadonlySet<SmtpFailureCategory> = new Set<SmtpFailureCategory>([
+	'rate_limited',
+	'gmail_rate_limited',
+	'yahoo_ts03',
+	'yahoo_tss04',
+	'microsoft_resource_throttle',
+]);
+
+export function isVolumePressureCategory(category: SmtpFailureCategory): boolean {
+	return VOLUME_PRESSURE_CATEGORIES.has(category);
+}
+
+/**
  * WHO A BOUNCE IS ABOUT. `sender` is a refusal of our sending identity: the
  * receiver blocked our IP or domain, failed our SPF/DKIM/DMARC, PTR or HELO, or
  * called our content spam, or it refused us before it had heard a recipient or
@@ -130,10 +146,8 @@ export const SMTP_BLOCK_CATEGORIES: ReadonlySet<SmtpFailureCategory> = new Set<S
  * `recipient` is everything else, and absent means `recipient`, so producers
  * that never name a cause keep suppressing exactly as they did.
  *
- * The MTA decides it from typed fields (SMTP phase, enhanced status code and
- * the category above) and sends the verdict, never the prose, to Convex. The
- * relay adapters decide it from each relay's documented bounce vocabulary.
- * Both read codes through `./bounceCause`.
+ * `./bounceCause` decides it for the live session, for DSNs and for the bounces
+ * relays report. The MTA sends the verdict, never the prose, to Convex.
  */
 export type BounceCause = 'sender' | 'recipient';
 

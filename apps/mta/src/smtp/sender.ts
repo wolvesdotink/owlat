@@ -35,7 +35,7 @@ import { prepareSignedMessage } from './send/compose.js';
 import { resolveSendTlsPlan } from './send/tlsPlan.js';
 import { attemptSend as attemptSendOnce, type AttemptContext } from './send/attempt.js';
 import { attemptWithCleartextFallback, refusedForCleartext } from './send/tlsFallback.js';
-import { terminalResult, type AttemptOutcome } from './send/outcome.js';
+import { sourceIpIneligible, terminalResult, type AttemptOutcome } from './send/outcome.js';
 
 /**
  * Send an email directly to the recipient's MX server
@@ -58,12 +58,7 @@ export async function sendToMx(
 	beforeDataBodyWrite?: () => Promise<void>
 ): Promise<EmailJobResult> {
 	if (eligibilityLease && !(await isIpEligibilityLeaseValid(redis, eligibilityLease))) {
-		return {
-			success: false,
-			error: 'Selected outbound IP is no longer eligible',
-			bounceType: 'deferred',
-			smtpCode: 451,
-		};
+		return sourceIpIneligible('Selected outbound IP is no longer eligible');
 	}
 
 	const routing = await resolveDeliveryRoute(redis, config, job.to, resolvedDestination);

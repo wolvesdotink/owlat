@@ -94,8 +94,8 @@ const EXTERNAL_RECEIVING_PROVIDERS: Record<
 	microsoft: {
 		id: 'microsoft',
 		spfInclude: 'spf.protection.outlook.com',
-		// `outlook.com` additionally covers the legacy `<tenant>.mail.eo.outlook.com`
-		// shape some tenants still carry.
+		// Wider than the list MTA routing uses: a host under `outlook.com` that
+		// matches by mistake only changes which setup hint is shown.
 		mxSuffixes: [...MICROSOFT_MX_SUFFIXES, 'outlook.com'],
 	},
 	other: {

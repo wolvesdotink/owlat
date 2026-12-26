@@ -14,12 +14,12 @@
  *     in the text), because that is the machine-readable field receivers are
  *     required to speak, and only falls back to the shared free-text patterns
  *     when no code is present. It deliberately does NOT re-implement the MTA's
- *     vendor-prose regexes (`apps/mta/src/intelligence/smtpClassifier.ts`):
- *     those belong where the SMTP session is, and a second copy here would be a
- *     second classifier free to disagree with the first.
+ *     vendor-prose regexes (`packages/shared/src/smtpClassifier.ts`):
+ *     a second copy here would be a second classifier free to disagree with the
+ *     first. The wording of a block list comes from the shared patterns too.
  *  2. `BOUNCE_CATALOG` — the registry proper. Every `SmtpFailureCategory` the
  *     shipped classifier can emit (`@owlat/shared/smtpBlockCategories`) plus the
- *     three DSN outcomes that vocabulary has no name for, mapped to a cause
+ *     outcomes that vocabulary has no name for, mapped to a cause
  *     line, a FAULT attribution, and exactly one next action.
  *
  * Module scope, so it never calls `useI18n`: every line is a catalog key (or a
@@ -39,7 +39,11 @@
  * inventing a diagnosis.
  */
 
-import { HARD_BOUNCE_PATTERNS, SOFT_BOUNCE_PATTERNS } from '@owlat/shared/bounceClassification';
+import {
+	HARD_BOUNCE_PATTERNS,
+	SENDER_LISTED_PATTERNS,
+	SOFT_BOUNCE_PATTERNS,
+} from '@owlat/shared/bounceClassification';
 import type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
 import type { HealthTone } from '~/utils/healthTone';
 import type { LocalizedText } from '~/utils/localizedText';
@@ -52,11 +56,11 @@ export type BounceFault = 'your-setup' | 'their-mailbox' | 'temporary';
 
 /**
  * The catalog's cause vocabulary: every category the shipped SMTP classifier can
- * emit, plus the three per-recipient DSN outcomes it has no name for.
+ * emit, plus the outcomes it has no name for.
  *
  * `SmtpFailureCategory` exists to answer "is the receiver refusing this SENDING
  * IDENTITY?" for the ramp gate, so it never needed a word for the single most
- * common personal-mail bounce — the address does not exist. These three fill
+ * common personal-mail bounce — the address does not exist. The extra ones fill
  * that gap without touching the shared vocabulary, which two deployables pin
  * themselves to.
  */
@@ -64,6 +68,11 @@ export type BounceCause =
 	| SmtpFailureCategory
 	/** 5.1.x — no such user / bad address. The classic hard bounce. */
 	| 'mailbox_unknown'
+	/**
+	 * The server we sent from is on a block list. Told apart from
+	 * `policy_rejected` and `content_rejected` because only a delisting helps.
+	 */
+	| 'sender_blocked'
 	/** 5.2.3 / 5.3.4 — the message itself was too big for the receiver. */
 	| 'message_too_large'
 	/** Any other 4.x — a temporary failure we cannot name more precisely. */
@@ -123,6 +132,13 @@ export const BOUNCE_CATALOG: Record<BounceCause, Omit<BounceExplanation, 'cause'
 		tone: 'error',
 		summary: `${KEY}.policyRejected.summary`,
 		action: `${KEY}.policyRejected.action`,
+		isRetryable: false,
+	},
+	sender_blocked: {
+		fault: 'your-setup',
+		tone: 'error',
+		summary: `${KEY}.senderBlocked.summary`,
+		action: `${KEY}.senderBlocked.action`,
 		isRetryable: false,
 	},
 	auth_required: {
@@ -244,6 +260,8 @@ function readEnhancedCode(text: string): EnhancedCode | null {
 function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 	const { klass, subject, detail } = code;
 	if (klass === 2) return null; // a success code is not a failure
+	// A block list names the sending server whatever X.7.x code it comes under.
+	if (subject === 7 && isSenderListed(text)) return 'sender_blocked';
 	if (klass === 4) {
 		// 4.2.2 over quota, 4.7.1 greylisting, 4.4.x routing/connection, 4.3.x
 		// receiver resources. Everything else temporary but unnamed.
@@ -283,6 +301,15 @@ function causeForCode(code: EnhancedCode, text: string): BounceCause | null {
 /** Sender-identity wording, which is what separates a 5.7.1 policy fail from spam. */
 const POLICY_PATTERNS =
 	/dmarc|spf|dkim|sender policy|not authori[sz]ed|unauthenticated|ptr record|reverse dns|domainkeys/i;
+/** Replies that mention a list without listing our server: greylisting, or a link. */
+const OTHER_LIST_PATTERNS =
+	/gr[ea]ylist|\burls? (?:is )?(?:block|black) ?list|(?:block|black) ?list(?:ed)? urls?\b/i;
+/** Block list wording about the server we sent from. */
+function isSenderListed(text: string): boolean {
+	const unwrapped = text.replace(/\s+/g, ' ');
+	return SENDER_LISTED_PATTERNS.test(unwrapped) && !OTHER_LIST_PATTERNS.test(unwrapped);
+}
+
 /** Content/reputation wording on the same codes. */
 const CONTENT_PATTERNS =
 	/spam|unsolicited|bulk|blocked using|blacklist|blocklist|spamhaus|content rejected|virus|phishing/i;
@@ -311,6 +338,7 @@ export function bounceCause(evidence: BounceEvidence): BounceCause {
 
 	// Wording pass. Ordered by how specific the signal is: an explicit policy or
 	// size statement beats a generic spam word, which beats a quota word.
+	if (isSenderListed(text)) return 'sender_blocked';
 	if (POLICY_PATTERNS.test(text)) return 'policy_rejected';
 	if (SIZE_PATTERNS.test(text)) return 'message_too_large';
 	if (CONTENT_PATTERNS.test(text)) return 'content_rejected';

@@ -18,6 +18,13 @@ export const SOFT_BOUNCE_PATTERNS =
 	/mailbox full|quota exceeded|over quota|try again later|temporarily|too many connections|rate limit|service unavailable|connection timed out|greylisted|greylist|try again|resources temporarily|4\.\d\.\d/i;
 
 /**
+ * A reply that says the server we sent from, or our domain, is on a block list.
+ * No list of ours to clean and no message to rewrite: only a delisting helps.
+ */
+export const SENDER_LISTED_PATTERNS =
+	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|\bbanned send(?:er|ing ip)\b/i;
+
+/**
  * Classify free-text bounce content as 'hard' (permanent) or 'soft' (temporary).
  * Soft wins ties and is the default for unrecognized text.
  */

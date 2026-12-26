@@ -16,7 +16,12 @@ import { stsAttributedResultType } from '../tlsFailureClassification.js';
 import { isIpEligibilityLeaseValid } from '../../scaling/ipPool.js';
 import { openMxConnection, type ConnectContext } from './connect.js';
 import { fencedDataBodyWrite, SmtpDataBodyJournalTransitionError } from './dataJournal.js';
-import { classifyFailure, isCleanPreDataRejection, type AttemptOutcome } from './outcome.js';
+import {
+	classifyFailure,
+	isCleanPreDataRejection,
+	sourceIpIneligible,
+	type AttemptOutcome,
+} from './outcome.js';
 
 /** Everything one attempt needs beyond the connect inputs: the exact payload. */
 export interface AttemptContext extends ConnectContext {
@@ -65,12 +70,7 @@ export async function attemptSend(
 			pool.evictConnection(key, conn);
 			return {
 				kind: 'smtp',
-				result: {
-					success: false,
-					error: 'Selected outbound IP became ineligible before SMTP envelope',
-					bounceType: 'deferred',
-					smtpCode: 451,
-				},
+				result: sourceIpIneligible('Selected outbound IP became ineligible before SMTP envelope'),
 			};
 		}
 

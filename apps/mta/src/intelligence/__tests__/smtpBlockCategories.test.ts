@@ -22,7 +22,7 @@ import {
 	type SmtpFailureCategory,
 } from '@owlat/shared/smtpBlockCategories';
 import { describe, expect, it } from 'vitest';
-import { classifySmtpResponse } from '../smtpClassifier.js';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
 
 /** Is `category` a refusal (a ramp hard stop) rather than rate pressure? */
 const isBlockCategory = (category: string) =>

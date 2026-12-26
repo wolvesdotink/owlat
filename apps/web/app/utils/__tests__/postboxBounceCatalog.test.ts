@@ -100,6 +100,44 @@ describe('bounceCause — 5.7.1 is split by wording, not by the number', () => {
 	});
 });
 
+describe('bounceCause — a block of the sending server', () => {
+	// Neither rewriting the message nor finishing SPF, DKIM and DMARC lifts it.
+	it.each([
+		"550 5.7.1 Unfortunately, messages from [203.0.113.10] weren't sent. Please contact your Internet service provider since part of their network is on our block list (S3140).",
+		"550 5.7.1 Unfortunately, messages from [203.0.113.10] weren't sent. Please contact your Internet service provider since part of their network is on our\nblock list (S3150).",
+		'550 5.7.606 Access denied, banned sending IP [203.0.113.10]',
+		'550 5.7.1 Service unavailable, Client host [203.0.113.10] blocked using zen.spamhaus.org',
+		'451 4.7.1 Client host [203.0.113.10] blocked using zen.spamhaus.org',
+		'554 IP address is block listed.',
+	])('%j', (bounceMessage) => {
+		const explanation = explainBounce({ bounceMessage });
+		expect(explanation.cause).toBe('sender_blocked');
+		expect(explanation.fault).toBe('your-setup');
+		expect(explanation.isRetryable).toBe(false);
+	});
+
+	it('blames the message, not the server, for a link on a block list', () => {
+		expect(bounceCause({ bounceMessage: '554 5.7.1 Blacklisted URL in message' })).toBe(
+			'content_rejected'
+		);
+		expect(bounceCause({ bounceMessage: '550 5.7.1 [BL21] URL Blacklisted' })).toBe(
+			'content_rejected'
+		);
+	});
+
+	it('leaves an unknown user alone when the reply mentions a block list', () => {
+		expect(
+			bounceCause({ bounceMessage: '550 5.1.1 User unknown, see example.com/blocklist' })
+		).toBe('mailbox_unknown');
+	});
+
+	it('leaves greylisting alone when the reply mentions a block list', () => {
+		expect(bounceCause({ bounceMessage: '451 4.7.1 Greylisted, you are not on a blocklist' })).toBe(
+			'greylisted'
+		);
+	});
+});
+
 /**
  * Real 4xx/5xx response shapes receivers send, each with its classified
  * category and whether that category is a refusal (a ramp hard stop).

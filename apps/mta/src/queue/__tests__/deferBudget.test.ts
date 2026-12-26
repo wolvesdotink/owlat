@@ -14,7 +14,7 @@ import {
 	MAX_DEFER_SUCCESSORS_PER_MESSAGE,
 } from '../deferBudget.js';
 import { reduce, type DispatchOutcome } from '../../dispatch/outcome.js';
-import { classifySmtpResponse } from '../../intelligence/smtpClassifier.js';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
 import type { AttemptCtx } from '../../dispatch/types.js';
 
 describe('defer successor budget', () => {

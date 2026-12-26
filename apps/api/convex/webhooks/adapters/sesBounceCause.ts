@@ -7,8 +7,8 @@
  *
  *  - `Permanent`: AWS says to remove the address. `General`, `NoEmail` (SES
  *    could not read the address out of the bounce) and any subtype SES adds
- *    later are `address-failed`, so an enhanced code naming our identity (a
- *    `5.7.1` block) still keeps the address. The suppression-list subtypes are
+ *    later are `address-failed`, so a reply that refuses our identity (a `5.7.1`
+ *    block, or the same in words) still keeps the address. The suppression-list subtypes are
  *    SES refusing an address it already holds as bad: the recipient's.
  *  - `Transient`: SES says the same recipient may take mail later. A full
  *    mailbox is the recipient's; a rejected message, size or attachment is
@@ -19,7 +19,7 @@
  */
 
 import {
-	causeCodeOf,
+	readSmtpReply,
 	relayBounceCause,
 	smtpReplyEnhancedCode,
 	type RelayBounceVerdict,
@@ -69,9 +69,11 @@ export function sesBounceCause(bounce: {
 	status?: string;
 	diagnostics: readonly (string | undefined)[];
 }): BounceCause {
-	const reply = bounce.diagnostics.find((text) => smtpReplyEnhancedCode(text) !== undefined);
-	return relayBounceCause(
-		sesBounceVerdict(bounce.bounceType, bounce.bounceSubType),
-		causeCodeOf(bounce.status, reply)
-	);
+	const diagnostic =
+		bounce.diagnostics.find((text) => smtpReplyEnhancedCode(text) !== undefined) ??
+		bounce.diagnostics.find((text) => readSmtpReply(text) !== undefined);
+	return relayBounceCause(sesBounceVerdict(bounce.bounceType, bounce.bounceSubType), {
+		status: bounce.status,
+		diagnostic,
+	});
 }

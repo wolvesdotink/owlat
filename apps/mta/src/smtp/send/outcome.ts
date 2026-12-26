@@ -49,6 +49,16 @@ export type AttemptOutcome =
 	  }
 	| { kind: 'over-cap' };
 
+/**
+ * The selected source IP lost its eligibility before the envelope was sent. The
+ * message waits for another IP. Carries the `connect` phase because the receiver
+ * was never told the recipient: a message that expires on this is not the
+ * address's failure.
+ */
+export function sourceIpIneligible(error: string): EmailJobResult {
+	return { success: false, error, bounceType: 'deferred', smtpCode: 451, smtpPhase: 'connect' };
+}
+
 /** Everything outcome classification needs to attribute and record a failure. */
 export interface FailureClassificationContext {
 	redis: Redis;

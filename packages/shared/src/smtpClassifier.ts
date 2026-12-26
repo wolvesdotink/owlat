@@ -5,29 +5,20 @@
  * to distinguish between different failure types (greylisting, rate limiting,
  * content rejection, etc.) and determine optimal retry strategies.
  *
- * Used by the handler to make smarter retry decisions:
+ * The MTA's queue takes its retry decisions from it:
  * - Greylisted: retry sooner (2-5 minutes)
  * - Rate limited: back off more (15-30 minutes)
  * - Content or policy rejection: a 5xx is permanent, a 4xx waits 30 minutes
  * - Authentication required: defer with longer delay
- */
-
-import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
-
-/**
- * The category vocabulary now lives in `@owlat/shared/smtpBlockCategories`,
- * re-exported here so every existing importer keeps working unchanged.
  *
- * It moved because it grew a SECOND consumer in another deployable: the ramp
- * controller's standalone gate suite treats a subset of these
- * categories — the ones that mean "the receiver is refusing this sending
- * identity" rather than "slow down" — as a hard stop. Two independent spellings
- * of the same names across two apps would drift silently, and the failure mode
- * is the hard stop quietly never firing again. Same names, same values, no
- * behaviour change here.
+ * It is shared because a refusal also reaches us second hand, in a DSN or a
+ * relay's webhook. `./bounceCause` reads those with the same patterns, so a
+ * receiver's wording blames the same party whoever carried the mail.
  */
-export type { SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
-import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from '@owlat/shared/smtpBlockCategories';
+
+import { SENDER_LISTED_PATTERNS } from './bounceClassification';
+import type { DestinationProviderKey } from './deliverabilityRouting';
+import { SMTP_BLOCK_CATEGORIES, type SmtpFailureCategory } from './smtpBlockCategories';
 
 export interface SmtpClassification {
 	/** Failure category */
@@ -65,6 +56,11 @@ interface ProviderFeedbackSignature {
 	annotation: string;
 }
 
+/**
+ * Gmail's sender authentication codes: 24 to 40, without 25 (PTR), 28 (rate) and
+ * 29 (TLS), which have their own signatures.
+ */
+const GMAIL_AUTH_CODE = String.raw`[45]\.7\.(?:2[467]|3\d|40)`;
 /** The enhanced codes of Microsoft's IP throttling: 4.7.500-699 and 4.7.850-899. */
 const MICROSOFT_THROTTLE_CODE = String.raw`4\.7\.(?:[56]\d\d|8[5-9]\d)`;
 /** The enhanced codes of a banned sending IP at Microsoft: 5.7.511 and 5.7.606-649. */
@@ -83,8 +79,9 @@ const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 	{
 		provider: 'gmail',
 		category: 'gmail_ip_identity',
-		enhancedCode: '4.7.23',
-		responsePattern: /(?:^|\s)4\.7\.23(?:\s|$)/,
+		enhancedCode: /^(?:4\.7\.23|[45]\.7\.25)$/,
+		// The wording covers the same refusal under 4.7.0.
+		responsePattern: /(?:^|\s)(?:4\.7\.23|[45]\.7\.25)(?:\s|$)|\bptr records?\b/,
 		delayMs: 60 * 60_000,
 		annotation:
 			'Gmail rejected the sending IP identity; verify PTR, forward DNS, and EHLO alignment.',
@@ -97,6 +94,17 @@ const PROVIDER_FEEDBACK: readonly ProviderFeedbackSignature[] = [
 		delayMs: 45 * 60_000,
 		annotation:
 			'Gmail reported an unencrypted delivery attempt; its provider profile requires TLS.',
+	},
+	// SPF, DKIM, DMARC and From: alignment. Gmail words the temporary ones as "rate
+	// limited", but slowing down does not lift them.
+	{
+		provider: 'gmail',
+		category: 'policy_rejected',
+		enhancedCode: new RegExp(`^${GMAIL_AUTH_CODE}$`),
+		responsePattern: new RegExp(String.raw`(?:^|\s)${GMAIL_AUTH_CODE}(?:\s|$)`),
+		delayMs: 60 * 60_000,
+		annotation:
+			'Gmail refused the message because the sending domain is not authenticated; check SPF, DKIM and DMARC.',
 	},
 	// Both reputation replies carry the 4.7.0 that Gmail also gives for unrelated
 	// refusals, so only the wording tells them apart.
@@ -183,11 +191,13 @@ const GREYLIST_PATTERNS =
 /** A reply that names greylisting means it, whatever else it mentions. */
 const NAMED_GREYLIST_PATTERN = /gr[ea]ylist/;
 
-// A block of our IP or domain, for replies that also ask us to try again later.
-// Bare "blocked" and "spam" are left out: receivers use them about one mailbox
-// and in the host names of their filters.
-const SENDER_BLOCK_PATTERNS =
-	/\bblocked using\b|\byour (?:ip|domain)\b.{0,80}\bblocked\b|\b(?:block|black) ?list|spamhaus|unsolicited|\breputation\b/;
+// A verdict on our IP or domain, whether or not the reply also asks us to try
+// again later. Bare "blocked" and "spam" are left out: receivers use them about
+// one mailbox and in the host names of their filters.
+const SENDER_BLOCK_PATTERNS = new RegExp(
+	String.raw`${SENDER_LISTED_PATTERNS.source}|unsolicited|\breputation\b`,
+	'i'
+);
 
 // Rate limiting patterns — too many connections or messages
 const RATE_LIMIT_PATTERNS =
@@ -279,37 +289,44 @@ export function classifySmtpResponse(
 		};
 	}
 
-	if (
-		GREYLIST_PATTERNS.test(unwrapped) &&
-		!NAMED_GREYLIST_PATTERN.test(unwrapped) &&
-		SENDER_BLOCK_PATTERNS.test(unwrapped)
-	) {
+	const asksToRetry = GREYLIST_PATTERNS.test(unwrapped);
+	const namesGreylisting = NAMED_GREYLIST_PATTERN.test(unwrapped);
+	// Policy wording counts here only when the refusal is final: a temporary one
+	// that asks for a retry may be a sender check that has not finished yet.
+	const refusesSender =
+		SENDER_BLOCK_PATTERNS.test(unwrapped) || (permanent && POLICY_REJECT_PATTERNS.test(text));
+	if (asksToRetry && !namesGreylisting && refusesSender) {
 		return senderRefusal(
 			CONTENT_REJECT_PATTERNS.test(text) ? 'content_rejected' : 'policy_rejected',
 			permanent
 		);
 	}
 
-	// Greylisting: retry sooner
-	if (GREYLIST_PATTERNS.test(text)) {
-		const greylist = extractGreylistDelay(text);
+	const isRateLimited = RATE_LIMIT_PATTERNS.test(asksToRetry ? unwrapped : text);
+	if (asksToRetry) {
+		const requested = extractGreylistDelay(unwrapped);
+		// "Too many connections, try again later" asks us to slow down. Only a reply
+		// about the message itself is greylisting, which wants an early retry.
+		const isThrottle = isRateLimited && !namesGreylisting;
 		return {
-			category: 'greylisted',
+			category: isThrottle ? 'rate_limited' : 'greylisted',
 			retryable: true,
-			suggestedDelayMs: greylist.delayMs,
+			suggestedDelayMs: isThrottle
+				? Math.max(requested.delayMs, RATE_LIMIT_DELAY_MS)
+				: requested.delayMs,
 			countAsBounce: false,
-			...(greylist.clampedFromMs === undefined
+			...(requested.clampedFromMs === undefined
 				? {}
-				: { annotation: greylistClampAnnotation(greylist.clampedFromMs) }),
+				: { annotation: greylistClampAnnotation(requested.clampedFromMs) }),
 		};
 	}
 
 	// Rate limiting: back off significantly
-	if (RATE_LIMIT_PATTERNS.test(text)) {
+	if (isRateLimited) {
 		return {
 			category: 'rate_limited',
 			retryable: true,
-			suggestedDelayMs: 900_000, // 15 minutes
+			suggestedDelayMs: RATE_LIMIT_DELAY_MS,
 			countAsBounce: false,
 		};
 	}
@@ -324,13 +341,15 @@ export function classifySmtpResponse(
 		};
 	}
 
-	// Content rejection
-	if (CONTENT_REJECT_PATTERNS.test(text)) {
+	// Content rejection. "No such user" outranks it, because the content words also
+	// occur in the names of the filters that say so.
+	const recipientUnknown = RECIPIENT_UNKNOWN_PATTERNS.test(unwrapped);
+	if (!recipientUnknown && CONTENT_REJECT_PATTERNS.test(text)) {
 		return senderRefusal('content_rejected', permanent);
 	}
 
-	// Policy rejection (SPF/DKIM/DMARC)
-	if (POLICY_REJECT_PATTERNS.test(text)) {
+	// Policy rejection (SPF/DKIM/DMARC), or a block of our IP or domain
+	if (POLICY_REJECT_PATTERNS.test(text) || SENDER_BLOCK_PATTERNS.test(unwrapped)) {
 		return senderRefusal('policy_rejected', permanent);
 	}
 
@@ -341,7 +360,7 @@ export function classifySmtpResponse(
 			retryable: false,
 			suggestedDelayMs: 0,
 			countAsBounce: true,
-			...(RECIPIENT_UNKNOWN_PATTERNS.test(text) ? { recipientUnknown: true as const } : {}),
+			...(recipientUnknown ? { recipientUnknown: true as const } : {}),
 		};
 	}
 
@@ -394,6 +413,9 @@ function senderRefusal(category: SmtpFailureCategory, permanent: boolean): SmtpC
 	};
 }
 
+/** The wait after a reply that asks us to slow down. */
+const RATE_LIMIT_DELAY_MS = 15 * 60_000;
+
 /** A greylist wait must be at least this long — the shipped floor. */
 const MIN_GREYLIST_DELAY_MS = 30_000;
 
@@ -427,7 +449,7 @@ const DEFAULT_GREYLIST_DELAY_MS = 120_000;
  * can still be lengthened to the shipped 4-hour pressure ceiling, and at hourly
  * rungs a message still gets ~96 attempts inside its four-day lifetime.
  */
-export const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
+const MAX_GREYLIST_DELAY_MS = 60 * 60 * 1000;
 
 interface GreylistDelay {
 	delayMs: number;

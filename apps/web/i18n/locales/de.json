@@ -16162,6 +16162,10 @@
 				"summary": "Der Empfangsserver nimmt Mail deiner Domain auf diesem Weg nicht an.",
 				"action": "Bitte die Betreiberin dieser Instanz, SPF, DKIM und DMARC für deine Domain fertigzustellen."
 			},
+			"senderBlocked": {
+				"summary": "Der Empfangsserver hat den Server gesperrt, von dem diese Nachricht kam.",
+				"action": "Bitte die Betreiberin dieser Instanz, die IP-Adresse des sendenden Servers auf Sperrlisten zu prüfen und austragen zu lassen."
+			},
 			"authRequired": {
 				"summary": "Der Empfangsserver hat die Nachricht abgelehnt, weil unsere Zugangsdaten nicht akzeptiert wurden.",
 				"action": "Bitte die Betreiberin dieser Instanz, die Zugangsdaten des Versandwegs zu prüfen."

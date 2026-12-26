@@ -22,7 +22,7 @@ import { reduce, type DispatchOutcome, type OutcomeReduction } from '../outcome.
 import { warmingCapPhase } from '../phases/warmingCap.js';
 import type { AttemptCtx, CtxWithIp, PhaseDeps } from '../types.js';
 import { initializeWarming } from '../../intelligence/warming.js';
-import { classifySmtpResponse } from '../../intelligence/smtpClassifier.js';
+import { classifySmtpResponse } from '@owlat/shared/smtpClassifier';
 import {
 	warmingBulkDailyKey,
 	warmingDailyStatsKey,
