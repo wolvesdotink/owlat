@@ -3,7 +3,7 @@
  * Mocks Vue auto-imports that Nuxt provides globally
  */
 import { readFileSync } from 'node:fs';
-import { afterEach, expect, vi } from 'vitest';
+import { afterAll, afterEach, expect, vi } from 'vitest';
 import { enableAutoUnmountOnce } from '@owlat/ui/__tests__/autoUnmount';
 import { installVueWarnGuard } from './vueWarnings';
 import {
@@ -78,6 +78,11 @@ installVueWarnGuard();
 // Registered after the warn guard so a warning raised while unmounting is still
 // charged to the test that mounted (afterEach hooks run last-registered first).
 enableAutoUnmountOnce(afterEach);
+// A page starts the loads of its lazy components when it renders, stubbed or
+// not, and warms other chunks behind them. A file that ends while one is still
+// loading fails the run with an unhandled EnvironmentTeardownError although
+// every test passed, so the environment stays up until the last one is in.
+afterAll(() => vi.dynamicImportSettled());
 
 // Make Vue reactivity primitives available globally (Nuxt auto-imports these)
 vi.stubGlobal('ref', ref);
