@@ -13,7 +13,7 @@
  */
 
 import { convexTest, type TestConvex } from 'convex-test';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import schema from '../../schema';
 import type { Id } from '../../_generated/dataModel';
@@ -81,6 +81,15 @@ async function categoryOf(t: T, messageId: Id<'mailMessages'>) {
 }
 
 describe('background AI is keyed per mailbox owner (#1380)', () => {
+	// The bucket regains one token per second, so on a loaded host a drained one
+	// would admit a call again. A frozen `Date` keeps it empty.
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
 	it('one owner’s empty bucket leaves another owner’s category refinement alone', async () => {
 		const t = await setup();
 		const a = await mailboxOf(t, 'owner-a', 'a@owlat.test');
