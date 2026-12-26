@@ -20,10 +20,12 @@
  */
 
 import { select, password, text, confirm, isCancel, type CANCEL_SYMBOL } from '@clack/prompts';
-import type {
-	CoreSendProviderCatalogEntry,
-	SendProviderCredentialField,
-	SendProviderHostPortField,
+import type { SendingPreflight } from '@owlat/shared/sendingPreflight';
+import {
+	isOwnSendProviderKind,
+	type CoreSendProviderCatalogEntry,
+	type SendProviderCredentialField,
+	type SendProviderHostPortField,
 } from '@owlat/shared/sendProviderCatalog';
 import type { SendingConfig } from '@owlat/shared/setupConfigTypes';
 import {
@@ -227,13 +229,25 @@ async function probe(
 	return validateWithSpinner(spinner(entry.label), () => run(config));
 }
 
-export async function pickSendingProvider(): Promise<EnvMap | null> {
+/**
+ * Ask for the transport. `advice` is what the check of this server concluded
+ * (`./setupSendingCheck`): when it speaks against sending directly, the picker
+ * starts on the first relay, and every row stays selectable.
+ */
+export async function pickSendingProvider(
+	advice?: SendingPreflight['recommendation']
+): Promise<EnvMap | null> {
+	const relay =
+		advice === 'relay'
+			? SETUP_SENDING_CATALOG_ENTRIES.find((entry) => !isOwnSendProviderKind(entry.kind))
+			: undefined;
 	const kind = await select({
 		message: 'Email sending provider',
 		options: SETUP_SENDING_CATALOG_ENTRIES.map((entry) => ({
 			value: entry.kind,
 			...pickerOption(entry),
 		})),
+		...(relay ? { initialValue: relay.kind } : {}),
 	});
 	if (isCancel(kind)) return null;
 	const entry = SETUP_SENDING_CATALOG_ENTRIES.find((e) => e.kind === kind);

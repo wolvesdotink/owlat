@@ -46,6 +46,7 @@ import { applySetupDefaults } from '../lib/setupEnvDefaults';
 import { publishedPort } from '../lib/localHost';
 import { assertFblDedupCutoverConfigured } from '../lib/fblDedupSetup';
 import { applyAssumeYes, applyConfigFile } from './setupNonInteractive';
+import { checkSendingBeforeChoice } from './setupSendingCheck';
 import { pickSendingProvider } from './setupSendingProvider';
 import { pickAIProvider, pickDecisionProvider, withComposeProfiles } from './setupAiProvider';
 import { collectDomain } from './setupDomain';
@@ -167,7 +168,10 @@ export async function runSetup(opts: RunOptions): Promise<number> {
 	const sendingEnabled = flags.campaigns || flags.transactional || flags.automations;
 	let envPatch: EnvMap = {};
 	if (sendingEnabled) {
-		const sendingResult = await pickSendingProvider();
+		// A laptop is not the machine that will send, so there is nothing to check.
+		const advice =
+			deploymentMode === 'dev' ? undefined : await checkSendingBeforeChoice(existingEnv);
+		const sendingResult = await pickSendingProvider(advice);
 		if (!sendingResult) return 1;
 		envPatch = { ...envPatch, ...sendingResult };
 	}

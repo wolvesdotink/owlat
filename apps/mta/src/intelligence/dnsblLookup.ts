@@ -13,7 +13,12 @@
 
 import { resolve4 } from 'dns/promises';
 import { sleep as sharedSleep } from '@owlat/shared';
-import type { DnsblListId, DnsblUnknownReason, DomainBlocklistId } from '@owlat/shared/dnsbl';
+import {
+	readDnsblAnswer,
+	type DnsblListId,
+	type DnsblUnknownReason,
+	type DomainBlocklistId,
+} from '@owlat/shared/dnsbl';
 import type { IpAuditZoneId } from '@owlat/shared/ipAudit';
 import { reverseIpAddressForDns } from '@owlat/shared/ipAddress';
 import { canRetry, nextDelay, type RetryPolicy } from '@owlat/shared/retryPolicy';
@@ -128,13 +133,6 @@ export interface DnsblLookupResult {
 }
 
 /**
- * The reserved-block answer that says "too many queries". Every other
- * 127.255.255.x code is a refusal of the querier (public resolver, generic
- * reverse DNS, unattributable source) or a malformed zone name.
- */
-const RATE_LIMITED_ANSWER = '127.255.255.255';
-
-/**
  * Look one IP up in one DNSBL zone and return both the verdict and the raw
  * answers. Exactly ONE attempt; `checkDnsbl` layers the bounded retry on top.
  *
@@ -185,32 +183,23 @@ export async function lookupDnsblName(
 					))
 			),
 		]);
-		// 127.255.255.x is the reserved return-code block: resolver policy refusal,
-		// open-resolver rejection and query-rate limiting. Spamhaus documents it and
-		// the other public feeds follow the same convention, so it is read the same
-		// way for every zone — it is neither listing nor delisting evidence, and it
-		// must preserve a prior quarantine just like SERVFAIL/timeout.
-		if (result.some((addr) => addr.startsWith('127.255.255.'))) {
-			logUnknown('resolver_policy');
-			return {
-				status: 'unknown',
-				answers: boundedAnswers(result),
-				retryable: false,
-				errorCode: 'resolver_policy',
-				reason: result.includes(RATE_LIMITED_ANSWER) ? 'rate_limited' : 'resolver_refused',
-			};
-		}
-		// An answer we cannot interpret is still an answer: terminal, not retried.
-		if (result.some((addr) => addr.startsWith('127.'))) {
+		// A reserved refusal code or an answer outside 127/8 is neither listing nor
+		// delisting evidence (see `readDnsblAnswer`): it must preserve a prior
+		// quarantine just like SERVFAIL/timeout. It is still an answer, so it is
+		// terminal and not retried.
+		const verdict = readDnsblAnswer(result);
+		if (verdict.status === 'listed') {
 			return { status: 'listed', answers: boundedAnswers(result), retryable: false };
 		}
-		logUnknown('uninterpretable_answer');
+		const errorCode =
+			verdict.reason === 'unusable_answer' ? 'uninterpretable_answer' : 'resolver_policy';
+		logUnknown(errorCode);
 		return {
 			status: 'unknown',
 			answers: boundedAnswers(result),
 			retryable: false,
-			errorCode: 'uninterpretable_answer',
-			reason: 'unusable_answer',
+			errorCode,
+			reason: verdict.reason,
 		};
 	} catch (err: unknown) {
 		const errorCode = safeDnsErrorCode(err);
