@@ -39,24 +39,31 @@ export interface StoredTransactionalHtml {
 	showUnsubscribe?: boolean;
 }
 
+function translatedHtml(json: string | undefined): string[] {
+	let translations: unknown;
+	try {
+		translations = JSON.parse(json || '{}');
+	} catch {
+		// Unreadable translations are never sent: the default language is.
+		return [];
+	}
+	return Object.values(translations ?? {}).flatMap((translation: unknown) =>
+		typeof translation === 'object' &&
+		translation !== null &&
+		'htmlContent' in translation &&
+		typeof translation.htmlContent === 'string'
+			? [translation.htmlContent]
+			: []
+	);
+}
+
 /**
  * The size of a transactional email in its largest language. The stored HTML
  * holds a repeated Block once and every conditional Block, so a send with a
  * long list is larger than this and one that hides Blocks is smaller.
  */
 export function estimateTransactionalBytes(email: StoredTransactionalHtml): number {
-	const bodies = [email.htmlContent ?? ''];
-	try {
-		const translations = JSON.parse(email.htmlTranslations || '{}') as Record<
-			string,
-			{ htmlContent?: unknown } | null
-		>;
-		for (const translation of Object.values(translations)) {
-			if (typeof translation?.htmlContent === 'string') bodies.push(translation.htmlContent);
-		}
-	} catch {
-		// Unreadable translations are never sent: the default language is.
-	}
+	const bodies = [email.htmlContent ?? '', ...translatedHtml(email.htmlTranslations)];
 	const encoder = new TextEncoder();
 	const largest = Math.max(...bodies.map((html) => encoder.encode(html).length));
 	return largest + (email.showUnsubscribe ? FOOTER_BYTES : 0);
