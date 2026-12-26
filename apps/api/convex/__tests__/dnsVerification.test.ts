@@ -191,11 +191,20 @@ describe('spfRecordMatches', () => {
 		expect(spfRecordMatches('v=spf1 include:amazonses.com', expected)).toBe(false);
 	});
 
-	it('accepts the merged record it tells the operator to publish', () => {
+	it.each([
+		'v=spf1 include:_spf.google.com ~all',
+		'v=spf1 include:_spf.google.com -all',
+		'v=spf1 include:_spf.google.com ?all',
+		'v=spf1 include:_spf.google.com +all',
+		'v=spf1 include:_spf.google.com all',
+		'v=spf1 include:_spf.google.com',
+		'v=spf1 +all include:_spf.google.com ~all',
+		'v=spf1 -all include:amazonses.com',
+		'v=spf1 redirect=_spf.google.com',
+		'v=spf1 include:_spf.google.com ?all exp=explain.example.com',
+	])('accepts the merged record it tells the operator to publish for %s', (existing) => {
 		const expected = 'v=spf1 include:amazonses.com -all';
-		const merged = mergeSpfRecords('v=spf1 include:_spf.google.com ~all', expected);
-		expect(merged).toBe('v=spf1 include:_spf.google.com include:amazonses.com ~all');
-		expect(spfRecordMatches(merged, expected)).toBe(true);
+		expect(spfRecordMatches(mergeSpfRecords(existing, expected), expected)).toBe(true);
 	});
 
 	it.each([

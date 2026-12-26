@@ -68,29 +68,65 @@ export function parseSpfMechanisms(record: string): string[] {
 		.filter((token) => !VERSION_TOKEN_RE.test(token) && !ALL_MECHANISM_RE.test(token));
 }
 
+/** An `all` that fails or soft-fails everyone the record does not list. */
+const REJECTING_ALL_RE = /^[~-]all$/i;
+
+const REDIRECT_RE = /^redirect=/i;
+
 /**
- * Fold `ours` into `existing`, producing a single valid `v=spf1` record: every
- * mechanism of `ours` that `existing` does not already carry (case-insensitive)
- * is spliced in BEFORE `existing`'s trailing `…all` mechanism (or appended when
- * `existing` has no `all`). `existing`'s trailing qualifier/`all` is preserved,
- * so a hard-fail `-all` stays `-all`.
+ * Fold `ours` into `existing`, producing the single `v=spf1` record to publish.
+ * The result passes `spfRecordMatches`, the check the operator's record is held
+ * to, and its ending is never weaker than `existing`'s:
  *
- * Idempotent: when every mechanism of `ours` is already present, the result is
- * `existing` (whitespace-normalised).
+ *   - every mechanism of `ours` that receivers would not already evaluate
+ *     (case-insensitive) goes in BEFORE the `all`, where evaluation stops
+ *     (RFC 7208 §4.6.2);
+ *   - `existing`'s first `~all` or `-all` stays as it is. A `?all`, `+all` or
+ *     bare `all` is dropped, and a record left without an ending gets `~all`.
+ *     Terms written after a dropped `all` count again;
+ *   - a `redirect=` is ignored next to an `all` (RFC 7208 §6.1), so one that
+ *     decided the ending becomes an `include:` of the same domain. An include
+ *     carries over who may send but not the target's ending, which this function
+ *     cannot look up. `-all` is the one ending that cannot be weaker than it.
+ *
+ * Idempotent: a record that already carries every mechanism of `ours` and whose
+ * only `all`, at its end, is `~all` or `-all` comes back unchanged
+ * (whitespace-normalised).
  */
 export function mergeSpfRecords(existing: string, ours: string): string {
-	const tokens = existing
+	const published = existing
 		.trim()
 		.split(/\s+/)
 		.filter((token) => token !== '');
-	const present = new Set(tokens.map((token) => token.toLowerCase()));
-	const allIndex = tokens.findIndex((token) => ALL_MECHANISM_RE.test(token));
-	const insertAt = allIndex === -1 ? tokens.length : allIndex;
-	const additions = parseSpfMechanisms(ours).filter(
-		(mechanism) => !present.has(mechanism.toLowerCase())
+	const hasAll = published.some((token) => ALL_MECHANISM_RE.test(token));
+	const tokens = published.filter(
+		(token) => !ALL_MECHANISM_RE.test(token) || REJECTING_ALL_RE.test(token)
 	);
-	tokens.splice(insertAt, 0, ...additions);
-	return tokens.join(' ');
+	const allIndex = tokens.findIndex((token) => REJECTING_ALL_RE.test(token));
+	const evaluated = allIndex === -1 ? tokens : tokens.slice(0, allIndex);
+	const ignored = allIndex === -1 ? [] : tokens.slice(allIndex + 1);
+
+	const redirect = hasAll ? undefined : evaluated.find((token) => REDIRECT_RE.test(token));
+	const kept = redirect ? evaluated.filter((token) => !REDIRECT_RE.test(token)) : evaluated;
+	const wanted = [
+		...(redirect ? [redirect.replace(REDIRECT_RE, 'include:')] : []),
+		...parseSpfMechanisms(ours),
+	];
+	const present = new Set(kept.map((token) => token.toLowerCase()));
+	const added = new Set<string>();
+	const additions = wanted.filter((mechanism) => {
+		const key = mechanism.toLowerCase();
+		if (present.has(key) || added.has(key)) return false;
+		added.add(key);
+		return true;
+	});
+	const ending = tokens[allIndex] ?? (redirect ? '-all' : '~all');
+	return [
+		...kept,
+		...additions,
+		ending,
+		...ignored.filter((token) => !added.has(token.toLowerCase())),
+	].join(' ');
 }
 
 /**

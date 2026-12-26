@@ -53,10 +53,11 @@ export async function fetchSpfRecords(domain: string): Promise<string[]> {
  * foreign one that our value would collide with. Returns:
  *
  *  - `null` when no SPF record exists (safe to publish ours as-is), or when the
- *    existing record already carries every mechanism of ours (no change), or on
- *    any lookup/parse error (fail-soft).
+ *    existing record already carries every mechanism of ours and its only `all`,
+ *    at its end, is `~all` or `-all` (no change), or on any lookup/parse error
+ *    (fail-soft).
  *  - `{ existing, merged }` otherwise — `merged` folds our mechanisms into the
- *    existing record, preserving its trailing qualifier/`all`.
+ *    existing record and gives it an ending our own SPF check accepts.
  */
 export async function computeSpfSuggestion(
 	domain: string,
@@ -68,8 +69,8 @@ export async function computeSpfSuggestion(
 		if (!existing) return null;
 
 		// `mergeSpfRecords` returns the whitespace-normalised existing record when
-		// it adds nothing — so a merge that equals it means our mechanisms are
-		// already present (already merged / no change needed).
+		// it changes nothing — so a merge that equals it means the record is
+		// already merged.
 		const normalizedExisting = existing.trim().replace(/\s+/g, ' ');
 		const merged = mergeSpfRecords(existing, ourSpfValue);
 		if (merged === normalizedExisting) return null;

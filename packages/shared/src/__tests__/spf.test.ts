@@ -84,10 +84,48 @@ describe('mergeSpfRecords', () => {
 		expect(merged.endsWith(' -all')).toBe(true);
 	});
 
-	it('appends when the existing record has no all mechanism', () => {
-		expect(mergeSpfRecords('v=spf1 ip4:198.51.100.5', 'v=spf1 include:amazonses.com')).toBe(
-			'v=spf1 ip4:198.51.100.5 include:amazonses.com'
+	it.each([
+		['?all', 'v=spf1 include:_spf.google.com ?all'],
+		['+all', 'v=spf1 include:_spf.google.com +all'],
+		['a bare all', 'v=spf1 include:_spf.google.com all'],
+		['no all', 'v=spf1 include:_spf.google.com'],
+		['a weak all before its ending', 'v=spf1 include:_spf.google.com +all ~all'],
+	])('ends the merge in ~all when the existing record has %s', (_label, existing) => {
+		expect(mergeSpfRecords(existing, 'v=spf1 include:amazonses.com -all')).toBe(
+			'v=spf1 include:_spf.google.com include:amazonses.com ~all'
 		);
+	});
+
+	it('fixes a weak ending even when our mechanisms are already there', () => {
+		expect(
+			mergeSpfRecords('v=spf1 include:amazonses.com ?all', 'v=spf1 include:amazonses.com ~all')
+		).toBe('v=spf1 include:amazonses.com ~all');
+	});
+
+	// Next to an `all`, receivers ignore `redirect=`. The include keeps the senders
+	// it allowed, and -all is the one ending no weaker than any policy it can name.
+	it('turns a redirect= that decided the ending into an include and -all', () => {
+		expect(
+			mergeSpfRecords('v=spf1 redirect=_spf.example.net', 'v=spf1 include:amazonses.com ~all')
+		).toBe('v=spf1 include:_spf.example.net include:amazonses.com -all');
+	});
+
+	it('names our include once when redirect= already pointed at it', () => {
+		expect(
+			mergeSpfRecords('v=spf1 redirect=amazonses.com', 'v=spf1 include:amazonses.com ~all')
+		).toBe('v=spf1 include:amazonses.com -all');
+	});
+
+	it('keeps a redirect= that an all already overrides out of the policy', () => {
+		expect(
+			mergeSpfRecords('v=spf1 mx ~all redirect=_spf.example.net', 'v=spf1 include:amazonses.com')
+		).toBe('v=spf1 mx include:amazonses.com ~all redirect=_spf.example.net');
+	});
+
+	it('adds our mechanism before the all when it only stands after it, where nobody reads it', () => {
+		expect(
+			mergeSpfRecords('v=spf1 mx -all include:amazonses.com', 'v=spf1 include:amazonses.com')
+		).toBe('v=spf1 mx include:amazonses.com -all');
 	});
 
 	it('compares mechanisms case-insensitively (no duplicate for a cased match)', () => {

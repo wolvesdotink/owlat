@@ -182,9 +182,9 @@ describe('mergeSpfIncludeGuidance / insertIncludeIntoExisting', () => {
 		);
 	});
 
-	it('appends include when there is no all mechanism', () => {
+	it('ends the record in ~all when there is no all mechanism', () => {
 		expect(insertIncludeIntoExisting('v=spf1 ip4:198.51.100.5', '_spf.x')).toBe(
-			'v=spf1 ip4:198.51.100.5 include:_spf.x'
+			'v=spf1 ip4:198.51.100.5 include:_spf.x ~all'
 		);
 	});
 });
