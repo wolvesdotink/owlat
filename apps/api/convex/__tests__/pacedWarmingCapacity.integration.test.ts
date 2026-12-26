@@ -27,7 +27,7 @@ import { buildCapacitySchedule } from '../campaigns/capacityPlan';
 import { PACE_AIMD } from '../delivery/ramp/paceConfig';
 import { DESTINATION_PROVIDER_KEYS } from '@owlat/shared/deliverabilityRouting';
 import type { StoredAudience } from '../campaigns/audience';
-import type { Id } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import type * as SessionOrganizationModule from '../lib/sessionOrganization';
 
 vi.mock('../lib/sessionOrganization', async (importOriginal) => {
@@ -200,7 +200,7 @@ describe('the pace dial reaches every campaign-facing consumer, or none', () => 
 		await seedWarming(t);
 
 		const undialed = await t.run(
-			async (ctx) => await loadWarmingCapacity(ctx, { now: Date.now() })
+			async (ctx) => await loadWarmingCapacity(ctx, { now: Date.now(), isForCampaignMail: true })
 		);
 		const dialed = await t.run(
 			async (ctx) => await loadPacedWarmingCapacity(ctx, { now: Date.now() })
@@ -216,5 +216,80 @@ describe('the pace dial reaches every campaign-facing consumer, or none', () => 
 			async (ctx) => await loadPacedWarmingCapacity(ctx, { now: Date.now() })
 		);
 		expect(dialed).toBeNull();
+	});
+});
+
+/**
+ * The MTA lets campaign mail use only part of an address's daily cap
+ * (`bulkDailyCeiling`): the rest is kept for transactional mail. A plan that
+ * counts on the whole cap promises a finish the MTA does not allow.
+ */
+describe('campaign mail gets its part of the daily cap', () => {
+	const NOW = Date.UTC(2026, 6, 27, 12);
+	const DAY = 24 * 60 * 60 * 1000;
+
+	async function projections(
+		ip: Partial<Doc<'warmingState'>['ips'][number]>,
+		syncedAt = NOW
+	): Promise<{ campaign: number[]; ramp: number[]; shares: unknown }> {
+		const t = convexTest(schema, modules);
+		await seedWarming(t);
+		return await t.run(async (ctx) => {
+			const row = await ctx.db.query('warmingState').first();
+			await ctx.db.patch(row!._id, { syncedAt, ips: [{ ...row!.ips[0]!, ...ip }] });
+			const campaign = await loadPacedWarmingCapacity(ctx, { now: NOW });
+			const ramp = await loadWarmingCapacity(ctx, { now: NOW });
+			return {
+				campaign: campaign!.byDay.slice(0, 3),
+				ramp: ramp!.byDay.slice(0, 3),
+				shares: campaign!.providerShares ?? null,
+			};
+		});
+	}
+
+	it('on every day of the plan, and all of a small cap', async () => {
+		// Schedule days 5 to 7: caps of 700, 700 and 1500.
+		const later = await projections({ currentDay: 5, dailyCap: 700 });
+		expect(later.campaign).toEqual([560, 560, 1200]);
+		// Days 1 to 3: caps of 50, 100 and 200. Up to 125 there is nothing to keep back.
+		const first = await projections({ currentDay: 1, dailyCap: 50 });
+		expect(first.campaign).toEqual([50, 100, 160]);
+	});
+
+	it('leaves the ramp controller the whole cap, because it keeps its own reserve', async () => {
+		const { ramp } = await projections({ currentDay: 5, dailyCap: 700 });
+		expect(ramp).toEqual([700, 700, 1500]);
+	});
+
+	it.each([
+		['campaign mail has used its part', { sentToday: 560, bulkSentToday: 560 }, 0],
+		['transactional mail has used the kept part', { sentToday: 300, bulkSentToday: 160 }, 400],
+		['transactional mail has used more than that', { sentToday: 600, bulkSentToday: 100 }, 100],
+		['the MTA does not report the campaign mail', { sentToday: 600 }, 100],
+	])('has the right rest of today when %s', async (_when, counts, rest) => {
+		const { campaign } = await projections({ currentDay: 5, dailyCap: 700, ...counts });
+		expect(campaign[0]).toBe(rest);
+	});
+
+	it('starts a new day with its whole part when the last sync is from yesterday', async () => {
+		const { campaign } = await projections(
+			{ currentDay: 5, dailyCap: 700, sentToday: 700, bulkSentToday: 560 },
+			NOW - DAY
+		);
+		expect(campaign[0]).toBe(560);
+	});
+
+	it('counts what a slowed provider takes against the whole cap, as the MTA does', async () => {
+		const { shares } = await projections({
+			currentDay: 5,
+			dailyCap: 1000,
+			narrowedProviders: [
+				{ provider: 'gmail', capMultiplier: 0.4 },
+				// More than campaign mail may send in total, so nothing is held back for it.
+				{ provider: 'yahoo', capMultiplier: 0.9 },
+			],
+		});
+		// 400 of the 800 that campaign mail may send.
+		expect(shares).toEqual({ gmail: 0.5 });
 	});
 });

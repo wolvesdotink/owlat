@@ -8,16 +8,18 @@ type WarmingIp = Doc<'warmingState'>['ips'][number];
 const ip = (dailyCap: number, narrowedProviders?: WarmingIp['narrowedProviders']) =>
 	({ dailyCap, narrowedProviders }) as WarmingIp;
 
+const wholeCap = (dailyCap: number) => dailyCap;
+
 describe('narrowedProviderShares', () => {
 	it('adds up the caps of the IPs, because mail moves to one that still has room', () => {
 		const narrowed = ip(300, [{ provider: 'microsoft', capMultiplier: 0.5 }]);
-		expect(narrowedProviderShares([ip(100), narrowed])).toEqual({ microsoft: 250 / 400 });
+		expect(narrowedProviderShares([ip(100), narrowed], wholeCap)).toEqual({ microsoft: 250 / 400 });
 	});
 
 	it('has nothing to say when no provider is narrowed, or nothing can be sent', () => {
-		expect(narrowedProviderShares([ip(100), ip(300)])).toBeUndefined();
+		expect(narrowedProviderShares([ip(100), ip(300)], wholeCap)).toBeUndefined();
 		expect(
-			narrowedProviderShares([ip(0, [{ provider: 'gmail', capMultiplier: 0.5 }])])
+			narrowedProviderShares([ip(0, [{ provider: 'gmail', capMultiplier: 0.5 }])], wholeCap)
 		).toBeUndefined();
 	});
 });

@@ -16,17 +16,23 @@ export type ProviderShares = Readonly<Partial<Record<DestinationProviderKey, num
 
 /**
  * The MTA moves a message to another IP that still has room, so the caps of the
- * IPs add up. `undefined` when no provider is narrowed on any of them.
+ * IPs add up. It narrows a provider to a part of the whole cap, while the day is
+ * only what `dayOf` leaves of the cap, so a provider can be narrowed and still
+ * take all of the day. `undefined` when none takes less on any of the IPs.
  */
-export function narrowedProviderShares(ips: readonly WarmingIp[]): ProviderShares | undefined {
+export function narrowedProviderShares(
+	ips: readonly WarmingIp[],
+	dayOf: (cap: number) => number
+): ProviderShares | undefined {
 	const capOf = (ip: WarmingIp) => (Number.isFinite(ip.dailyCap) ? Math.max(0, ip.dailyCap) : 0);
-	const total = ips.reduce((sum, ip) => sum + capOf(ip), 0);
+	const total = ips.reduce((sum, ip) => sum + dayOf(capOf(ip)), 0);
 	if (total === 0) return undefined;
 	const shares: Partial<Record<DestinationProviderKey, number>> = {};
 	for (const provider of DESTINATION_PROVIDER_KEYS) {
 		const taken = ips.reduce((sum, ip) => {
 			const narrowed = ip.narrowedProviders?.find((entry) => entry.provider === provider);
-			return sum + capOf(ip) * (narrowed?.capMultiplier ?? 1);
+			const cap = capOf(ip);
+			return sum + Math.min(dayOf(cap), cap * (narrowed?.capMultiplier ?? 1));
 		}, 0);
 		if (taken < total) shares[provider] = taken / total;
 	}

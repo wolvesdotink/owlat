@@ -4,7 +4,8 @@
  * or disabled, a person paused the campaign, or it paused itself on its own
  * complaints or refused addresses. Or, afterwards, that the hold outlasted the delivery deadline, or
  * the campaign's topic or segment was lost, and the rest was never mailed. Or
- * nobody holds it, but its mail waits for a relay and goes out by itself.
+ * nobody holds it, but its mail waits, for a relay or for Owlat's own server that
+ * is still warming up, and goes out by itself.
  *
  * A campaign held by a suspension resumes by itself once sending is restored,
  * so the notice offers no action on the campaign; the account status lives on
@@ -18,7 +19,7 @@
 import type { FunctionReturnType } from 'convex/server';
 // TYPE-ONLY: the notice needs the query's return shape, never the client.
 import type { api } from '@owlat/api';
-import { CircleCloseIcon, CircleWarningIcon } from '@coolicons/vue';
+import { CircleCloseIcon, CircleWarningIcon, ClockIcon } from '@coolicons/vue';
 import type { WaitingPeople } from '~/composables/useCampaignCancel';
 import { formatNumber, formatPercentage } from '~/utils/formatters';
 import { useRelayWaitCopy } from '~/composables/useRelayWaitCopy';
@@ -142,6 +143,13 @@ const copy = computed(() => {
 			since: relayWait.since(hold.since, 'any'),
 		};
 	}
+	if (hold.kind === 'warming') {
+		return {
+			title: t(`${prefix}.warming.${hold.reason}.title`),
+			body: t(`${prefix}.warming.${hold.reason}.body`),
+			since: null,
+		};
+	}
 	if (hold.kind === 'stopped') {
 		return {
 			title: t(`${prefix}.titleStopped`),
@@ -177,6 +185,8 @@ const copy = computed(() => {
 });
 
 const isCancelled = computed(() => props.hold?.kind === 'cancelled');
+/** A new server spreading its mail is how it should be, so this is no warning. */
+const isWarming = computed(() => props.hold?.kind === 'warming');
 /** Cancelling names a number, so it waits until there is one. */
 const canCancel = computed(() => waiting.value !== null && waiting.value.count > 0);
 const pausedAt = computed(() => (props.hold?.kind === 'paused' ? props.hold.pausedAt : null));
@@ -194,12 +204,19 @@ const isSuspension = computed(
 		role="status"
 		:class="[
 			'mb-8 flex items-start gap-3 rounded-lg border p-4 text-sm',
-			isCancelled ? 'border-border-subtle bg-bg-surface' : 'border-warning/30 bg-warning/10',
+			isCancelled || isWarming
+				? 'border-border-subtle bg-bg-surface'
+				: 'border-warning/30 bg-warning/10',
 		]"
 		data-testid="campaign-send-hold-notice"
 	>
 		<CircleCloseIcon
 			v-if="isCancelled"
+			class="mt-0.5 h-4 w-4 shrink-0 text-text-secondary"
+			aria-hidden="true"
+		/>
+		<ClockIcon
+			v-else-if="isWarming"
 			class="mt-0.5 h-4 w-4 shrink-0 text-text-secondary"
 			aria-hidden="true"
 		/>

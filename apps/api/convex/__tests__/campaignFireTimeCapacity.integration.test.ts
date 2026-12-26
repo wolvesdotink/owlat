@@ -110,7 +110,7 @@ describe('startCampaignSend — a campaign the capacity gate would refuse still 
 		const campaignId = await seedScheduledOversizedCampaign(t);
 
 		// The schedule-time gate REFUSES this campaign: 600 recipients against a
-		// day-1 IP projecting 0 / 100 / 200 / 200 inside the retention horizon.
+		// day-1 IP projecting 0 / 100 / 160 / 160 inside the retention horizon.
 		const atScheduleTime = await runPreflight(t, campaignId);
 		expect(atScheduleTime.ok).toBe(false);
 		if (!atScheduleTime.ok) expect(atScheduleTime.reason).toBe('exceeds_sending_capacity');

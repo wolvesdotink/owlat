@@ -39,16 +39,27 @@ export async function readMailAtServer(
 	ctx: QueryCtx,
 	campaignId: Id<'campaigns'>
 ): Promise<Pick<UnsentMail, 'atMailServer' | 'isAtMailServerFloor'>> {
-	const atMailServer = await ctx.db
-		.query('emailSends')
-		.withIndex('by_campaign_and_status_and_provider', (q) =>
-			q.eq('campaignId', campaignId).eq('status', 'queued').gt('providerMessageId', undefined)
-		)
-		.take(UNSENT_READ_LIMIT + 1);
+	const atMailServer = await mailAtServer(ctx, campaignId).take(UNSENT_READ_LIMIT + 1);
 	return {
 		atMailServer: Math.min(atMailServer.length, UNSENT_READ_LIMIT),
 		isAtMailServerFloor: atMailServer.length > UNSENT_READ_LIMIT,
 	};
+}
+
+/** Whether Owlat's mail server still has mail of this campaign. */
+export async function hasMailAtServer(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>
+): Promise<boolean> {
+	return (await mailAtServer(ctx, campaignId).first()) !== null;
+}
+
+function mailAtServer(ctx: QueryCtx, campaignId: Id<'campaigns'>) {
+	return ctx.db
+		.query('emailSends')
+		.withIndex('by_campaign_and_status_and_provider', (q) =>
+			q.eq('campaignId', campaignId).eq('status', 'queued').gt('providerMessageId', undefined)
+		);
 }
 
 async function readQueuedCount(

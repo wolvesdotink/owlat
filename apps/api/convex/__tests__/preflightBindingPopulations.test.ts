@@ -116,12 +116,12 @@ describe('pre-flight capacity gate — one IP population (mixed graduated pools)
 
 		const result = await runPreflight(t, campaignId);
 
-		// 0 / 100 / 200 / 200 from the campaign IP alone — still a refusal, and
+		// 0 / 100 / 160 / 160 from the campaign IP alone — still a refusal, and
 		// the plan matches the single-IP projection exactly.
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		expect(result.reason).toBe('exceeds_sending_capacity');
-		expect(result.capacityPlan?.slices).toEqual([0, 100, 200, 200, 100]);
+		expect(result.capacityPlan?.slices).toEqual([0, 100, 160, 160, 180]);
 	});
 });
 
@@ -278,7 +278,7 @@ describe('pre-flight capacity gate — hostile start anchors', () => {
 
 		const result = await runPreflight(t, campaignId, { scheduledAt: Number.NaN });
 
-		// The today anchor refuses 600 against 0 / 100 / 200 / 200 — the same
+		// The today anchor refuses 600 against 0 / 100 / 160 / 160 — the same
 		// verdict as no anchor at all, and never a NaN-poisoned plan.
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
@@ -303,7 +303,7 @@ describe('pre-flight capacity gate — hostile start anchors', () => {
 
 		expect(assessment.fits).toBe(false);
 		if (assessment.fits) return;
-		expect(assessment.schedule.slices).toEqual([0, 100, 200, 200, 100]);
+		expect(assessment.schedule.slices).toEqual([0, 100, 160, 160, 180]);
 	});
 });
 
@@ -460,7 +460,7 @@ describe('pre-flight capacity gate — inactive campaign IPs', () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		expect(result.reason).toBe('exceeds_sending_capacity');
-		// The active day-1 IP alone: 0 / 100 / 200 / 200 / 700 …
-		expect(result.capacityPlan?.slices).toEqual([0, 100, 200, 200, 100]);
+		// The active day-1 IP alone: 0 / 100 / 160 / 160 / 560 …
+		expect(result.capacityPlan?.slices).toEqual([0, 100, 160, 160, 180]);
 	});
 });

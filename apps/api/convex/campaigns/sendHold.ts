@@ -24,12 +24,14 @@ import { readSendingHold, type SendingHold } from '../workspaces/abuseGate';
 import { campaignsQuery } from './_helpers';
 import { decideHopStart, decideWalkHold } from './pageDecision';
 import { readRelayWaits, type RelayWait } from '../delivery/relayWaits';
+import { readWarmupWait, type WarmupWait } from '../delivery/warmupWait';
 import { activeSendPause, hasQueuedMail, startUnreachedCount } from './pauseGuard';
 import { readSendJob } from './sendJob';
 import { isWalkAt, scheduleNextHop, walkPositionValidator } from './sendWalkChain';
 import { summarizeCampaignStats } from './statShards';
 import {
 	cancelledRest,
+	hasMailAtServer,
 	readCancelledQueue,
 	readMailAtServer,
 	type CancelledQueue,
@@ -118,13 +120,16 @@ export const holdSendWalk = internalMutation({
  *   - `waiting`: nobody holds the campaign, but some of its mail waits for a
  *     relay that is at its limit or not answering, and goes out by itself
  *     (`readCampaignRelayWait`).
+ *   - `warming`: like `waiting`, but the mail is at Owlat's own mail server, which
+ *     is still warming up (`delivery/warmupWait.ts`).
  */
 export type CampaignSendHold =
 	| { kind: 'held'; status: SendingHold['status']; since?: number; holdDays: number }
 	| (Omit<SendPause, 'pausedBy'> & { kind: 'paused'; holdDays: number })
 	| { kind: 'cancelled'; cancelledAt: number; notSent: { count: number; isComplete: boolean } }
 	| { kind: 'stopped'; cause: 'suspended' | 'paused' | 'audience'; at: number; holdDays: number }
-	| (RelayWait & { kind: 'waiting' });
+	| (RelayWait & { kind: 'waiting' })
+	| { kind: 'warming'; reason: WarmupWait };
 
 /** How long a hold lasts before held mail is given up, in whole days, for the copy. */
 const HOLD_DAYS = Math.round(GOVERNED_MTA_MAX_MESSAGE_AGE_MS / DAY_MS);
@@ -180,11 +185,10 @@ export function campaignSendHold(input: {
  * recorded for all campaign mail together, so it is this campaign's only while
  * it has mail no transport has taken, and never older than the campaign.
  */
-export async function readCampaignRelayWait(
+async function readCampaignRelayWait(
 	ctx: QueryCtx,
 	campaign: Doc<'campaigns'>
 ): Promise<Extract<CampaignSendHold, { kind: 'waiting' }> | null> {
-	if (campaign.status !== 'sending') return null;
 	const [wait] = await readRelayWaits(ctx.db, 'campaign', Date.now());
 	if (!wait || !(await hasQueuedMail(ctx, campaign._id))) return null;
 	return {
@@ -192,6 +196,18 @@ export async function readCampaignRelayWait(
 		...wait,
 		since: Math.max(wait.since, campaign.sentAt ?? wait.since),
 	};
+}
+
+/** What the mail of a campaign that nobody holds waits for, or `null`. */
+export async function readCampaignWait(
+	ctx: QueryCtx,
+	campaign: Doc<'campaigns'>
+): Promise<Extract<CampaignSendHold, { kind: 'waiting' | 'warming' }> | null> {
+	if (campaign.status !== 'sending') return null;
+	const relayWait = await readCampaignRelayWait(ctx, campaign);
+	if (relayWait) return relayWait;
+	const reason = await readWarmupWait(ctx.db, Date.now());
+	return reason && (await hasMailAtServer(ctx, campaign._id)) ? { kind: 'warming', reason } : null;
 }
 
 /** What the report adds to a pause: who set it, and whom it keeps waiting. */
@@ -268,7 +284,7 @@ export const getCampaignSendHold = campaignsQuery({
 				...(await loadCancelDetail(ctx, campaign, hold.notSent, cancelledBy)),
 			};
 		}
-		if (hold === null) return await readCampaignRelayWait(ctx, campaign);
+		if (hold === null) return await readCampaignWait(ctx, campaign);
 		if (hold.kind !== 'paused') return hold;
 		const pausedBy = campaign.sendPause?.pausedBy;
 		return {

@@ -1439,7 +1439,17 @@
 				"cancelledCountsAtLeast": "An {sent} Personen gesendet. Mindestens {count} haben die Mail nicht bekommen. Der Rest wird noch gezählt.",
 				"cancelledCountsOnly": "An {sent} Personen gesendet. {count} Person hat die Mail nicht bekommen. | An {sent} Personen gesendet. {count} Personen haben die Mail nicht bekommen.",
 				"cancelledInTransit": "{count} weitere liegt schon beim Mailserver und geht noch raus. | {count} weitere liegen schon beim Mailserver und gehen noch raus.",
-				"cancelledInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver und gehen noch raus."
+				"cancelledInTransitAtLeast": "Mindestens {count} weitere liegen schon beim Mailserver und gehen noch raus.",
+				"warming": {
+					"day_used": {
+						"title": "Mails warten: Die Tagesmenge für Kampagnen ist aufgebraucht",
+						"body": "Dein Mailserver wärmt sich noch auf und verschickt deshalb nur eine begrenzte Zahl von Kampagnen-Mails am Tag. Der Rest geht ab Mitternacht UTC von selbst raus. Was nach vier Tagen noch wartet, wird nicht verschickt."
+					},
+					"pace": {
+						"title": "Mails warten: Dein Mailserver verteilt sie über den Tag",
+						"body": "Dein Mailserver wärmt sich noch auf. Postfach-Anbieter misstrauen einem neuen Server, der viel auf einmal verschickt, deshalb gehen Kampagnen-Mails nach und nach raus. Der Rest folgt von selbst."
+					}
+				}
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "mindestens {total}",

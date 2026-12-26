@@ -145,7 +145,7 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 			days.push(await walkDay(t, campaignId));
 		}
 
-		// A tenth of 50, 100, 200 and 200.
+		// A tenth of the caps 50, 100, 200 and 200.
 		expect(days).toEqual([
 			{ microsoft: 5, others: 5 },
 			{ microsoft: 10, others: 0 },
@@ -190,15 +190,16 @@ describe('a campaign while a mailbox provider takes less mail', () => {
 	it('holds back from a walk that began before the provider was narrowed', async () => {
 		const t = convexTest(schema, modules);
 		const campaignId = await start(t, 600, 590, []);
-		await patchIp(t, { currentDay: 5, dailyCap: 700 });
-		// Everyone fits in the day, so this is a plain walk. Its first page takes 500.
+		await patchIp(t, { currentDay: 5, dailyCap: 750 });
+		// Campaigns get 600 of the 750, so everyone fits in the day and this is a
+		// plain walk. Its first page takes 500.
 		await t.action(internal.campaigns.send.resolveCampaignPage, { campaignId });
 		expect(await readSends(t)).toHaveLength(500);
 
 		await patchIp(t, { narrowedProviders: TENTH });
-		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 70, others: 10 });
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 75, others: 10 });
 		await nextDay(t, 5);
-		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 20, others: 0 });
+		expect(await walkDay(t, campaignId)).toEqual({ microsoft: 15, others: 0 });
 
 		expect((await readJob(t)).phase).toBe('done');
 		const contacts = (await readSends(t)).map((send) => send.contactId);

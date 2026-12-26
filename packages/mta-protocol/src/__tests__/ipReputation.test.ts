@@ -60,6 +60,19 @@ describe('IP readiness DNSBL detail', () => {
 		expect(normalize([])).not.toHaveProperty('narrowedProviders');
 	});
 
+	it('keeps the campaign mail of the day it can read, and the snapshot in any case', () => {
+		const normalize = (bulkSent: unknown) =>
+			normalizeIpReputationPayload({
+				date: '2026-07-21',
+				ips: [{ ...baseIp, bulkSent }],
+			})?.ips[0];
+		expect(normalize(12)).toMatchObject({ bulkSentToday: 12 });
+		for (const unreadable of [undefined, -1, Number.NaN, Infinity, '12']) {
+			expect(normalize(unreadable)).toBeDefined();
+			expect(normalize(unreadable)).not.toHaveProperty('bulkSentToday');
+		}
+	});
+
 	it('rejects unknown provider names instead of generating an unsafe docs link', () => {
 		expect(
 			normalizeIpReputationPayload({

@@ -1439,7 +1439,17 @@
 				"cancelledCountsAtLeast": "Sent to {sent} people. At least {count} did not get it. The rest is still being counted.",
 				"cancelledCountsOnly": "Sent to {sent} people. {count} person did not get it. | Sent to {sent} people. {count} people did not get it.",
 				"cancelledInTransit": "{count} more is already at the mail server and still goes out. | {count} more are already at the mail server and still go out.",
-				"cancelledInTransitAtLeast": "At least {count} more are already at the mail server and still go out."
+				"cancelledInTransitAtLeast": "At least {count} more are already at the mail server and still go out.",
+				"warming": {
+					"day_used": {
+						"title": "Mail is waiting: today's amount for campaigns is used up",
+						"body": "Your mail server is still warming up, so it sends only a limited number of campaign emails a day. The rest goes out by itself from midnight UTC. Anything still waiting after four days is not sent."
+					},
+					"pace": {
+						"title": "Mail is waiting: your mail server spreads it over the day",
+						"body": "Your mail server is still warming up. Mailbox providers distrust a new server that sends a lot at once, so campaign emails go out bit by bit. The rest follows by itself."
+					}
+				}
 			},
 			"campaignSendPlanLine": {
 				"atLeast": "at least {total}",

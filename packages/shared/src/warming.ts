@@ -83,6 +83,72 @@ export const NON_GRADUATED_WARMING_CAP_RANGE = Object.freeze({
 	maximum: LAST_FINITE_WARMING_CAP,
 });
 
+export const BULK_DAILY_CEILING_POLICY = Object.freeze({
+	/** Share of the daily cap reserved for transactional traffic. */
+	transactionalHeadroomFraction: 0.2,
+	/**
+	 * Floor on the bulk CEILING. A day-1 cap of 50 is left entirely to whoever
+	 * asks for it: carving a transactional reserve out of a cap that small would
+	 * cripple both pools.
+	 */
+	minimumBulkCeiling: 100,
+});
+
+/**
+ * The bulk pool's ceiling for the day: the per-IP cap minus the transactional
+ * safety headroom, but never below the small-volume floor. The MTA enforces it
+ * and Convex plans campaigns with it.
+ */
+export function bulkDailyCeiling(dailyCap: number): number {
+	if (!Number.isFinite(dailyCap)) return Infinity;
+	// FLOOR, not ceil: the shipped acceleration gate needs
+	// `sent / dailyCap >= ADAPTIVE_WARMING_POLICY.acceleration.usageRateMinimum`
+	// (0.8), and rounding the headroom UP puts the bulk ceiling strictly below
+	// 0.8 * cap for every cap where 0.2 * cap is not an integer — e.g. a
+	// decelerated cap of 343 would top out at 274/343 = 0.799. Flooring keeps the
+	// ceiling at or above 0.8 * cap for every cap, so a bulk-only IP running at
+	// its ceiling can still accelerate; the headroom only ever rounds in the
+	// bulk pool's favour, never the transactional pool's.
+	const headroom = Math.floor(dailyCap * BULK_DAILY_CEILING_POLICY.transactionalHeadroomFraction);
+	return Math.min(
+		dailyCap,
+		Math.max(BULK_DAILY_CEILING_POLICY.minimumBulkCeiling, dailyCap - headroom)
+	);
+}
+
+/** How the MTA spreads bulk mail over the UTC day (`pacedAllowance`). */
+export const BULK_DAY_PACE_POLICY = Object.freeze({
+	/** Share of the bulk ceiling available immediately at the start of the day. */
+	initialBurstFraction: 0.1,
+	/**
+	 * Floor on the bulk ALLOWANCE at any instant. This is what keeps a small
+	 * campaign from being stretched: the first `immediateAllowanceFloor` bulk
+	 * sends of a UTC day are never paced.
+	 */
+	immediateAllowanceFloor: 100,
+	/** Longest a paced bulk attempt waits before it is re-evaluated. */
+	maximumPacingRetryDelayMs: 900_000,
+});
+
+export function clampFraction(value: number): number {
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return value >= 1 ? 1 : value;
+}
+
+/**
+ * Sends the bulk pool may have consumed by `elapsedFraction` of the UTC day. The
+ * MTA holds bulk mail to it, and Convex reads from it why a campaign waits.
+ */
+export function pacedAllowance(ceiling: number, elapsedFraction: number): number {
+	if (!Number.isFinite(ceiling)) return Infinity;
+	const burst = BULK_DAY_PACE_POLICY.initialBurstFraction;
+	const curve = burst + (1 - burst) * clampFraction(elapsedFraction);
+	return Math.min(
+		ceiling,
+		Math.max(BULK_DAY_PACE_POLICY.immediateAllowanceFloor, Math.ceil(ceiling * curve))
+	);
+}
+
 /** The enforced daily send cap for a warming day (Infinity once graduated). */
 export function getWarmingCapForDay(day: number): number {
 	let cap = BASE_WARMING_SCHEDULE[0]!.cap;

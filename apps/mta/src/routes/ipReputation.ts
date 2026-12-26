@@ -11,6 +11,7 @@ import type { MtaConfig } from '../config.js';
 import { getIpMetrics, getIspMetrics } from '../monitoring/collector.js';
 import { getWarmingState } from '../intelligence/warming.js';
 import {
+	readBulkSentToday,
 	readNarrowedProviders,
 	type NarrowedProvider,
 } from '../intelligence/warmingProviderStore.js';
@@ -180,6 +181,21 @@ async function narrowedProviders(
 	return narrowed.length > 0 ? { narrowedProviders: narrowed } : {};
 }
 
+/**
+ * The part of today's sends that was campaign mail, which has a ceiling of its
+ * own below the daily cap. Spread like `narrowedProviders`: none carries no field.
+ */
+async function bulkSent(
+	redis: Redis,
+	ip: string,
+	utcDate: string,
+	warmingState: Awaited<ReturnType<typeof getWarmingState>>
+): Promise<{ bulkSent?: number }> {
+	if (!warmingState || warmingState.phase === 'graduated') return {};
+	const count = await readBulkSentToday(redis, ip, utcDate);
+	return count > 0 ? { bulkSent: count } : {};
+}
+
 export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono {
 	const app = new Hono();
 
@@ -287,6 +303,7 @@ export function createIpReputationRoutes(redis: Redis, config: MtaConfig): Hono 
 					warmingPhase: warmingState?.phase ?? 'unknown',
 					warmingDay: warmingState?.currentDay ?? 0,
 					...(await narrowedProviders(redis, ip, warmingState)),
+					...(await bulkSent(redis, ip, today, warmingState)),
 					pool: ipPoolEntry?.pool ?? 'unknown',
 					active: ipPoolEntry?.active ?? false,
 					blockReasons: ipPoolEntry?.blockReasons ?? [],

@@ -3,8 +3,8 @@
  *
  * `warmingCapacity.ts` answers "how much campaign volume can this deployment
  * send per day, off the published base schedule". THIS module answers the same
- * question with the pace actuator's dial applied, and it is the ONLY place that
- * dial meets that projection.
+ * question for campaign mail alone, with the pace actuator's dial applied, and it
+ * is the ONLY place that dial meets that projection.
  *
  * WHY IT IS ONE PLACE. Three consumers read the campaign capacity projection and
  * all three have to agree, because they are three views of a single fact:
@@ -55,9 +55,9 @@ type Ctx = MutationCtx | QueryCtx;
  */
 export async function loadPacedWarmingCapacity(
 	ctx: Ctx,
-	options: WarmingCapacityOptions
+	options: Omit<WarmingCapacityOptions, 'isForCampaignMail'>
 ): Promise<WarmingCapacityProjection | null> {
-	const projection = await loadWarmingCapacity(ctx, options);
+	const projection = await loadWarmingCapacity(ctx, { ...options, isForCampaignMail: true });
 	if (projection === null) return null;
 	const multiplier = await loadCampaignPaceMultiplier(ctx, {
 		organizationId: await resolveOrganizationId(ctx),

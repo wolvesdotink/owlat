@@ -40,13 +40,13 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Three days out the day-1 IP is on schedule day 4, and the four-day horizon
- * carries 200 / 700 / 700 / 1,500 recipients.
+ * carries 160 / 560 / 560 / 1,200 recipients.
  */
 const FITTING_START = MIDNIGHT + 3 * DAY_MS;
 
 /**
  * An hour from now the five-day horizon (the start is past midnight, so the
- * expiry reaches into a fifth day) carries 0 / 100 / 200 / 200 / 700 = 1,200.
+ * expiry reaches into a fifth day) carries 0 / 100 / 160 / 160 / 560 = 980.
  */
 const TIGHT_START = MIDNIGHT + HOUR_MS;
 

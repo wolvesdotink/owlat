@@ -56,9 +56,9 @@ afterEach(() => {
 
 const MINUTE_MS = 60_000;
 
-/** A day-1 IP carries 50, 100, 200, 200 and 700 on the days from today on. */
+/** Of a day-1 IP, campaigns get 50, 100, 160, 160 and 560 on the days from today on. */
 const AUDIENCE = 700;
-const SLICES = [50, 100, 200, 200, 150];
+const SLICES = [50, 100, 160, 160, 230];
 
 function capOnScheduleDay(day: number): number {
 	return Math.max(
@@ -225,7 +225,7 @@ describe('a campaign sent over several days', () => {
 		await t.run(async (ctx) => {
 			const row = (await ctx.db.query('warmingState').first())!;
 			await ctx.db.patch(row._id, {
-				ips: [{ ...row.ips[0]!, currentDay: 14, dailyCap: 5_000, sentToday: 0 }],
+				ips: [{ ...row.ips[0]!, currentDay: 14, dailyCap: 6_250, sentToday: 0 }],
 			});
 			const contact = (await ctx.db.query('contacts').first())!;
 			for (let i = 0; i < 4_800; i += 1) {
@@ -338,7 +338,7 @@ describe('the most engaged contacts of a multi-day send go first', () => {
 		const campaignId = await startAcceptedSend(t);
 		// The index order is the wrong way round: the best contacts are its last.
 		await patchContacts(t, (position) => ({
-			engagementScore: position >= 650 ? 90 : position >= 550 ? 60 : position >= 350 ? 30 : 0,
+			engagementScore: position >= 650 ? 90 : position >= 550 ? 60 : position >= 390 ? 30 : 0,
 		}));
 
 		await walkDay(t, campaignId);
@@ -348,7 +348,7 @@ describe('the most engaged contacts of a multi-day send go first', () => {
 		expect(await queuedPositions(t)).toEqual(range(550, 700));
 		await nextDay(t, campaignId, 2);
 		await walkDay(t, campaignId);
-		expect(await queuedPositions(t)).toEqual(range(350, 700));
+		expect(await queuedPositions(t)).toEqual(range(390, 700));
 
 		for (const dayIndex of [3, 4]) {
 			await nextDay(t, campaignId, dayIndex);

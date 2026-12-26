@@ -56,11 +56,11 @@ describe('pre-flight capacity gate — binding refusal', () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		expect(result.reason).toBe('exceeds_sending_capacity');
-		// 600 recipients against 0 / 100 / 200 / 200 / 700 …
+		// 600 recipients against 0 / 100 / 160 / 160 / 560 …
 		expect(result.capacityPlan).toEqual({
 			fits: false,
 			days: 5,
-			slices: [0, 100, 200, 200, 100],
+			slices: [0, 100, 160, 160, 180],
 			finishesAt: MIDNIGHT + 5 * DAY_MS,
 			covered: 600,
 			truncated: false,
@@ -125,7 +125,7 @@ describe('pre-flight capacity gate — binding refusal', () => {
 			expect(result.ok).toBe(false);
 			if (result.ok) return;
 			expect(result.reason).toBe('exceeds_sending_capacity');
-			expect(result.capacityPlan?.slices).toEqual([0, 100, 200, 200, 100]);
+			expect(result.capacityPlan?.slices).toEqual([0, 100, 160, 160, 180]);
 		});
 
 		it('measures them on a deployment with no campaign IP at all, as the sync reports it', async () => {
@@ -661,7 +661,7 @@ describe('getCampaignCapacityPlan — the UI preview', () => {
 		});
 		const audience = { kind: 'topic' as const, topicId: topicId! };
 
-		// Anchored at now, a day-1 IP projects 0 / 100 / 200 / 200 = 500 over the
+		// Anchored at now, a day-1 IP projects 0 / 100 / 160 / 160 = 420 over the
 		// four-day retention horizon, so 600 recipients do not fit.
 		const today = await t.query(api.campaigns.capacityPreflight.getCampaignCapacityPlan, {
 			audience,
@@ -669,8 +669,8 @@ describe('getCampaignCapacityPlan — the UI preview', () => {
 		});
 		expect(today.fits).toBe(false);
 
-		// Anchored three days out the same IP is on schedule day 4: 200 / 700 /
-		// 700 / 1500 = 3100. The send provably fits and must NOT be refused.
+		// Anchored three days out the same IP is on schedule day 4: 160 / 560 /
+		// 560 / 1200 = 2480. The send provably fits and must NOT be refused.
 		const later = await t.query(api.campaigns.capacityPreflight.getCampaignCapacityPlan, {
 			audience,
 			fromEmail: 'sender@verified.example.com',

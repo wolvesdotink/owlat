@@ -290,6 +290,20 @@ export interface NarrowedProvider {
 	readonly capMultiplier: number;
 }
 
+/** Bulk-pool sends recorded for an address today; 0 when the counter cannot be read. */
+export async function readBulkSentToday(
+	redis: Redis,
+	ip: string,
+	utcDate: string
+): Promise<number> {
+	try {
+		return sanitizeCount(await redis.get(warmingBulkDailyKey(ip, utcDate)));
+	} catch (err) {
+		logger.debug({ err, ip }, 'Bulk send counter read failed');
+		return 0;
+	}
+}
+
 /**
  * The providers one IP is narrowed for, for the reputation snapshot. A campaign
  * plans its days with this. A failed read reports none, which plans as if the
