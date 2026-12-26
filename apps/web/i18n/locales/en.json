@@ -12779,6 +12779,7 @@
 					"backToCampaigns": "Back to campaigns",
 					"bouncedEmpty": "No sends bounced",
 					"cancelledLine": "Cancelled before it went out",
+					"notSentYet": "Not sent yet",
 					"clickedEmpty": "No contacts have clicked links in this email yet",
 					"comparison": {
 						"clickRate": "Click rate",

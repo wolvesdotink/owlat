@@ -564,7 +564,7 @@ describe('GET /archive/:token (archiveHttp)', () => {
 
 	it('404s when the campaign is archive-enabled but not yet sent', async () => {
 		const t = setupTest();
-		// archiveQueries only returns rows with status === 'sent'.
+		// The archived page belongs to a send, and none has started.
 		const { token } = await seedArchivedCampaign(t, { status: 'scheduled' });
 
 		const res = await t.fetch(`/archive/${token}`, { method: 'GET' });
@@ -620,21 +620,25 @@ describe('GET /archive/:token (archiveHttp)', () => {
 		}
 	});
 
-	it('opens only a sent version while the campaign is sending, and none once it is off', async () => {
+	it('opens every link while the campaign is sending, and none once it is off', async () => {
 		const t = setupTest();
 		const { token } = await seedArchivedCampaign(t, { status: 'sending' });
 		await seedSentVersion(t, token, 'sent-here');
 
 		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toBeDefined();
-		expect(await archiveData(t, `/archive/${token}?v=other`)).toBeUndefined();
-		expect(await archiveData(t, `/archive/${token}`)).toBeUndefined();
+		// The report's link names no version.
+		for (const path of [`/archive/${token}`, `/archive/${token}?v=other`]) {
+			expect(await archiveData(t, path)).toMatchObject({ html: ARCHIVE_HTML });
+		}
 
 		await t.run(async (ctx) => {
 			for (const campaign of await ctx.db.query('campaigns').collect()) {
 				await ctx.db.patch(campaign._id, { archiveEnabled: false });
 			}
 		});
-		expect(await archiveData(t, `/archive/${token}?v=sent-here`)).toBeUndefined();
+		for (const path of [`/archive/${token}`, `/archive/${token}?v=sent-here`]) {
+			expect(await archiveData(t, path)).toBeUndefined();
+		}
 	});
 
 	it('404s when archive is disabled even though the campaign is sent', async () => {

@@ -8,8 +8,10 @@ import {
 	createTestEmailSendWithHistory,
 	createTestContact,
 	createTestEmailTemplate,
+	createTestSegment,
 } from './factories';
 import type { Doc, Id } from '../_generated/dataModel';
+import type { MutationCtx } from '../_generated/server';
 import type { GmailPromotion } from '../lib/validators/campaigns';
 
 vi.mock('../lib/sessionOrganization', async () => {
@@ -251,6 +253,78 @@ describe('campaign status transitions (data validation)', () => {
 	});
 });
 
+// ============ duplicate ============
+
+describe('campaigns.duplicate', () => {
+	const duplicate = async (overrides: (ctx: MutationCtx) => Promise<Record<string, unknown>>) => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) =>
+			ctx.db.insert('campaigns', createTestCampaign({ status: 'sent', ...(await overrides(ctx)) }))
+		);
+		const copyId = await t.mutation(api.campaigns.campaigns.duplicate, { campaignId });
+		return (await t.run(async (ctx) => ctx.db.get(copyId)))!;
+	};
+
+	it('keeps the archive choice, also when it is off', async () => {
+		const archive = { archiveToken: 'token', archiveHtmlContent: '<p>Sent</p>' };
+		for (const archiveEnabled of [true, false]) {
+			const copy = await duplicate(async () => ({ ...archive, archiveEnabled }));
+			expect(copy.archiveEnabled).toBe(archiveEnabled);
+			// The page itself is the original's.
+			expect(copy.archiveToken).toBeUndefined();
+			expect(copy.archiveHtmlContent).toBeUndefined();
+		}
+		// Never chosen: the copy follows the instance default when it is sent.
+		expect(await duplicate(async () => archive)).not.toHaveProperty('archiveEnabled');
+	});
+
+	it('keeps the A/B test as it was set up, without its result', async () => {
+		const abTestConfig = {
+			testType: 'subject' as const,
+			variantBSubject: 'Alt',
+			splitPercentage: 30,
+			winnerCriteria: 'open_rate' as const,
+			testDuration: 4,
+		};
+		const copy = await duplicate(async () => ({
+			isABTest: true,
+			abTestConfig,
+			abTestStatus: 'winner_selected',
+			abWinner: 'B',
+			abWinnerSelectedAt: 1_000,
+		}));
+		expect(copy).toMatchObject({ isABTest: true, abTestConfig, abTestStatus: 'pending' });
+		expect(copy.abWinner).toBeUndefined();
+		expect(copy.abWinnerSelectedAt).toBeUndefined();
+	});
+
+	it('leaves out an A/B test without a setup, which no send could finish', async () => {
+		expect(await duplicate(async () => ({ isABTest: true }))).not.toHaveProperty('isABTest');
+	});
+
+	it('goes to who is in the segment now, not to who was when the original was sent', async () => {
+		const copy = await duplicate(async (ctx) => {
+			const filters = { logic: 'AND' as const, conditions: [] };
+			const segmentId = await ctx.db.insert('segments', createTestSegment({ filters }));
+			return { audience: { kind: 'segment', segmentId, frozenFilters: filters } };
+		});
+		expect(copy.audience).toEqual({ kind: 'segment', segmentId: expect.any(String) });
+	});
+
+	it('leaves the time it goes out to be chosen again', async () => {
+		const copy = await duplicate(async () => ({
+			scheduledAt: 1_000,
+			useRecipientTimezone: true,
+			scheduledHour: 9,
+			scheduledMinute: 0,
+			sendTimeOptimization: { windowHours: 24, holdoutPercent: 10 },
+		}));
+		for (const field of ['scheduledAt', 'useRecipientTimezone', 'sendTimeOptimization']) {
+			expect(copy).not.toHaveProperty(field);
+		}
+	});
+});
+
 // ============ getWithRelations ============
 
 describe('campaigns.setArchiveEnabled', () => {
@@ -286,6 +360,29 @@ describe('campaigns.setArchiveEnabled', () => {
 			['campaign.updated', { archiveEnabled: false }],
 			['campaign.updated', { archiveEnabled: true }],
 		]);
+	});
+
+	it("opens the report's link while the campaign is still sending", async () => {
+		const t = convexTest(schema, modules);
+		const campaignId = await t.run(async (ctx) =>
+			ctx.db.insert(
+				'campaigns',
+				createTestCampaign({
+					status: 'sending',
+					archiveToken: 'token',
+					archiveHtmlContent: '<p>Sent</p>',
+				})
+			)
+		);
+		const open = () =>
+			t.query(internal.campaigns.archiveQueries.getCampaignByArchiveToken, {
+				archiveToken: 'token',
+			});
+		expect(await open()).toMatchObject({ html: '<p>Sent</p>' });
+
+		// Back to draft, where the content can still change.
+		await t.run(async (ctx) => ctx.db.patch(campaignId, { status: 'draft' }));
+		expect(await open()).toBeNull();
 	});
 
 	it('refuses a campaign that was sent without an archive', async () => {

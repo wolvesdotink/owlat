@@ -139,9 +139,10 @@ function reduce(
 	const from: AbTestMachineState = campaign.abTestStatus ?? 'none';
 
 	if (from === input.to) {
-		// Idempotent — record the attempt via audit log, no patch.
+		// Record the attempt via audit log. A test that has not started stays
+		// editable, so its new setup is stored; the other states change nothing.
 		return {
-			patch: {},
+			patch: input.to === 'pending' ? buildPatch(input) : {},
 			effects: [
 				{
 					kind: 'audit_log',
@@ -333,7 +334,8 @@ async function dispatch(
  *     a `'system:<source>'` tag.
  *
  * Duplicate (`from === to`) returns `applied: 'recorded'` with an
- * audit-log entry but no patch. Illegal transitions return
+ * audit-log entry. Only a repeated `pending` also patches: it stores the new
+ * setup of a test that has not started. Illegal transitions return
  * `{ ok: false, reason: 'illegal_edge' }` — never thrown.
  */
 export const transition = internalMutation({

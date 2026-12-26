@@ -215,10 +215,11 @@ const isSendPending = computed(
 	() => reportStatus.value === 'scheduled' || reportStatus.value === 'sending'
 );
 
-// Archive link
+// Archive link. A campaign that went back to draft or was scheduled again can
+// still carry the token of its earlier start, which opens nothing.
 const config = useRuntimeConfig();
 const archiveUrl = computed(() => {
-	if (!campaign.value?.archiveToken) return null;
+	if (!campaign.value?.archiveToken || !hasSendStarted.value) return null;
 	const siteUrl = config.public.siteUrl || window.location.origin;
 	return `${siteUrl}/archive?token=${campaign.value.archiveToken}`;
 });
