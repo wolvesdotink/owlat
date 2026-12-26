@@ -136,8 +136,10 @@ const isText = (text: string): boolean => /[^\s\u200b-\u200d\ufeff]/.test(text);
  * The colour contrast of every text in the email, and of the text shown for
  * each blocked picture, in document order. Text a reader has to unfold counts.
  */
-export function textContrasts(page: Document): { text: string; color: string; ratio: number }[] {
-	const found: { text: string; color: string; ratio: number }[] = [];
+export function textContrasts(
+	page: Document
+): { text: string; color: string; behind: string; ratio: number }[] {
+	const found: ReturnType<typeof textContrasts> = [];
 	const nodes = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
 	while (nodes.nextNode()) {
 		const node = nodes.currentNode;
@@ -149,7 +151,12 @@ export function textContrasts(page: Document): { text: string; color: string; ra
 		const ink = parseCssColor(color);
 		if (!ink) throw new Error(`Unknown text colour of ${describeElement(el)}`);
 		const behind = colorBehind(el);
-		found.push({ text, color, ratio: contrastRatio(composite(ink, behind), behind) });
+		found.push({
+			text,
+			color,
+			behind: `rgb(${behind.r}, ${behind.g}, ${behind.b})`,
+			ratio: contrastRatio(composite(ink, behind), behind),
+		});
 	}
 	return found;
 }

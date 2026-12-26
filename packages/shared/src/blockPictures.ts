@@ -26,6 +26,7 @@ export const PICTURE_FIELDS = {
 	thumbnailSrc: { storageId: 'thumbnailStorageId', mediaAssetId: 'thumbnailMediaAssetId' },
 	thumbnailUrl: { storageId: 'thumbnailStorageId', mediaAssetId: 'thumbnailMediaAssetId' },
 	iconUrl: { storageId: 'iconStorageId', mediaAssetId: 'iconMediaAssetId' },
+	darkIconUrl: { storageId: 'darkIconStorageId', mediaAssetId: 'darkIconMediaAssetId' },
 } as const satisfies Record<string, PictureIdentityKeys>;
 
 const IDENTITY_BY_FIELD: ReadonlyMap<string, PictureIdentityKeys> = new Map(

@@ -109,6 +109,23 @@ describe('renderSocialContent', () => {
 		expect(html).not.toContain('/social-icons/badge/twitter.png');
 	});
 
+	it('adds the dark mode icon next to the light one, hidden and out of sight of Outlook', () => {
+		const withDarkIcon = (darkIconUrl: string) =>
+			renderSocialContent(
+				makeContent({
+					links: [{ platform: 'github', url: 'https://example.com', enabled: true, darkIconUrl }],
+				})
+			);
+		const html = withDarkIcon('https://example.com/dark.png');
+		expect(html).toMatch(
+			/<img src="\/social-icons\/badge\/github\.png"[^>]* class="owlat-light-img"/
+		);
+		expect(html).toMatch(
+			/<!--\[if !mso\]><!--><img src="https:\/\/example\.com\/dark\.png" alt="GitHub" class="owlat-dark-img"[^>]*;display:none"[^>]*><!--<!\[endif\]-->/
+		);
+		expect(withDarkIcon('javascript:alert(1)')).toBe(withDarkIcon(''));
+	});
+
 	it('sets alt attribute to platform name on img tag', () => {
 		const html = renderSocialContent(makeContent());
 		expect(html).toContain('alt="X"');

@@ -3282,6 +3282,14 @@
 					"description": "Background of the block (CSS color).",
 					"type": "string"
 				},
+				"darkBackgroundColor": {
+					"description": "Background color of this column in dark mode",
+					"type": "string"
+				},
+				"darkTextColor": {
+					"description": "Text color in this column in dark mode",
+					"type": "string"
+				},
 				"paddingTop": {
 					"description": "Space inside the block's border, in px.",
 					"type": "number"
@@ -3473,6 +3481,18 @@
 				},
 				"iconMediaAssetId": {
 					"description": "Set by the media library for a picture picked as `iconUrl`. Leave it out for an external URL.",
+					"type": "string"
+				},
+				"darkIconUrl": {
+					"description": "Icon shown in place of the other one in dark mode",
+					"type": "string"
+				},
+				"darkIconStorageId": {
+					"description": "Set by the media library for a picture picked as `darkIconUrl`. Leave it out for an external URL.",
+					"type": "string"
+				},
+				"darkIconMediaAssetId": {
+					"description": "Set by the media library for a picture picked as `darkIconUrl`. Leave it out for an external URL.",
 					"type": "string"
 				}
 			},

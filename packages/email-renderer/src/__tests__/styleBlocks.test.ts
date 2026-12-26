@@ -193,6 +193,64 @@ describe('the dark colours of single blocks', () => {
 	});
 });
 
+describe('the dark colours of nested surfaces', () => {
+	const colors = { darkBackgroundColor: '#1e293b', darkTextColor: '#fde68a' };
+	const container = (content: object, ...items: EditorBlock[]): EditorBlock =>
+		({ id: 'c', type: 'container', content: { items, ...content } }) as unknown as EditorBlock;
+	const boxes = (block: EditorBlock) =>
+		renderEmailHtml([block]).match(/ class="[^"]*owlat-dark-(?:box|ink) [^"]*"/g);
+
+	it('share one set of rules, unless one holds the other', () => {
+		const nested = container(colors, text);
+		expect(boxes(container({}, nested, nested))).toEqual(
+			Array(2).fill(' class="owlat-dark-box owlat-dark-box-1-1e293b-fde68a"')
+		);
+		const [, two] = headStyles([container({}, nested, nested)]) as [string, string];
+		const [, one] = headStyles([container({}, nested)]) as [string, string];
+		expect(two).toBe(one);
+		const holding = container({}, container(colors, nested));
+		expect(boxes(holding)?.map((name) => name.match(/box-(\d)/)?.[1])).toEqual(['2', '1']);
+		// Outlook.com follows the last of two equal rules.
+		const [, both] = headStyles([holding]) as [string, string];
+		expect(both.indexOf('[data-ogsc] .owlat-dark-box-2-')).toBeLessThan(
+			both.indexOf('[data-ogsc] .owlat-dark-box-1-')
+		);
+	});
+
+	it('are left out for a value that is no colour', () => {
+		const value = 'red}a{color:red';
+		const invalid = container({ darkBackgroundColor: value, darkTextColor: value }, text);
+		expect(headStyles([container({}, invalid)])).toEqual(headStyles([text]));
+	});
+
+	it('come whole or not at all, and never push author CSS out', () => {
+		const many = Array.from({ length: 40 }, (_, i) =>
+			container({ ...colors, darkTextColor: `#ff00${(i + 16).toString(16)}` }, text)
+		);
+		const customCss = `.a{color:red}/*${'x'.repeat(6_000)}*/`;
+		const styles = headStyles([container({}, ...many)], { customCss });
+		expect(styles.join('').length).toBeLessThanOrEqual(GMAIL_CSS_LIMIT_CHARS);
+		expect(styles.at(-1)).toBe(customCss);
+		const written = styles[1]!.match(/\{color:#ff00..!important\}/g)!;
+		expect(written.length).toBeGreaterThan(0);
+		for (const rule of new Set(written)) {
+			expect(written.filter((other) => other === rule)).toHaveLength(2);
+		}
+	});
+});
+
+describe('the colour of a highlight', () => {
+	const colored = (textColor: string, html: string) =>
+		renderEmailHtml([{ ...text, content: { ...text.content, textColor, html } }] as EditorBlock[]);
+	const highlight = '<span style="background-color:#fef08a">new</span>';
+
+	it('is written out only where the block has a colour of its own', () => {
+		expect(colored('#b91c1c', highlight)).toContain('--owlat-ink:#b91c1c');
+		expect(colored('#333333', highlight)).not.toContain('--owlat-ink');
+		expect(colored('#b91c1c', 'new')).not.toContain('--owlat-ink');
+	});
+});
+
 describe('the outermost layout table', () => {
 	const outerTable = (options?: RenderOptions) =>
 		/<center>(<table[^>]*>)/.exec(renderEmailHtml([text], options))![1]!;

@@ -31,6 +31,12 @@ export const socialSchema: BlockAttributeSchema = {
 							type: 'image',
 							placeholder: 'Optional custom icon URL',
 						},
+						{
+							key: 'darkIconUrl',
+							label: 'Dark Mode Icon',
+							type: 'image',
+							placeholder: 'Optional icon URL for dark mode',
+						},
 					],
 					itemDefault: () => ({ platform: 'twitter', url: '', enabled: true }),
 				},

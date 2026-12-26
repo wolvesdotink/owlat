@@ -523,7 +523,33 @@ describe('contrast', () => {
 		]);
 	});
 
-	it('ignores dark-mode colours on a nested block, as the renderer does', () => {
+	it('measures the dark-mode colours of a nested container and a column', () => {
+		const white = { backgroundColor: '#ffffff' };
+		const nested = (id: string, extra: Record<string, unknown>) =>
+			block(`c-${id}`, 'container', { ...white, ...extra, items: [text(id, '<p>a</p>')] });
+		const columnStyles = [
+			{ ...white, darkBackgroundColor: '#1f1f1f' },
+			{ ...white, darkTextColor: '#eeeeee' },
+			{ backgroundImage: 'https://example.com/a.png', darkBackgroundColor: '#ffffff' },
+		];
+		const items = [
+			nested('readable', { darkBackgroundColor: '#1f1f1f' }),
+			nested('pale', { darkBackgroundColor: '#fafafa' }),
+			nested('textOnly', { darkTextColor: '#dddddd' }),
+			block('cols', 'columns', {
+				columnCount: 3,
+				columnStyles,
+				columns: columnStyles.map((_, index) => [text(`column${index}`, '<p>b</p>')]),
+			}),
+		];
+		expect(darkFindings([block('c1', 'container', { ...white, items })])).toEqual([
+			['pale', '#e4e4e7 / #fafafa'],
+			['textOnly', '#dddddd / #ffffff'],
+			['column1', '#eeeeee / #ffffff'],
+		]);
+	});
+
+	it('ignores dark-mode colours on another nested block, as the renderer does', () => {
 		expect(
 			darkFindings([
 				block('c1', 'container', {
@@ -578,6 +604,22 @@ describe('contrast', () => {
 					}),
 				],
 			}),
+			block('c4', 'container', {
+				...white,
+				items: [
+					block('c5', 'container', {
+						darkBackgroundColor: '#ffffff',
+						items: [child('inNested'), child('filledInNested', white)],
+					}),
+					block('darkCols', 'columns', {
+						columnCount: 2,
+						ratio: 'equal',
+						mobileStacking: true,
+						columnStyles: [{ darkTextColor: forced }, { ...white, darkBackgroundColor: '#ffffff' }],
+						columns: [[child('inInkColumn')], [child('inDarkColumn')]],
+					}),
+				],
+			}),
 			block('acc', 'accordion', {
 				sections: [{ id: 's1', title: 'Q', items: [child('inSection')] }],
 			}),
@@ -592,14 +634,18 @@ describe('contrast', () => {
 			'text/html'
 		);
 		const dark = find(run(doc(ADDRESS), { blocks, theme }), 'contrastDark');
+		const keepsColor = (paragraph: Element) =>
+			paragraph
+				.closest('.owlat-own-bg, .owlat-dark-box, .owlat-dark-ink')
+				?.matches(':not(.owlat-dark-box, .owlat-dark-ink)');
 		const measured = Object.fromEntries(dark.items.map((item) => [item.blockId, item.label]));
 		const expected = Object.fromEntries(
 			[...rendered.querySelectorAll('p')].map((paragraph) => [
 				paragraph.textContent,
-				`${paragraph.closest('.owlat-own-bg') ? pale : forced} / #ffffff`,
+				`${keepsColor(paragraph) ? pale : forced} / #ffffff`,
 			])
 		);
-		expect(Object.keys(expected)).toHaveLength(10);
+		expect(Object.keys(expected)).toHaveLength(14);
 		expect(measured).toEqual(expected);
 	});
 

@@ -32,9 +32,10 @@ import { cssColorOr, escapeAttr, escapeCss, sanitizeUrl } from '../../sanitize';
 import { isBrandHexColor, readableTextColor } from '@owlat/shared/brandKit';
 import { transformUrl } from '../../helpers/linkTransform';
 import { px } from '../../helpers/padding';
-import { onlyMso, openLayoutTable } from '../../outlook';
+import { notMso, onlyMso, openLayoutTable } from '../../outlook';
 import { nestedItemContentWidth } from '../../helpers/contentWidth';
 import { checkShape, isString, isNumber, isArray, isOneOf } from '../../helpers/validation';
+import { darkRulesSupport } from '../../helpers/clientSupport';
 
 const SOCIAL_ALIGNS = ['left', 'center', 'right'] as const;
 const SOCIAL_ICON_STYLES = ['filled', 'outline'] as const;
@@ -74,6 +75,8 @@ export interface SocialRenderContext {
 	fontFamily?: string;
 	textColor?: string;
 	direction?: 'ltr' | 'rtl';
+	/** Leaves out the dark mode icons. */
+	isLightOnly?: boolean;
 }
 
 /** The colour of labels and alt text: the email's text colour, or white on a dark block. */
@@ -119,9 +122,16 @@ export const renderSocialContent = (
 	const items = enabledLinks.map((link) => {
 		const name = PLATFORM_NAMES[link.platform] || link.platform;
 		const src = escapeAttr(sanitizeUrl(socialIconUrl(link, assetBaseUrl)));
+		const darkSrc = around.isLightOnly ? '' : escapeAttr(sanitizeUrl(link.darkIconUrl ?? ''));
 		const href = escapeAttr(sanitizeUrl(link.url));
-		const image = (alt: string, altStyle = '') =>
-			`<img src="${src}" alt="${alt}" width="${iconSize}" height="${iconSize}" style="display:block;border:0;outline:none;margin:0 auto;width:${iconSize}px;height:${iconSize}px${altStyle}" border="0" />`;
+		const picture = (address: string, attrs: string, style: string) =>
+			`<img src="${address}"${attrs} width="${iconSize}" height="${iconSize}" style="display:block;border:0;outline:none;margin:0 auto;width:${iconSize}px;height:${iconSize}px${style}" border="0" />`;
+		const image = (alt: string, altStyle = '') => {
+			if (!darkSrc) return picture(src, ` alt="${alt}"`, altStyle);
+			const light = picture(src, ` alt="${alt}" class="owlat-light-img"`, altStyle);
+			// Outlook on Windows ignores `display:none` on an image and would draw both.
+			return `${light}${notMso(picture(darkSrc, ` alt="${alt}" class="owlat-dark-img"`, `${altStyle};display:none`))}`;
+		};
 		const anchor = (style: string, inner: string, attrs = '') =>
 			`<a href="${href}" target="_blank" rel="noopener noreferrer"${attrs} style="${style}">${inner}</a>`;
 
@@ -215,6 +225,7 @@ export const socialModule: BlockModule<'social'> = {
 			fontFamily: ctx.theme.fontFamily,
 			textColor: ctx.theme.bodyTextColor,
 			direction: ctx.direction,
+			isLightOnly: ctx.isLightOnly,
 		});
 		if (placement === 'container' && inner) {
 			// Wrap in a padding cell so nested icons get vertical rhythm between
@@ -258,6 +269,14 @@ export const socialModule: BlockModule<'social'> = {
 					'Social icons rendered as img tags with a pixel size; a blocked image shows the network name',
 				owlatHandled: true,
 				canIEmailSlug: 'html-img',
+			},
+			{
+				feature: 'Dark mode icon',
+				description: 'Alternative icon shown in dark mode via prefers-color-scheme CSS',
+				support: darkRulesSupport,
+				canIEmailSlug: 'css-at-media-prefers-color-scheme',
+				fallback: 'Light mode icon shown in all modes',
+				owlatHandled: true,
 			},
 			{
 				feature: 'Vertical mode',
