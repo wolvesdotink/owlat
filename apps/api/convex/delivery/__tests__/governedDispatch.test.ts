@@ -712,6 +712,25 @@ describe('dispatchGovernedEmail', () => {
 			expect(calls(TAKE_SLOT)).toHaveLength(isRelayQuotaUsed ? 0 : 1);
 		});
 
+		it('holds for the quota even when the account read cannot be requested', async () => {
+			resolveLastMileRouting.mockResolvedValue({
+				kind: 'ready',
+				providerKind: 'ses',
+				route: null,
+				organizationId: 'org-1',
+				isRelayQuotaUsed: true,
+			});
+			runMutation.mockImplementation(async (ref) => {
+				if (getFunctionName(ref) === REFRESH) throw new Error('write conflict');
+				return { token: 'reentry-token', ok: true };
+			});
+			expect(await dispatchGovernedEmail(ctx, baseRequest)).toMatchObject({
+				kind: 'deferred',
+				hold: 'relay_quota_used',
+			});
+			expect(sendProviderDispatch).not.toHaveBeenCalled();
+		});
+
 		it.each([
 			{ messageType: 'campaign' as const, stream: 'campaign' },
 			{ messageType: 'transactional' as const, stream: 'transactional' },

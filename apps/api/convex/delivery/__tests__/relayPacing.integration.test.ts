@@ -272,14 +272,20 @@ describe('the limits an account reports', () => {
 		const { t, take, limits, isHeld } = setup();
 		const account = { maxPerSecond: 100, maxPer24Hours: 10, sentElsewhere: 10, readAt: NOW };
 		await limits({ account, ...entered({ maxPerSecond: 1 }) });
+		const card = async () => (await t.query(api.delivery.relayLimitSettings.list, {})).relays[0];
+		expect(await card()).toMatchObject({ readAt: NOW, isLowered: true });
 		expect(await isHeld('campaign')).toBe(true);
 		await take('transactional');
 		expect(await take('transactional')).toEqual({ kind: 'go', waitMs: 1_000 });
 		vi.setSystemTime(NOW + 25 * HOUR);
 		expect(await isHeld('campaign')).toBe(false);
 		// The card then says that the limits have to be read, not that there are none.
-		const { relays } = await t.query(api.delivery.relayLimitSettings.list, {});
-		expect(relays[0]).toMatchObject({ readAt: null, maxPerSecond: 1, maxPer24Hours: null });
+		expect(await card()).toMatchObject({
+			readAt: null,
+			isLowered: false,
+			maxPerSecond: 1,
+			maxPer24Hours: null,
+		});
 	});
 });
 

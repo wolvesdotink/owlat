@@ -15,6 +15,7 @@ const relay = {
 	isReadFromAccount: true,
 	readAt: null as number | null,
 	hasReadFailed: false,
+	isLowered: false,
 	maxPerSecond: null as number | null,
 	maxPer24Hours: null as number | null,
 	sentLast24Hours: 0,
@@ -75,8 +76,7 @@ describe('RelayLimitsCard', () => {
 	});
 
 	it('says so when an entered limit is below what the account reports', () => {
-		const lowered = { maxPerSecond: 5, entered: { maxPerSecond: 5, maxPer24Hours: null } };
-		relays = [{ ...relay, readAt: Date.now(), ...lowered }];
+		relays = [{ ...relay, readAt: Date.now(), isLowered: true }];
 		expect(text(mountCard(), 'source')).toContain('A lower limit entered here applies.');
 	});
 

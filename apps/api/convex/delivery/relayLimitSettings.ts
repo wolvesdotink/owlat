@@ -37,11 +37,16 @@ export const list = adminQuery({
 			const row = await relayLimitsRow(ctx.db, providerType);
 			const health = await providerHealthRow(ctx.db, providerType);
 			const { maxPerSecond, maxPer24Hours } = effectiveRelayLimits(row, now);
+			const account = currentAccount(row, now);
 			relays.push({
 				providerType,
 				label: entry.label,
 				isReadFromAccount: entry.reportsAccountLimits === true,
-				readAt: currentAccount(row, now)?.readAt ?? null,
+				readAt: account?.readAt ?? null,
+				/** An entered limit applies instead of what the account reports. */
+				isLowered:
+					account !== undefined &&
+					(maxPerSecond !== account.maxPerSecond || maxPer24Hours !== account.maxPer24Hours),
 				hasReadFailed: row?.readFailedAt !== undefined,
 				maxPerSecond: maxPerSecond ?? null,
 				maxPer24Hours: maxPer24Hours ?? null,

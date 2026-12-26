@@ -14,6 +14,12 @@ export interface RelayHold {
 	readonly retryAfterMs: number;
 }
 
+const warn = (message: string, providerType: string, error: unknown) =>
+	logWarn(message, {
+		providerType,
+		error: error instanceof Error ? error.message : 'unknown',
+	});
+
 /**
  * Resolves with `null` once the message may go. Pacing only saves refusals, so a
  * failure to take a slot (a write conflict under load) lets the message go as if
@@ -25,11 +31,14 @@ export async function waitForRelaySlot(
 	messageType: GovernedMessageType,
 	isQuotaUsed: boolean
 ): Promise<RelayHold | null> {
+	if (isQuotaUsed) {
+		// The hold stands without the new reading: the next try asks for it again.
+		await ctx
+			.runMutation(internal.delivery.relayPacing.refreshAccount, { providerType })
+			.catch((error) => warn('relay account read could not be requested', providerType, error));
+		return { hold: 'relay_quota_used', retryAfterMs: QUOTA_RETRY_AFTER_MS };
+	}
 	try {
-		if (isQuotaUsed) {
-			await ctx.runMutation(internal.delivery.relayPacing.refreshAccount, { providerType });
-			return { hold: 'relay_quota_used', retryAfterMs: QUOTA_RETRY_AFTER_MS };
-		}
 		const slot = await ctx.runMutation(internal.delivery.relayPacing.takeSlot, {
 			providerType,
 			stream: messageType === 'campaign' ? 'campaign' : 'transactional',
@@ -37,10 +46,7 @@ export async function waitForRelaySlot(
 		if (slot.kind === 'hold') return { hold: 'relay_throttled', retryAfterMs: slot.retryAfterMs };
 		if (slot.waitMs > 0) await new Promise((resolve) => setTimeout(resolve, slot.waitMs));
 	} catch (error) {
-		logWarn('relay slot could not be taken; sending unpaced', {
-			providerType,
-			error: error instanceof Error ? error.message : 'unknown',
-		});
+		warn('relay slot could not be taken; sending unpaced', providerType, error);
 	}
 	return null;
 }

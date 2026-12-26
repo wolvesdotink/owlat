@@ -79,11 +79,6 @@ function quotaSummary(relay: Relay): string {
 			});
 }
 
-/** An entered value below what the account reports: the numbers shown are not the account's. */
-const isLowered = (relay: Relay) =>
-	relay.readAt !== null &&
-	FIELDS.some((field) => relay.entered[field] !== null && relay.entered[field] === relay[field]);
-
 function sourceNote(relay: Relay): string {
 	const provider = relay.label;
 	if (!relay.isReadFromAccount) {
@@ -175,7 +170,7 @@ function sourceNote(relay: Relay): string {
 					data-testid="relay-limits-source"
 				>
 					{{ sourceNote(relay) }}
-					<template v-if="isLowered(relay)">
+					<template v-if="relay.isLowered && !relay.hasReadFailed">
 						{{ t('components.delivery.relayLimitsCard.source.lowered') }}
 					</template>
 				</p>

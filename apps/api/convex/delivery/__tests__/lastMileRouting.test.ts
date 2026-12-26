@@ -150,6 +150,31 @@ describe('last-mile governance boundary', () => {
 		).not.toHaveProperty('requireDkimSignature');
 	});
 
+	it.each([
+		{ usedUpRelays: ['ses'], isUsedUp: true },
+		{ usedUpRelays: ['resend'], isUsedUp: undefined },
+	])('says whether the quota of the relay is used: $usedUpRelays', async (row) => {
+		const route = { providerType: 'ses' as const, source: 'org_config' as const };
+		const plan = { route, baseRoute: route, isMtaGoverned: false, usedUpRelays: row.usedUpRelays };
+		const result = await resolveLastMileRouting(context(plan), input);
+		expect(result).toMatchObject({ kind: 'ready', providerKind: 'ses' });
+		expect(result.kind === 'ready' && result.isRelayQuotaUsed).toBe(row.isUsedUp);
+	});
+
+	it('says so too for a relay chosen only after the MTA declined', async () => {
+		vi.stubEnv('MTA_API_URL', 'https://mta.test');
+		vi.stubEnv('MTA_API_KEY', 'key');
+		resolveMtaRoutingDecision.mockResolvedValue({ kind: 'relay', reason: 'warmup_overflow' });
+		const own = { providerType: 'mta' as const, source: 'org_config' as const };
+		const relay = { providerType: 'ses' as const, source: 'deliverability_fallback' as const };
+		const plan = { route: own, baseRoute: own, isMtaGoverned: true, usedUpRelays: ['ses'] };
+		expect(await resolveLastMileRouting(context(plan, { route: relay }), input)).toMatchObject({
+			kind: 'ready',
+			providerKind: 'ses',
+			isRelayQuotaUsed: true,
+		});
+	});
+
 	it('marks a safety refusal as a hold rather than ordinary routing churn', async () => {
 		expect(
 			await resolveLastMileRouting(
