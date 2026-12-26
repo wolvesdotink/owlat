@@ -58,7 +58,7 @@ const form = reactive({
 	defaultLanguage: 'en',
 	supportedLanguages: [] as string[],
 	/** `null` follows the brand kit. */
-	lightOnly: null as boolean | null,
+	isLightOnly: null as boolean | null,
 });
 
 // Translations keyed by language code (only the fields this page edits)
@@ -114,7 +114,7 @@ const { hasChanges, markClean } = useEditorDirtyTracking({
 		form.defaultLanguage = t.defaultLanguage || 'en';
 		persistedDefaultLanguage.value = t.defaultLanguage || 'en';
 		form.supportedLanguages = [...(t.supportedLanguages || [])];
-		form.lightOnly = t.lightOnly ?? null;
+		form.isLightOnly = t.isLightOnly ?? null;
 
 		const overlays = readTranslationOverlays(t.translations);
 		storedTranslationsUnreadable.value = overlays === null;
@@ -186,7 +186,7 @@ const handleSave = async (): Promise<boolean> => {
 				defaultLanguage: form.defaultLanguage,
 				supportedLanguages: form.supportedLanguages,
 				translations: buildTranslationsJson(),
-				lightOnly: form.lightOnly,
+				isLightOnly: form.isLightOnly,
 			},
 			base: {
 				content: row.content,
@@ -197,7 +197,7 @@ const handleSave = async (): Promise<boolean> => {
 			renderOptions: {
 				organization: renderSettings.value,
 				variableType: 'personalization',
-				lightOnly: form.lightOnly ?? undefined,
+				isLightOnly: form.isLightOnly ?? undefined,
 			},
 			update: (payload) => updateTemplate({ templateId: templateId.value, ...payload }),
 			setDefaultLanguage: (payload) =>
@@ -373,7 +373,7 @@ const handleBack = () => {
 					/>
 
 					<UiCard>
-						<EmailLightOnlySelect v-model="form.lightOnly" />
+						<EmailLightOnlySelect v-model="form.isLightOnly" />
 					</UiCard>
 
 					<EmailTranslationsCard

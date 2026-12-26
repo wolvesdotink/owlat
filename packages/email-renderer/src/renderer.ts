@@ -87,14 +87,14 @@ const assetBase = (url: string | undefined): string => {
 
 export const createContext = (options: RenderOptions = {}): RenderContext => {
 	const theme = withEmailColors({ ...DEFAULT_THEME, ...options.theme });
-	const lightOnly = options.lightOnly ?? theme.lightOnly ?? false;
-	const darkMode = !lightOnly && (options.darkMode ?? false);
+	const isLightOnly = options.isLightOnly ?? theme.isLightOnly ?? false;
+	const darkMode = !isLightOnly && (options.darkMode ?? false);
 	const variableType = options.variableType ?? 'personalization';
 
 	return {
 		theme,
 		darkMode,
-		lightOnly,
+		isLightOnly,
 		variableType,
 		variableClass:
 			variableType === 'personalization' ? 'personalization-variable' : 'data-variable',
@@ -324,7 +324,7 @@ export const renderEmailHtml = (input: EditorBlock[], options?: RenderOptions): 
 	}
 
 	// The marks are for the dark link colour alone.
-	let html = wrapDocument(ctx.lightOnly ? bodyContent : markLinks(bodyContent), ctx);
+	let html = wrapDocument(ctx.isLightOnly ? bodyContent : markLinks(bodyContent), ctx);
 
 	// CSS inlining pass: inline computed styles onto elements for Gmail/Yahoo compatibility
 	const shouldInline = options?.inlineCss !== false; // default: true

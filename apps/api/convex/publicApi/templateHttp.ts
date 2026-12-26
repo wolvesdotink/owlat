@@ -139,7 +139,7 @@ export type PreparedContent =
 	  }
 	| { ok: false; response: Response };
 
-type ContentBody = Pick<TransactionalEmailInput, 'blocks' | 'defaultLanguage' | 'lightOnly'> & {
+type ContentBody = Pick<TransactionalEmailInput, 'blocks' | 'defaultLanguage' | 'isLightOnly'> & {
 	previewText?: string | null;
 	translations?: Record<
 		string,
@@ -177,7 +177,7 @@ export function prepareContent(
 			variableType,
 			language: defaultLanguage,
 			previewText: body.previewText ?? undefined,
-			lightOnly: body.lightOnly ?? undefined,
+			isLightOnly: body.isLightOnly ?? undefined,
 		},
 		theme
 	);

@@ -124,7 +124,7 @@ export const renderEmail = createAuthenticatedHandler(
 			content: stored.content!,
 			subject: stored.subject!,
 			previewText: stored.previewText,
-			lightOnly: body.lightOnly ?? undefined,
+			isLightOnly: body.isLightOnly ?? undefined,
 			translations: stored.translations,
 			supportedLanguages: languages,
 			defaultLanguage: prepared.defaultLanguage,

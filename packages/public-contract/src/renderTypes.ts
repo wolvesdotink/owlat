@@ -46,9 +46,9 @@ export interface RenderRequest {
 	darkMode?: boolean;
 	/**
 	 * `true` renders without dark-mode styles, `false` with them; left out or
-	 * `null`, as the brand kit's `lightOnly` says.
+	 * `null`, as the brand kit's `isLightOnly` says.
 	 */
-	lightOnly?: boolean | null;
+	isLightOnly?: boolean | null;
 }
 
 /** The error a send would answer with, as its error body carries it. */

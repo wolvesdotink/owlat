@@ -53,7 +53,7 @@ function mountOptions(
 			optionalVariables: props.optionalVariables ?? [],
 			isRecipientCapExempt: props.isRecipientCapExempt ?? false,
 			showUnsubscribe: false,
-			lightOnly: null,
+			isLightOnly: null,
 		},
 		global: {
 			plugins: [createTestI18n()],

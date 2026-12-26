@@ -34,7 +34,7 @@ const text = (id: string, html: string, savedBlockId?: string): EditorBlock =>
 	}) as unknown as EditorBlock;
 
 const renderOptions: SharedRenderOptions = {
-	lightOnly: undefined,
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: {
 		theme: { primaryColor: '#000', fontFamily: 'Arial', backgroundColor: '#fff' },

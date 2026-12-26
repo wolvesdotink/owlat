@@ -81,7 +81,7 @@ function toTemplate(row: Doc<'emailTemplates'>): Template {
 		...toSummary(row),
 		blocks: blocksOf(row.content),
 		translations,
-		lightOnly: row.lightOnly ?? null,
+		isLightOnly: row.isLightOnly ?? null,
 	};
 }
 
@@ -126,7 +126,7 @@ const editableFieldsValidator = v.object({
 	translations: v.string(),
 	defaultLanguage: v.string(),
 	/** Left out, the stored choice stays. */
-	lightOnly: v.optional(v.union(v.boolean(), v.null())),
+	isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 });
 
 type EditableFields = Infer<typeof editableFieldsValidator>;

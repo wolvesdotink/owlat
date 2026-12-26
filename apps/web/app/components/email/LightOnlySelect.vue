@@ -9,7 +9,7 @@ import {
 	type LightOnlyOption,
 } from '~/utils/lightOnlyOption';
 
-const lightOnly = defineModel<boolean | null>({ required: true });
+const isLightOnly = defineModel<boolean | null>({ required: true });
 
 const { t } = useI18n();
 const { emailTheme } = useEmailTheme();
@@ -17,16 +17,16 @@ const { emailTheme } = useEmailTheme();
 const KEY = 'components.email.lightOnlySelect';
 
 const choice = computed<LightOnlyOption | null>({
-	get: () => lightOnlyOption(lightOnly.value),
+	get: () => lightOnlyOption(isLightOnly.value),
 	set: (option) => {
-		lightOnly.value = option === null ? null : LIGHT_ONLY_BY_OPTION[option];
+		isLightOnly.value = option === null ? null : LIGHT_ONLY_BY_OPTION[option];
 	},
 });
 
 const options = computed<{ value: LightOnlyOption; label: string }[]>(() => [
 	{
 		value: 'brandKit',
-		label: t(`${KEY}.${emailTheme.value.lightOnly ? 'brandKitLight' : 'brandKitDark'}`),
+		label: t(`${KEY}.${emailTheme.value.isLightOnly ? 'brandKitLight' : 'brandKitDark'}`),
 	},
 	{ value: 'light', label: t(`${KEY}.light`) },
 	{ value: 'dark', label: t(`${KEY}.dark`) },

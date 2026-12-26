@@ -56,7 +56,7 @@ const TEMPLATE: Template = {
 			blocks: { intro: { html: '<p>Hallo {{firstName}}</p>' } },
 		},
 	},
-	lightOnly: null,
+	isLightOnly: null,
 };
 
 const PUBLISHED: Template = {
@@ -72,7 +72,7 @@ const TEMPLATE_BODY: TemplateInput = {
 	blocks: TEMPLATE.blocks,
 	translations: TEMPLATE.translations,
 	defaultLanguage: 'en',
-	lightOnly: null,
+	isLightOnly: null,
 };
 
 const LINKED_BLOCK = {
@@ -120,7 +120,7 @@ const EMAIL: TransactionalEmail = {
 	dataVariablesSchema: { firstName: 'string' },
 	dataVariableExamples: { firstName: 'Ada' },
 	showUnsubscribe: false,
-	lightOnly: null,
+	isLightOnly: null,
 };
 
 const CAMPAIGN: Campaign = {

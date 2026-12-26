@@ -112,7 +112,7 @@ export interface StoredBrandKit {
 	buttonRadius?: number;
 	buttonPaddingX?: number;
 	buttonPaddingY?: number;
-	lightOnly?: boolean;
+	isLightOnly?: boolean;
 	logoMediaAssetId?: string;
 	logoDarkMediaAssetId?: string;
 	footerCompanyName?: string;
@@ -137,7 +137,7 @@ export interface BrandKitDesign {
 	buttonPaddingY: number;
 	baseWidth: number;
 	/** Send emails without dark styles, unless an email chooses otherwise. */
-	lightOnly: boolean;
+	isLightOnly: boolean;
 	footerCompanyName: string;
 	footerAddress: string;
 	footerSocialLinks: BrandSocialLink[];
@@ -162,7 +162,7 @@ export const DEFAULT_BRAND_KIT_DESIGN: BrandKitDesign = {
 	buttonPaddingX: 24,
 	buttonPaddingY: 12,
 	baseWidth: DEFAULT_EMAIL_THEME.baseWidth,
-	lightOnly: false,
+	isLightOnly: false,
 	footerCompanyName: '',
 	footerAddress: '',
 	footerSocialLinks: [],
@@ -190,7 +190,7 @@ export function resolveBrandKitDesign(
 		buttonRadius: kit?.buttonRadius ?? d.buttonRadius,
 		buttonPaddingX: kit?.buttonPaddingX ?? d.buttonPaddingX,
 		buttonPaddingY: kit?.buttonPaddingY ?? d.buttonPaddingY,
-		lightOnly: kit?.lightOnly ?? d.lightOnly,
+		isLightOnly: kit?.isLightOnly ?? d.isLightOnly,
 		footerCompanyName: kit?.footerCompanyName ?? '',
 		footerAddress: kit?.footerAddress ?? '',
 		footerSocialLinks: kit?.footerSocialLinks ?? [],
@@ -290,7 +290,7 @@ export function brandKitEmailTheme(design: BrandKitDesign): EmailTheme {
 		bodyTextColor: design.textColor,
 		linkColor: design.linkColor,
 		blockDefaults: brandBlockStyles(design),
-		...(design.lightOnly ? { lightOnly: true } : {}),
+		...(design.isLightOnly ? { isLightOnly: true } : {}),
 		...(fontUrls.length > 0 ? { fontUrls } : {}),
 	};
 }

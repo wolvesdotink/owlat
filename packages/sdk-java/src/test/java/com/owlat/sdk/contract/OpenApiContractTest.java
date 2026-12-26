@@ -319,7 +319,7 @@ class OpenApiContractTest {
                         .dataVariablesSchema(Map.of("orderNumber", "string"))
                         .dataVariables(primitiveRecord())
                         .darkMode(true)
-                        .lightOnly(false)
+                        .isLightOnly(false)
                         .build()),
                 type(RenderResult.class), false));
         calls.put("getLimits", new Call(
@@ -365,7 +365,7 @@ class OpenApiContractTest {
                 .translations(Map.of("de", new TemplateTranslation("Der Frühling ist da", "Neues",
                         Map.of("b-heading", new TranslatedBlockText("<p>Hallo</p>", "Los", "Bild")))))
                 .defaultLanguage("en")
-                .lightOnly(true)
+                .isLightOnly(true)
                 .build();
     }
 
@@ -392,13 +392,13 @@ class OpenApiContractTest {
     @Test
     void aLightOnlyChoiceOfNullIsSentAndOneNotMadeIsLeftOut() {
         JsonNode cleared = JsonMapper.instance().valueToTree(
-                TemplateInput.builder("Spring newsletter").lightOnly(null).build());
-        assertTrue(cleared.get("lightOnly").isNull());
+                TemplateInput.builder("Spring newsletter").isLightOnly(null).build());
+        assertTrue(cleared.get("isLightOnly").isNull());
         JsonNode leftOut = JsonMapper.instance().valueToTree(TemplateInput.builder("Spring newsletter").build());
-        assertFalse(leftOut.has("lightOnly"));
+        assertFalse(leftOut.has("isLightOnly"));
         JsonNode email = JsonMapper.instance().valueToTree(
-                TransactionalEmailInput.builder("Welcome").lightOnly(null).build());
-        assertTrue(email.get("lightOnly").isNull());
+                TransactionalEmailInput.builder("Welcome").isLightOnly(null).build());
+        assertTrue(email.get("isLightOnly").isNull());
     }
 
     private static List<Map<String, Object>> textBlocks(String id) {
@@ -423,7 +423,7 @@ class OpenApiContractTest {
                 .dataVariableExamples(Map.of("orderNumber", "A-1001"))
                 .defaultLanguage("en")
                 .showUnsubscribe(false)
-                .lightOnly(true)
+                .isLightOnly(true)
                 .build();
     }
 
@@ -442,7 +442,7 @@ class OpenApiContractTest {
                 .buttonPaddingX(24)
                 .buttonPaddingY(12)
                 .baseWidth(600)
-                .lightOnly(true)
+                .isLightOnly(true)
                 .footerCompanyName("Example Shop GmbH")
                 .footerAddress("1 Example Street\n12345 Example City")
                 .footerSocialLinks(List.of(new BrandKitSocialLink("github", "https://github.com/example")))

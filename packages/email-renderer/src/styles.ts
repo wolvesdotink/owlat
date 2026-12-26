@@ -382,7 +382,7 @@ export const buildStyleBlocks = (ctx: RenderContext): string => {
 			? `${mobileQuery(ctx)}{\n${rejectedResponsive.join('\n')}\n}`
 			: '',
 		getDarkModeStyles(ctx),
-		ctx.lightOnly ? LIGHT_ONLY_STYLES : getDarkModeMediaQuery(ctx),
+		ctx.isLightOnly ? LIGHT_ONLY_STYLES : getDarkModeMediaQuery(ctx),
 		...darkColorRules,
 		getAnimationStyles(),
 	];

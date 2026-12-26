@@ -39,8 +39,8 @@ export const renderRequestSchema = requestBody({
 	blocks: transactionalEmailInputShape.blocks,
 	translations: transactionalEmailInputShape.translations,
 	defaultLanguage: transactionalEmailInputShape.defaultLanguage,
-	lightOnly: z
-		.boolean({ error: 'lightOnly must be a boolean or null' })
+	isLightOnly: z
+		.boolean({ error: 'isLightOnly must be a boolean or null' })
 		.nullish()
 		.meta({
 			description: `${lightOnlyDescription} Left out is null.`,

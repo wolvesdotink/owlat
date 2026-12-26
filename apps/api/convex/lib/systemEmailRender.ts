@@ -310,7 +310,7 @@ export function renderSystemEmail(content: SystemEmailContent): { html: string; 
 					variableType: 'personalization',
 					language: content.lang,
 					previewText: undefined,
-					lightOnly: undefined,
+					isLightOnly: undefined,
 				},
 				// No image in these mails needs the web app's origin.
 				{ theme: SYSTEM_THEME, assetBaseUrl: undefined },

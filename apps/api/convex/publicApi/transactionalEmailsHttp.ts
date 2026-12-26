@@ -86,7 +86,7 @@ type PreparedWrite =
 				dataVariablesSchema: Record<string, 'string' | 'number' | 'boolean' | 'date' | 'array'>;
 				dataVariableExamples?: TransactionalEmail['dataVariableExamples'];
 				showUnsubscribe: boolean;
-				lightOnly?: boolean | null;
+				isLightOnly?: boolean | null;
 			};
 			issues: TransactionalEmailWriteResult['issues'];
 	  }
@@ -127,7 +127,7 @@ async function prepareWrite(ctx: ActionCtx, body: TransactionalEmailInput): Prom
 				dataVariableExamples: { ...body.dataVariableExamples },
 			}),
 			showUnsubscribe: body.showUnsubscribe ?? false,
-			...(body.lightOnly !== undefined && { lightOnly: body.lightOnly }),
+			...(body.isLightOnly !== undefined && { isLightOnly: body.isLightOnly }),
 		},
 		issues: content.issues,
 	};

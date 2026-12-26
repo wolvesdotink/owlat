@@ -126,8 +126,8 @@ async function fromIdentity(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
  */
 export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 	const opened = await openMailDraftBody(draft);
-	const lightOnly = (await loadEmailTheme(ctx))?.lightOnly === true;
-	const rendered = renderOutgoingBodies(opened, { lightOnly });
+	const isLightOnly = (await loadEmailTheme(ctx))?.isLightOnly === true;
+	const rendered = renderOutgoingBodies(opened, { isLightOnly });
 	const original = draft.inReplyToMessageId ? await ctx.db.get(draft.inReplyToMessageId) : null;
 	const sealInputs = await loadSealInputs(ctx, draft.fromAddress, [
 		...draft.toAddresses,
@@ -136,7 +136,7 @@ export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 	]);
 	return {
 		rendered,
-		lightOnly,
+		isLightOnly,
 		original,
 		threading: threadingHeaders(original),
 		sealing: sealOutcomeOf(decideSeal(sealInputs)),
@@ -145,11 +145,11 @@ export async function sendInputs(ctx: QueryCtx, draft: Doc<'mailDrafts'>) {
 
 /** The part of a send's inputs that dispatch reads again later, as the approval binds it. */
 export function approvedSendOf(
-	inputs: Pick<Awaited<ReturnType<typeof sendInputs>>, 'threading' | 'lightOnly' | 'sealing'>
+	inputs: Pick<Awaited<ReturnType<typeof sendInputs>>, 'threading' | 'isLightOnly' | 'sealing'>
 ): MailApprovedSend {
 	return {
 		...inputs.threading,
-		lightOnly: inputs.lightOnly,
+		isLightOnly: inputs.isLightOnly,
 		sealing: inputs.sealing.isSealed
 			? { isSealed: true, keysDigest: inputs.sealing.keysDigest }
 			: { isSealed: false },

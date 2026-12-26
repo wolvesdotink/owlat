@@ -93,7 +93,7 @@ export function useBuilderPreview({
 		if (previewMode.value !== 'edit') regenerate();
 	});
 	// A co-editor can change these while this preview is open.
-	watch([previewText, language, () => theme.value.lightOnly], () => {
+	watch([previewText, language, () => theme.value.isLightOnly], () => {
 		if (previewMode.value !== 'edit') regenerateHtml();
 	});
 

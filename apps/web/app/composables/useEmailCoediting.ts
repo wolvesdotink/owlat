@@ -69,7 +69,7 @@ type CoeditFieldName =
 	| 'plainTextOverride'
 	| 'attachments'
 	| 'showUnsubscribe'
-	| 'lightOnly';
+	| 'isLightOnly';
 
 /** How long local edits gather before they are sent. */
 const SEND_DELAY_MS = 250;
@@ -137,7 +137,7 @@ function isSessionFieldValue(name: string, value: unknown): boolean {
 			return Array.isArray(value);
 		case 'showUnsubscribe':
 			return typeof value === 'boolean';
-		case 'lightOnly':
+		case 'isLightOnly':
 			return value === null || typeof value === 'boolean';
 		default:
 			return true;

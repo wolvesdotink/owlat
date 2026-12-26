@@ -5,7 +5,7 @@ import { renderDraftBodies } from '@owlat/email-renderer';
 import { createTestI18n } from '~/__tests__/i18n';
 
 const ORIGIN = 'https://mail.example.com';
-const SETTINGS = { assetBaseUrl: ORIGIN, lightOnly: false };
+const SETTINGS = { assetBaseUrl: ORIGIN, isLightOnly: false };
 
 // The panes carry catalog KEYS, not copy — the component resolves them.
 const { t } = createTestI18n().global;
@@ -58,7 +58,7 @@ describe('buildSentPreview', () => {
 });
 
 describe('buildSentPreview with a light-only brand kit', () => {
-	const settings = { ...SETTINGS, lightOnly: true };
+	const settings = { ...SETTINGS, isLightOnly: true };
 
 	it('shows a design the same in a dark client', () => {
 		const design = {

@@ -45,7 +45,7 @@ export type RenderablePublishableEmail = {
 	 */
 	previewText?: string;
 	/** Without dark-mode styles, or with them; absent, as the brand kit says. */
-	lightOnly?: boolean;
+	isLightOnly?: boolean;
 	translations?: string;
 	supportedLanguages?: string[];
 	defaultLanguage?: string;
@@ -127,7 +127,7 @@ export function renderPublishableEmail(
 			variableType,
 			language: row.defaultLanguage,
 			previewText: row.previewText,
-			lightOnly: row.lightOnly,
+			isLightOnly: row.isLightOnly,
 		},
 		theme
 	);
@@ -164,7 +164,7 @@ export function renderPublishableEmail(
 								// A language without its own preview text keeps the default's; the
 								// settings page stores an empty field as '', so that counts as none.
 								previewText: langTranslation.previewText || row.previewText,
-								lightOnly: row.lightOnly,
+								isLightOnly: row.isLightOnly,
 							},
 							theme
 						)

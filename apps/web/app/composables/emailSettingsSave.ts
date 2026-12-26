@@ -43,7 +43,7 @@ export interface EmailSettingsUpdatePayload {
 	supportedLanguages: string[];
 	translations: string;
 	/** Light only or with dark styles; `null` follows the brand kit. */
-	lightOnly: boolean | null;
+	isLightOnly: boolean | null;
 }
 
 /** The server row the save is built on (frozen when the save starts). */

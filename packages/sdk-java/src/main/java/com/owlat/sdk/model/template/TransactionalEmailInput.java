@@ -17,7 +17,7 @@ import java.util.Map;
  * {@code en}, no unsubscribe link). Fields the API does not carry (sender,
  * attachments, the text/plain override) keep their value, and so do the
  * example values when {@link Builder#dataVariableExamples} is left
- * {@code null} and the light-only choice when {@link Builder#lightOnly} is not
+ * {@code null} and the light-only choice when {@link Builder#isLightOnly} is not
  * called.
  */
 public class TransactionalEmailInput {
@@ -37,7 +37,7 @@ public class TransactionalEmailInput {
     private final Map<String, Object> dataVariableExamples;
     private final String defaultLanguage;
     private final Boolean showUnsubscribe;
-    private final JsonNode lightOnly;
+    private final JsonNode isLightOnly;
 
     private TransactionalEmailInput(Builder builder) {
         this.slug = builder.slug;
@@ -49,7 +49,7 @@ public class TransactionalEmailInput {
         this.dataVariableExamples = builder.dataVariableExamples;
         this.defaultLanguage = builder.defaultLanguage;
         this.showUnsubscribe = builder.showUnsubscribe;
-        this.lightOnly = builder.lightOnly;
+        this.isLightOnly = builder.isLightOnly;
     }
 
     /** Required on create; on an upsert, the slug in the path when given. */
@@ -99,13 +99,13 @@ public class TransactionalEmailInput {
     /** {@code null} when left out, and when it follows the brand kit. */
     @JsonIgnore
     public Boolean getLightOnly() {
-        return lightOnly == null || lightOnly.isNull() ? null : lightOnly.booleanValue();
+        return isLightOnly == null || isLightOnly.isNull() ? null : isLightOnly.booleanValue();
     }
 
     /** A JSON null, unlike a Java one, is written: it makes the email follow the brand kit. */
-    @JsonProperty("lightOnly")
+    @JsonProperty("isLightOnly")
     private JsonNode lightOnlyJson() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     public static Builder builder(String name) {
@@ -122,7 +122,7 @@ public class TransactionalEmailInput {
         private Map<String, Object> dataVariableExamples;
         private String defaultLanguage;
         private Boolean showUnsubscribe;
-        private JsonNode lightOnly;
+        private JsonNode isLightOnly;
 
         private Builder(String name) {
             this.name = name;
@@ -180,8 +180,8 @@ public class TransactionalEmailInput {
          * {@code true} sends it without dark-mode styles, {@code false} with them, {@code null} as the
          * brand kit says. Not called, the stored choice stays.
          */
-        public Builder lightOnly(Boolean lightOnly) {
-            this.lightOnly = lightOnly == null ? NullNode.getInstance() : BooleanNode.valueOf(lightOnly);
+        public Builder isLightOnly(Boolean isLightOnly) {
+            this.isLightOnly = isLightOnly == null ? NullNode.getInstance() : BooleanNode.valueOf(isLightOnly);
             return this;
         }
 

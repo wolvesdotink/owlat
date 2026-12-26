@@ -5,7 +5,7 @@ import { ref } from 'vue';
 import LightOnlySelect from '../LightOnlySelect.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
-const emailTheme = ref<{ lightOnly?: boolean }>({});
+const emailTheme = ref<{ isLightOnly?: boolean }>({});
 
 const selectStub = {
 	props: ['modelValue', 'label', 'options'],
@@ -49,7 +49,7 @@ describe('LightOnlySelect', () => {
 	it('says what the brand kit does right now', async () => {
 		const wrapper = mountSelect(null);
 		expect(wrapper.get('li').text()).toBe('Same as the brand kit (with dark styles)');
-		emailTheme.value = { lightOnly: true };
+		emailTheme.value = { isLightOnly: true };
 		await wrapper.vm.$nextTick();
 		expect(wrapper.get('li').text()).toBe('Same as the brand kit (light only)');
 	});

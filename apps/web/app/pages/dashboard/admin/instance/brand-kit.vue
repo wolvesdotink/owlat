@@ -60,7 +60,7 @@ function designFields(source: BrandKitFields): BrandKitFields {
 		buttonPaddingX: source.buttonPaddingX,
 		buttonPaddingY: source.buttonPaddingY,
 		baseWidth: source.baseWidth,
-		lightOnly: source.lightOnly,
+		isLightOnly: source.isLightOnly,
 		footerCompanyName: source.footerCompanyName,
 		footerAddress: source.footerAddress,
 		footerSocialLinks: source.footerSocialLinks.map((link) => ({ ...link })),
@@ -347,18 +347,18 @@ const buttonFields = [
 						</h2>
 						<div class="flex items-center justify-between gap-4">
 							<p class="text-sm font-medium text-text-primary">
-								{{ t('dashboard.admin.instance.brandKit.darkMode.lightOnly') }}
+								{{ t('dashboard.admin.instance.brandKit.darkMode.isLightOnly') }}
 							</p>
 							<div class="flex items-center gap-3">
 								<SettingsResetToDefault
-									:changed="isFieldChanged('lightOnly')"
-									:label="t('dashboard.admin.instance.brandKit.darkMode.lightOnly')"
+									:changed="isFieldChanged('isLightOnly')"
+									:label="t('dashboard.admin.instance.brandKit.darkMode.isLightOnly')"
 									:disabled="isSaving"
-									@reset="resetField('lightOnly')"
+									@reset="resetField('isLightOnly')"
 								/>
 								<UiSwitch
-									v-model="form.lightOnly"
-									:label="t('dashboard.admin.instance.brandKit.darkMode.lightOnly')"
+									v-model="form.isLightOnly"
+									:label="t('dashboard.admin.instance.brandKit.darkMode.isLightOnly')"
 									:disabled="isSaving"
 									data-testid="brand-kit-light-only"
 								/>

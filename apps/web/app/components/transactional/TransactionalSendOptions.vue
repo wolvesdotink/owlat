@@ -30,7 +30,7 @@ const props = defineProps<{
 }>();
 
 const showUnsubscribe = defineModel<boolean>('showUnsubscribe', { required: true });
-const lightOnly = defineModel<boolean | null>('lightOnly', { required: true });
+const isLightOnly = defineModel<boolean | null>('isLightOnly', { required: true });
 
 const { t } = useI18n();
 const { isAdmin: canManage } = usePermissions();
@@ -82,7 +82,7 @@ async function toggleExempt(isExempt: boolean) {
 		</div>
 
 		<div class="mt-3 rounded-lg shadow-surface-1 bg-bg-elevated px-10 py-5">
-			<EmailLightOnlySelect v-model="lightOnly" />
+			<EmailLightOnlySelect v-model="isLightOnly" />
 		</div>
 
 		<section

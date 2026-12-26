@@ -208,7 +208,7 @@ async function renderAndDeliver(
 				variableType: 'personalization',
 				language: locale,
 				previewText: undefined,
-				lightOnly: undefined,
+				isLightOnly: undefined,
 			},
 			organizationRenderSettings(undefined),
 			{ title: subject }

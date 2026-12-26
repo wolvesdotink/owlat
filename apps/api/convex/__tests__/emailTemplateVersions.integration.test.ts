@@ -537,7 +537,7 @@ describe('latest send', () => {
 		const t = convexTest(schema, modules);
 		const templateId = await seedTemplate(t);
 		await send(t, templateId);
-		await t.run(async (ctx) => ctx.db.patch(templateId, { lightOnly: true }));
+		await t.run(async (ctx) => ctx.db.patch(templateId, { isLightOnly: true }));
 		const latest = () => t.query(api.emailTemplates.versions.latestSend, { templateId });
 		expect((await latest())?.unchanged).toBe(false);
 		await send(t, templateId);
@@ -545,7 +545,7 @@ describe('latest send', () => {
 		const snapshot = await t.query(api.emailTemplates.versions.get, {
 			versionId: (await latest())!.version._id,
 		});
-		expect(snapshot.lightOnly).toBe(true);
+		expect(snapshot.isLightOnly).toBe(true);
 	});
 
 	it('is null once retention evicted the send snapshot', async () => {

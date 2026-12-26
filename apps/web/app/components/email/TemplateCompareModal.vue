@@ -25,7 +25,7 @@ export interface CompareSide {
 	/** Compared only when both sides carry it. */
 	previewText?: string;
 	/** The choice this side was or would be sent with; `null` follows the brand kit. */
-	lightOnly: boolean | null;
+	isLightOnly: boolean | null;
 }
 
 const props = defineProps<{
@@ -53,13 +53,13 @@ const diff = computed(() => {
 			blocks: props.before.blocks,
 			subject: props.before.subject,
 			previewText: props.before.previewText,
-			lightOnly: props.before.lightOnly,
+			isLightOnly: props.before.isLightOnly,
 		},
 		{
 			blocks: props.after.blocks,
 			subject: props.after.subject,
 			previewText: props.after.previewText,
-			lightOnly: props.after.lightOnly,
+			isLightOnly: props.after.isLightOnly,
 		}
 	);
 });
@@ -79,7 +79,7 @@ const panes = computed(() => {
 			variableType: 'personalization',
 			language: props.language,
 			previewText: side.previewText,
-			lightOnly: side.lightOnly ?? undefined,
+			isLightOnly: side.isLightOnly ?? undefined,
 			diffOutlines: outlines,
 		});
 	return [
@@ -160,7 +160,7 @@ const partsLabel = (parts: { copy: boolean; links: boolean; other: boolean }, mo
 
 /** A changed setting's value on one side, in words. */
 const metaLabel = (change: MetaChange, side: 'before' | 'after') => {
-	if (change.field === 'lightOnly') {
+	if (change.field === 'isLightOnly') {
 		return t(`components.email.lightOnlySelect.${lightOnlyOption(change[side])}`);
 	}
 	return change[side] || t(`${KEY}.empty`);

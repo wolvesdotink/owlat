@@ -65,8 +65,8 @@ export const templateTables = {
 		subject: v.string(),
 		previewText: v.optional(v.string()), // Preview text shown in inbox
 		// Whether the email goes out without dark-mode styles. Absent: as the
-		// brand kit says (`instanceSettings.brandKit.lightOnly`).
-		lightOnly: v.optional(v.boolean()),
+		// brand kit says (`instanceSettings.brandKit.isLightOnly`).
+		isLightOnly: v.optional(v.boolean()),
 		content: v.string(), // JSON string for editor state
 		htmlContent: v.optional(v.string()), // Rendered HTML for sending
 		// text/plain alternative shipped beside `htmlContent` (RFC 2046 §5.1.4).
@@ -166,7 +166,7 @@ export const templateTables = {
 		name: v.string(),
 		subject: v.string(),
 		previewText: v.optional(v.string()),
-		lightOnly: v.optional(v.boolean()),
+		isLightOnly: v.optional(v.boolean()),
 		// Schema version for `content` (EditorBlock[]), copied from the template.
 		contentBlockVersion: v.optional(v.number()),
 		// UTF-8 byte length of `content`, so the history panel can show a size
@@ -228,7 +228,7 @@ export const templateTables = {
 		slug: v.string(), // Unique identifier, used for API identification
 		subject: v.string(),
 		previewText: v.optional(v.string()), // Preview text shown in inbox, as on `emailTemplates`
-		lightOnly: v.optional(v.boolean()), // Without dark-mode styles, as on `emailTemplates`
+		isLightOnly: v.optional(v.boolean()), // Without dark-mode styles, as on `emailTemplates`
 		content: v.string(), // JSON string for editor state
 		htmlContent: v.optional(v.string()), // Rendered HTML for sending
 		// text/plain alternative + author override, exactly as on `emailTemplates`.

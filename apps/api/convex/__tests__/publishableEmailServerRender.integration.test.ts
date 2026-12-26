@@ -46,25 +46,25 @@ const seedTemplate = (t: TestConvex<typeof schema>, overrides: Record<string, un
 const hasDarkStyles = (html: string | undefined) => html!.includes('prefers-color-scheme');
 
 describe('light-only emails', () => {
-	const kit = (t: TestConvex<typeof schema>, lightOnly: boolean) =>
+	const kit = (t: TestConvex<typeof schema>, isLightOnly: boolean) =>
 		t.run((ctx) =>
-			ctx.db.insert('instanceSettings', { brandKit: { lightOnly }, createdAt: 1, updatedAt: 1 })
+			ctx.db.insert('instanceSettings', { brandKit: { isLightOnly }, createdAt: 1, updatedAt: 1 })
 		);
 
 	it('follow the brand kit until the email chooses, and again once it stops', async () => {
 		const t = convexTest(schema, modules);
 		await kit(t, true);
 		const templateId = await seedTemplate(t);
-		const saved = async (args: { subject?: string; lightOnly?: boolean | null }) => {
+		const saved = async (args: { subject?: string; isLightOnly?: boolean | null }) => {
 			await t.mutation(api.emailTemplates.emails.update, { templateId, ...args });
 			return (await t.run((ctx) => ctx.db.get(templateId)))!;
 		};
 		expect(hasDarkStyles((await saved({ subject: 'Hello' })).htmlContent)).toBe(false);
-		expect(hasDarkStyles((await saved({ lightOnly: false })).htmlContent)).toBe(true);
+		expect(hasDarkStyles((await saved({ isLightOnly: false })).htmlContent)).toBe(true);
 		// Another edit keeps the choice.
 		expect(hasDarkStyles((await saved({ subject: 'Hi' })).htmlContent)).toBe(true);
-		const followed = await saved({ lightOnly: null });
-		expect('lightOnly' in followed).toBe(false);
+		const followed = await saved({ isLightOnly: null });
+		expect('isLightOnly' in followed).toBe(false);
 		expect(hasDarkStyles(followed.htmlContent)).toBe(false);
 	});
 
@@ -76,7 +76,7 @@ describe('light-only emails', () => {
 				createTestTransactionalEmail({
 					status: 'draft',
 					content: blocksJson('<p>Stored body</p>'),
-					lightOnly: true,
+					isLightOnly: true,
 					defaultLanguage: 'en',
 					supportedLanguages: ['en'],
 				})

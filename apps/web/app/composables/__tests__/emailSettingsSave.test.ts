@@ -16,7 +16,7 @@ import { EMAIL_RENDERER_VERSION } from '@owlat/email-renderer/version';
  */
 
 const renderOptions: SharedRenderOptions = {
-	lightOnly: undefined,
+	isLightOnly: undefined,
 	variableType: 'personalization',
 	organization: { theme: undefined, assetBaseUrl: undefined },
 };
@@ -40,7 +40,7 @@ const payload = (
 	defaultLanguage: 'en',
 	supportedLanguages: ['en', 'de'],
 	translations: JSON.stringify({ de: DE }),
-	lightOnly: null,
+	isLightOnly: null,
 	...overrides,
 });
 
@@ -88,14 +88,14 @@ describe('emailSettingsSave', () => {
 
 	it('stores the light-only choice with the HTML rendered from it', async () => {
 		const { update, run } = save({
-			updatePayload: payload({ lightOnly: true }),
-			renderOptions: { ...renderOptions, lightOnly: true },
+			updatePayload: payload({ isLightOnly: true }),
+			renderOptions: { ...renderOptions, isLightOnly: true },
 		});
 
 		await run();
 
 		const [write] = update.mock.calls[0]!;
-		expect(write).toMatchObject({ lightOnly: true });
+		expect(write).toMatchObject({ isLightOnly: true });
 		expect(htmlTranslationsOf(write)['de']!.htmlContent).toContain('content="light only"');
 	});
 

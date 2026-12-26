@@ -72,7 +72,7 @@ export interface EmailTheme {
 	 * Send emails without dark styles and tell clients that they are light only.
 	 * An email's own setting wins over it.
 	 */
-	lightOnly?: boolean;
+	isLightOnly?: boolean;
 	/** Base content width in px (min: 400, max: 800). Affects layout, columns, and VML. */
 	baseWidth?: number;
 	/**

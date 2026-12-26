@@ -31,12 +31,12 @@ export function threadingHeaders(
 /**
  * The HTML and text bodies a draft goes out with: its blocks in full
  * mode, its HTML otherwise, and its own text/plain override when it has one.
- * The social block's icons load from the web app's public origin, and `lightOnly`
+ * The social block's icons load from the web app's public origin, and `isLightOnly`
  * is the brand kit's setting, which a design follows.
  */
 export function renderOutgoingBodies(
 	draft: DraftBodySource,
-	options: Pick<RenderDraftBodiesOptions, 'lightOnly' | 'onBlockParseError'>
+	options: Pick<RenderDraftBodiesOptions, 'isLightOnly' | 'onBlockParseError'>
 ): DraftBodies {
 	return renderDraftBodies(draft, { assetBaseUrl: getOptional('SITE_URL'), ...options });
 }

@@ -92,7 +92,7 @@ const plainTextOverride = ref('');
 const previewText = ref('');
 
 // Light only or with dark styles; `null` follows the brand kit.
-const lightOnly = ref<boolean | null>(null);
+const isLightOnly = ref<boolean | null>(null);
 
 // Email editor bridge — owns the handler set, the load→dirty→save loop, and the
 // media-picker / test-email plumbing. The transactional editor adds attachments
@@ -126,10 +126,10 @@ const {
 } = useEmailEditorBridge({
 	source: email,
 	revision: (row) => row.contentRevision ?? 0,
-	extraWatch: [attachments, showUnsubscribe, plainTextOverride, previewText, lightOnly],
+	extraWatch: [attachments, showUnsubscribe, plainTextOverride, previewText, isLightOnly],
 	coedit: {
 		target: () => ({ type: 'transactionalEmail', id: emailId.value }),
-		fields: { attachments, showUnsubscribe, plainTextOverride, previewText, lightOnly },
+		fields: { attachments, showUnsubscribe, plainTextOverride, previewText, isLightOnly },
 	},
 	canKeepDraft: sameDefaultLanguage,
 	initialize: (e, ctx) => {
@@ -138,7 +138,7 @@ const {
 		showUnsubscribe.value = e.showUnsubscribe ?? false;
 		plainTextOverride.value = e.plainTextOverride ?? '';
 		previewText.value = e.previewText ?? '';
-		lightOnly.value = e.lightOnly ?? null;
+		isLightOnly.value = e.isLightOnly ?? null;
 		ctx.blocks.value = parseStoredBlocks(e.content);
 		// Initialize attachments
 		try {
@@ -158,7 +158,7 @@ const {
 			attachments: JSON.stringify(attachments.value),
 			showUnsubscribe: showUnsubscribe.value,
 			previewText: previewText.value,
-			lightOnly: lightOnly.value,
+			isLightOnly: isLightOnly.value,
 		};
 		return await publishableEmailSave({
 			draft: {
@@ -177,7 +177,7 @@ const {
 			renderOptions: {
 				organization: renderSettings.value,
 				variableType: 'data',
-				lightOnly: lightOnly.value ?? undefined,
+				isLightOnly: isLightOnly.value ?? undefined,
 			},
 			commit: async (payload) =>
 				(await commitEmail({ id, ...payload, ...surfaceFields, coeditVersion: base.coeditVersion }))
@@ -193,7 +193,7 @@ const generateHtml = async (): Promise<string> => {
 		organization: renderSettings.value,
 		language: email.value?.defaultLanguage,
 		previewText: email.value?.previewText,
-		lightOnly: email.value?.lightOnly,
+		isLightOnly: email.value?.isLightOnly,
 	});
 };
 
@@ -230,7 +230,7 @@ const handleTogglePublish = async () => {
 				{
 					variableType: 'data',
 					organization: renderSettings.value,
-					lightOnly: email.value.lightOnly,
+					isLightOnly: email.value.isLightOnly,
 				}
 			);
 			const htmlTranslations = JSON.stringify(translationsObject);
@@ -329,7 +329,7 @@ const handleTranslations = () => {
 						blockTypes: ['text', 'image', 'button', 'divider', 'spacer', 'columns'],
 						hideSubject: false,
 						// The theme the server renders this email with, and the brand kit.
-						theme: emailThemeWithChoice(emailTheme, lightOnly),
+						theme: emailThemeWithChoice(emailTheme, isLightOnly),
 						assetBaseUrl: renderSettings.assetBaseUrl,
 						brand,
 					}"
@@ -390,7 +390,7 @@ const handleTranslations = () => {
 						</div>
 						<TransactionalSendOptions
 							v-model:show-unsubscribe="showUnsubscribe"
-							v-model:light-only="lightOnly"
+							v-model:is-light-only="isLightOnly"
 							:email-id="emailId"
 							:variables="dataVariables"
 							:optional-variables="email?.optionalDataVariables ?? []"
@@ -439,7 +439,7 @@ const handleTranslations = () => {
 			v-model:open="showTestEmailModal"
 			:blocks="blocks"
 			:preview-text="previewText"
-			:light-only="lightOnly"
+			:is-light-only="isLightOnly"
 			:plain-text-override="plainTextOverride"
 			:variable-values="testVariableValues"
 			:subject="subject"

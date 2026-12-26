@@ -31,7 +31,7 @@ const defaultTheme: Required<EmailTheme> = {
 	darkModeBackgroundColor: '#121212',
 	darkModeTextColor: '#e4e4e7',
 	darkModeLinkColor: '#93c5fd',
-	lightOnly: false,
+	isLightOnly: false,
 	baseWidth: 600,
 	fontUrls: [],
 };

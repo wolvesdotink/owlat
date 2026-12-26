@@ -120,7 +120,7 @@ export const languageCode = (message: string) =>
 	z.string({ error: message }).regex(LANGUAGE_CODE_PATTERN, { error: message });
 
 export const lightOnlyDescription =
-	"true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's lightOnly says.";
+	"true: the email goes out without dark-mode styles. false: with them. null: as the brand kit's isLightOnly says.";
 
 /** The fields transactional emails and marketing templates write alike. */
 export const templateContentShape = {
@@ -135,8 +135,8 @@ export const templateContentShape = {
 		.optional(),
 	blocks: blocksInputSchema,
 	defaultLanguage: languageCode('defaultLanguage must be a language code such as en').optional(),
-	lightOnly: z
-		.boolean({ error: 'lightOnly must be a boolean or null' })
+	isLightOnly: z
+		.boolean({ error: 'isLightOnly must be a boolean or null' })
 		.nullish()
 		.meta({
 			description: `${lightOnlyDescription} Left out, the stored choice stays.`,
@@ -228,7 +228,7 @@ export const transactionalEmailSchema = z.strictObject({
 		description: dataVariableExamplesDescription,
 	}),
 	showUnsubscribe: z.boolean(),
-	lightOnly: z.boolean().nullable().meta({ description: lightOnlyDescription }),
+	isLightOnly: z.boolean().nullable().meta({ description: lightOnlyDescription }),
 });
 
 export const contentIssueSchema = z.strictObject({

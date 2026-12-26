@@ -94,7 +94,7 @@ const preview = computed(() => {
 		},
 		{
 			assetBaseUrl: renderSettings.value.assetBaseUrl,
-			lightOnly: emailTheme.value.lightOnly === true,
+			isLightOnly: emailTheme.value.isLightOnly === true,
 		},
 		(contentId) => urls?.get(contentId)
 	);

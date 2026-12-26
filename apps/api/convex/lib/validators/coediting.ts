@@ -40,7 +40,7 @@ export const coeditFieldValidator = v.union(
 	v.literal('plainTextOverride'),
 	v.literal('attachments'),
 	v.literal('showUnsubscribe'),
-	v.literal('lightOnly'),
+	v.literal('isLightOnly'),
 	v.literal('previewText')
 );
 

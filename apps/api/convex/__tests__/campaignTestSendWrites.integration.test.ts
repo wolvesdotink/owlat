@@ -352,7 +352,7 @@ describe('sendTestEmailFromTemplate renders what a send delivers', () => {
 					content: JSON.stringify([textBlock('b1', '<p>Saved text</p>')]),
 					previewText: 'Preview for {{firstName}}',
 					defaultLanguage: 'ar',
-					lightOnly: true,
+					isLightOnly: true,
 				})
 			);
 		});

@@ -73,7 +73,7 @@ export const templateSchema = z.strictObject({
 	translations: z
 		.record(z.string(), templateTranslationSchema)
 		.meta({ description: 'The other languages, keyed by language code.' }),
-	lightOnly: z.boolean().nullable().meta({ description: lightOnlyDescription }),
+	isLightOnly: z.boolean().nullable().meta({ description: lightOnlyDescription }),
 });
 
 const previewText = z

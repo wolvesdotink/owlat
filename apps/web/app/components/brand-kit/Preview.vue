@@ -102,7 +102,7 @@ const html = computed(() =>
 				variableType: 'personalization',
 				language: undefined,
 				previewText: undefined,
-				lightOnly: undefined,
+				isLightOnly: undefined,
 			},
 			{
 				theme: brandKitEmailTheme(fullDesign.value),

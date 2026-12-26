@@ -22,7 +22,7 @@ public class Template {
     private final String updatedAt;
     private final List<Map<String, Object>> blocks;
     private final Map<String, TemplateTranslation> translations;
-    private final Boolean lightOnly;
+    private final Boolean isLightOnly;
 
     /** A template without a light-only choice, as releases before it answered. */
     public Template(
@@ -60,7 +60,7 @@ public class Template {
             @JsonProperty("updatedAt") String updatedAt,
             @JsonProperty("blocks") List<Map<String, Object>> blocks,
             @JsonProperty("translations") Map<String, TemplateTranslation> translations,
-            @JsonProperty("lightOnly") Boolean lightOnly) {
+            @JsonProperty("isLightOnly") Boolean isLightOnly) {
         this.id = id;
         this.name = name;
         this.type = type;
@@ -75,7 +75,7 @@ public class Template {
         this.updatedAt = updatedAt;
         this.blocks = blocks;
         this.translations = translations;
-        this.lightOnly = lightOnly;
+        this.isLightOnly = isLightOnly;
     }
 
     public String getId() {
@@ -145,10 +145,11 @@ public class Template {
 
     /**
      * {@code true} goes out without dark-mode styles, {@code false} with them. {@code null} follows
-     * the brand kit's {@code lightOnly}.
+     * the brand kit's {@code isLightOnly}.
      */
+    @JsonProperty("isLightOnly")
     public Boolean getLightOnly() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     /** This template's editable fields, to write back changed or unchanged. */
@@ -159,7 +160,7 @@ public class Template {
                 .blocks(blocks)
                 .translations(translations)
                 .defaultLanguage(defaultLanguage)
-                .lightOnly(lightOnly)
+                .isLightOnly(isLightOnly)
                 .build();
     }
 }

@@ -6,7 +6,7 @@ import type { RenderContext } from '../../../types';
 const createCtx = (overrides?: Partial<RenderContext>): RenderContext => ({
 	theme: { primaryColor: '#c4785a', fontFamily: 'Arial, sans-serif', backgroundColor: '#ffffff' },
 	darkMode: false,
-	lightOnly: false,
+	isLightOnly: false,
 	variableType: 'personalization',
 	variableClass: 'personalization-variable',
 	baseWidth: 600,

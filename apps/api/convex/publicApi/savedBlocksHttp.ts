@@ -61,7 +61,7 @@ async function prepareWrite(
 			variableType: 'personalization',
 			language: undefined,
 			previewText: undefined,
-			lightOnly: undefined,
+			isLightOnly: undefined,
 		},
 		await loadThemeInAction(ctx)
 	);

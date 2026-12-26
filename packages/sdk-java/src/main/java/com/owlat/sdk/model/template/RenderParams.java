@@ -1,5 +1,6 @@
 package com.owlat.sdk.model.template;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +20,7 @@ public class RenderParams {
     private final Map<String, String> dataVariablesSchema;
     private final Map<String, Object> dataVariables;
     private final Boolean darkMode;
-    private final Boolean lightOnly;
+    private final Boolean isLightOnly;
 
     private RenderParams(Builder builder) {
         this.kind = builder.kind;
@@ -32,7 +33,7 @@ public class RenderParams {
         this.dataVariablesSchema = builder.dataVariablesSchema;
         this.dataVariables = builder.dataVariables;
         this.darkMode = builder.darkMode;
-        this.lightOnly = builder.lightOnly;
+        this.isLightOnly = builder.isLightOnly;
     }
 
     /** {@code transactional} (the default) or {@code template}. */
@@ -76,8 +77,9 @@ public class RenderParams {
         return darkMode;
     }
 
+    @JsonProperty("isLightOnly")
     public Boolean getLightOnly() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     /** Render these blocks, as the editor stores them. */
@@ -96,7 +98,7 @@ public class RenderParams {
         private Map<String, String> dataVariablesSchema;
         private Map<String, Object> dataVariables;
         private Boolean darkMode;
-        private Boolean lightOnly;
+        private Boolean isLightOnly;
 
         private Builder(List<Map<String, Object>> blocks) {
             this.blocks = blocks;
@@ -164,8 +166,8 @@ public class RenderParams {
         }
 
         /** Renders without dark-mode styles, or with them. Left out, as the brand kit says. */
-        public Builder lightOnly(boolean lightOnly) {
-            this.lightOnly = lightOnly;
+        public Builder isLightOnly(boolean isLightOnly) {
+            this.isLightOnly = isLightOnly;
             return this;
         }
 

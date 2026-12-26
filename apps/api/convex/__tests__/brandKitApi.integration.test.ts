@@ -203,7 +203,7 @@ describe('PUT /api/v1/brand-kit', () => {
 		const res = await request(t, key, 'PUT', {
 			headingFontFamily: "'Montserrat', Arial, sans-serif",
 			footerAddress: '  2 Example Road\n12345 Example City  ',
-			lightOnly: true,
+			isLightOnly: true,
 		});
 		await expectContractSuccess('updateBrandKit', res);
 		const { data } = await res.json();
@@ -215,7 +215,7 @@ describe('PUT /api/v1/brand-kit', () => {
 			swatches: ['#f59e0b'],
 			headingFontFamily: "'Montserrat', Arial, sans-serif",
 			footerAddress: '2 Example Road\n12345 Example City',
-			lightOnly: true,
+			isLightOnly: true,
 		});
 		expect(dashboard.logos.light?.mediaAssetId).toBe(logo);
 		expect(data).toEqual({

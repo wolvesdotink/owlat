@@ -4458,7 +4458,7 @@
 					"previewText": "dem Vorschautext",
 					"subject": "dem Betreff",
 					"unsubscribe": "der Abmelde-Einstellung",
-					"lightOnly": "der Dunkelmodus-Einstellung"
+					"isLightOnly": "der Dunkelmodus-Einstellung"
 				},
 				"inHistory": "Deine Version ist auch im Versionsverlauf gespeichert.",
 				"restore": "Meine zurückholen",
@@ -4554,7 +4554,7 @@
 				"meta": {
 					"previewText": "Vorschautext",
 					"subject": "Betreff",
-					"lightOnly": "Dunkelmodus"
+					"isLightOnly": "Dunkelmodus"
 				},
 				"parts": {
 					"copy": "Text",
@@ -10145,7 +10145,7 @@
 					},
 					"darkMode": {
 						"title": "Dunkelmodus",
-						"lightOnly": "E-Mails nur hell verschicken",
+						"isLightOnly": "E-Mails nur hell verschicken",
 						"help": "E-Mails gehen dann ohne dunkle Farben raus und bitten E-Mail-Programme, ihre Farben zu lassen. Manche Programme dunkeln E-Mails trotzdem ab, zum Beispiel Gmail auf dem iPhone und Outlook unter Windows.",
 						"scope": "Jede E-Mail kann in ihren Einstellungen etwas anderes festlegen. Eine schon gespeicherte E-Mail übernimmt eine Änderung hier, wenn du sie das nächste Mal speicherst oder veröffentlichst."
 					},

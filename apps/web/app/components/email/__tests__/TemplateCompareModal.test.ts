@@ -13,7 +13,7 @@ import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 const renders: Array<{
 	ids: string[];
 	outlines: Record<string, string> | undefined;
-	lightOnly: boolean | undefined;
+	isLightOnly: boolean | undefined;
 }> = [];
 
 const modalStub = {
@@ -30,13 +30,13 @@ const BEFORE = {
 	label: 'Saved',
 	detail: 'Yesterday',
 	subject: 'Spring is here',
-	lightOnly: null,
+	isLightOnly: null,
 	blocks: [text('t1', '<p>Hello there</p>'), button('b1', 'Shop', 'https://example.com/a')],
 };
 const AFTER = {
 	label: 'In the editor now',
 	subject: 'Spring is finally here',
-	lightOnly: null,
+	isLightOnly: null,
 	blocks: [
 		text('t1', '<p>Hello world</p>'),
 		button('b1', 'Shop', 'https://example.com/b'),
@@ -68,12 +68,12 @@ beforeEach(() => {
 	vi.stubGlobal('useEmailHtmlRendering', () => ({
 		renderBlocksToHtml: (
 			blocks: Array<{ id: string }>,
-			options: { diffOutlines?: Record<string, string>; lightOnly?: boolean }
+			options: { diffOutlines?: Record<string, string>; isLightOnly?: boolean }
 		) => {
 			renders.push({
 				ids: blocks.map((block) => block.id),
 				outlines: options.diffOutlines,
-				lightOnly: options.lightOnly,
+				isLightOnly: options.isLightOnly,
 			});
 			return `<p>${blocks.length} blocks</p>`;
 		},
@@ -111,8 +111,8 @@ describe('TemplateCompareModal', () => {
 	});
 
 	it('renders each side with its own dark mode choice and names a change of it', () => {
-		const text = mountModal({ after: { ...BEFORE, label: 'Now', lightOnly: true } }).text();
-		expect(renders.map((render) => render.lightOnly)).toEqual([undefined, true]);
+		const text = mountModal({ after: { ...BEFORE, label: 'Now', isLightOnly: true } }).text();
+		expect(renders.map((render) => render.isLightOnly)).toEqual([undefined, true]);
 		expect(text).toContain('Same as the brand kit → Light only');
 	});
 

@@ -31,7 +31,7 @@ export interface SentPreviewSettings {
 	/** The address this instance is reached at, which stands for the server's SITE_URL. */
 	assetBaseUrl: string | undefined;
 	/** The brand kit's light-only setting; a design follows it. */
-	lightOnly: boolean;
+	isLightOnly: boolean;
 }
 
 /**

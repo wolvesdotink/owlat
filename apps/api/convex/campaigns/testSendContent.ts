@@ -44,7 +44,7 @@ export const renderEditorTest = internalQuery({
 		subject: v.string(),
 		previewText: v.optional(v.string()),
 		// Omitted, the stored choice of the email; null follows the brand kit.
-		lightOnly: v.optional(v.union(v.boolean(), v.null())),
+		isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 		plainTextOverride: v.optional(v.string()),
 	},
 	handler: async (ctx, args): Promise<EditorTestContent> => {
@@ -70,7 +70,8 @@ export const renderEditorTest = internalQuery({
 				content: content ?? args.content,
 				subject: subject ?? args.subject,
 				previewText: previewText ?? row?.previewText,
-				lightOnly: args.lightOnly !== undefined ? (args.lightOnly ?? undefined) : row?.lightOnly,
+				isLightOnly:
+					args.isLightOnly !== undefined ? (args.isLightOnly ?? undefined) : row?.isLightOnly,
 				defaultLanguage: row?.defaultLanguage,
 				plainTextOverride,
 			},

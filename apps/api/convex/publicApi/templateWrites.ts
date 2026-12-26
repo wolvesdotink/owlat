@@ -176,7 +176,7 @@ export async function editStoredBlocks(
 			variableType,
 			language: row.defaultLanguage,
 			previewText: row.previewText,
-			lightOnly: row.lightOnly,
+			isLightOnly: row.isLightOnly,
 		},
 		await loadEmailTheme(ctx)
 	);

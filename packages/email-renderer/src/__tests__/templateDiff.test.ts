@@ -292,10 +292,10 @@ describe('diffTemplateVersions', () => {
 		const blocks = [text('t1', '<p>Same</p>')];
 		const compare = (before?: boolean | null, after?: boolean | null) =>
 			diff(blocks, blocks, {
-				before: { ...(before === undefined ? {} : { lightOnly: before }) },
-				after: { ...(after === undefined ? {} : { lightOnly: after }) },
+				before: before === undefined ? {} : { isLightOnly: before },
+				after: after === undefined ? {} : { isLightOnly: after },
 			}).meta;
-		expect(compare(null, true)).toEqual([{ field: 'lightOnly', before: null, after: true }]);
+		expect(compare(null, true)).toEqual([{ field: 'isLightOnly', before: null, after: true }]);
 		expect(compare(true, true)).toEqual([]);
 		expect(compare(undefined, true)).toEqual([]);
 	});

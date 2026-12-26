@@ -1,5 +1,6 @@
 package com.owlat.sdk.model.brandkit;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
@@ -20,7 +21,7 @@ public class BrandKitInput {
     private final Double buttonPaddingX;
     private final Double buttonPaddingY;
     private final Double baseWidth;
-    private final Boolean lightOnly;
+    private final Boolean isLightOnly;
     private final String footerCompanyName;
     private final String footerAddress;
     private final List<BrandKitSocialLink> footerSocialLinks;
@@ -38,7 +39,7 @@ public class BrandKitInput {
         this.buttonPaddingX = builder.buttonPaddingX;
         this.buttonPaddingY = builder.buttonPaddingY;
         this.baseWidth = builder.baseWidth;
-        this.lightOnly = builder.lightOnly;
+        this.isLightOnly = builder.isLightOnly;
         this.footerCompanyName = builder.footerCompanyName;
         this.footerAddress = builder.footerAddress;
         this.footerSocialLinks = builder.footerSocialLinks;
@@ -92,8 +93,9 @@ public class BrandKitInput {
         return baseWidth;
     }
 
+    @JsonProperty("isLightOnly")
     public Boolean getLightOnly() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     public String getFooterCompanyName() {
@@ -125,7 +127,7 @@ public class BrandKitInput {
         private Double buttonPaddingX;
         private Double buttonPaddingY;
         private Double baseWidth;
-        private Boolean lightOnly;
+        private Boolean isLightOnly;
         private String footerCompanyName;
         private String footerAddress;
         private List<BrandKitSocialLink> footerSocialLinks;
@@ -203,8 +205,8 @@ public class BrandKitInput {
         }
 
         /** Whether emails go out without dark-mode styles, unless an email chooses otherwise. */
-        public Builder lightOnly(boolean lightOnly) {
-            this.lightOnly = lightOnly;
+        public Builder isLightOnly(boolean isLightOnly) {
+            this.isLightOnly = isLightOnly;
             return this;
         }
 

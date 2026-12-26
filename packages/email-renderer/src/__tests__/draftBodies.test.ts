@@ -10,7 +10,7 @@ const renderDraftBodies = (
 	draft: DraftBodySource,
 	options: Partial<RenderDraftBodiesOptions> = {}
 ) =>
-	renderBodies(draft, { assetBaseUrl: 'https://mail.example.com', lightOnly: false, ...options });
+	renderBodies(draft, { assetBaseUrl: 'https://mail.example.com', isLightOnly: false, ...options });
 
 /**
  * The shared derivation behind BOTH the outbound dispatch action and the
@@ -81,10 +81,10 @@ describe('renderDraftBodies', () => {
 			]),
 		};
 		expect(renderDraftBodies(design).html).toContain('prefers-color-scheme');
-		const light = renderDraftBodies(design, { lightOnly: true }).html;
+		const light = renderDraftBodies(design, { isLightOnly: true }).html;
 		expect(light).toContain('<meta name="color-scheme" content="light only">');
 		expect(light).not.toContain('prefers-color-scheme');
-		expect(renderDraftBodies(simpleDraft, { lightOnly: true })).toEqual(
+		expect(renderDraftBodies(simpleDraft, { isLightOnly: true })).toEqual(
 			renderDraftBodies(simpleDraft)
 		);
 	});

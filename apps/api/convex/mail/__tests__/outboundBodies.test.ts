@@ -19,7 +19,7 @@ describe('renderOutgoingBodies', () => {
 					},
 				]),
 			},
-			{ lightOnly: false }
+			{ isLightOnly: false }
 		);
 		expect(html).toContain('src="https://mail.example.com/social-icons/badge/github.png"');
 	});

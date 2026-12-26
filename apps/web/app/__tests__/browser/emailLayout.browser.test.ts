@@ -630,7 +630,7 @@ describe('a light-only email in dark mode', () => {
 						blocks,
 						client,
 						DESKTOP_WIDTH,
-						{ lightOnly: true },
+						{ isLightOnly: true },
 						{ colorScheme }
 					);
 					return { page: getComputedStyle(page.body).backgroundColor, texts: textContrasts(page) };

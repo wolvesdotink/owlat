@@ -88,7 +88,7 @@ describe('a light-only email', () => {
 		for (const trace of ['prefers-color-scheme', 'data-ogsc', 'logo-dark.png', '#1e1b4b']) {
 			expect(dark).toContain(trace);
 		}
-		const light = render({ lightOnly: true });
+		const light = render({ isLightOnly: true });
 		expect(light).toContain('<meta name="color-scheme" content="light only">');
 		expect(light).toContain('<meta name="supported-color-schemes" content="light only">');
 		expect(light).toContain('color-scheme:light only');
@@ -106,12 +106,12 @@ describe('a light-only email', () => {
 			fontFamily: 'Arial, sans-serif',
 			backgroundColor: '#ffffff',
 		};
-		const lightTheme = { ...theme, lightOnly: true };
-		expect(render({ theme: lightTheme })).toBe(render({ theme, lightOnly: true }));
-		expect(render({ theme: lightTheme, lightOnly: false })).toBe(render({ theme }));
+		const lightTheme = { ...theme, isLightOnly: true };
+		expect(render({ theme: lightTheme })).toBe(render({ theme, isLightOnly: true }));
+		expect(render({ theme: lightTheme, isLightOnly: false })).toBe(render({ theme }));
 	});
 
 	it('stays light in a dark preview', () => {
-		expect(render({ lightOnly: true, darkMode: true })).toBe(render({ lightOnly: true }));
+		expect(render({ isLightOnly: true, darkMode: true })).toBe(render({ isLightOnly: true }));
 	});
 });

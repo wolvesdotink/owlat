@@ -29,7 +29,7 @@ public class BrandKit {
     private final List<BrandKitSocialLink> footerSocialLinks;
     private final BrandKitLogo logo;
     private final BrandKitLogo logoDark;
-    private final boolean lightOnly;
+    private final boolean isLightOnly;
 
     /** A kit without the light-only setting, as releases before it answered. */
     public BrandKit(
@@ -76,7 +76,7 @@ public class BrandKit {
             @JsonProperty("footerSocialLinks") List<BrandKitSocialLink> footerSocialLinks,
             @JsonProperty("logo") BrandKitLogo logo,
             @JsonProperty("logoDark") BrandKitLogo logoDark,
-            @JsonProperty("lightOnly") boolean lightOnly) {
+            @JsonProperty("isLightOnly") boolean isLightOnly) {
         this.configured = configured;
         this.primaryColor = primaryColor;
         this.secondaryColor = secondaryColor;
@@ -95,7 +95,7 @@ public class BrandKit {
         this.footerSocialLinks = footerSocialLinks;
         this.logo = logo;
         this.logoDark = logoDark;
-        this.lightOnly = lightOnly;
+        this.isLightOnly = isLightOnly;
     }
 
     /** False until the kit is saved once, in the dashboard or through the API. */
@@ -165,9 +165,9 @@ public class BrandKit {
     }
 
     /** Whether emails go out without dark-mode styles, unless an email chooses otherwise. */
-    @JsonProperty("lightOnly")
+    @JsonProperty("isLightOnly")
     public boolean isLightOnly() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     /** The company name above the postal address in the footer. */

@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * The editable fields of a marketing template. A write replaces all of them: a field left out takes
- * its default, except {@link Builder#lightOnly}, which then keeps its value.
+ * its default, except {@link Builder#isLightOnly}, which then keeps its value.
  */
 public class TemplateInput {
 
@@ -20,7 +20,7 @@ public class TemplateInput {
     private final List<Map<String, Object>> blocks;
     private final Map<String, TemplateTranslation> translations;
     private final String defaultLanguage;
-    private final JsonNode lightOnly;
+    private final JsonNode isLightOnly;
 
     private TemplateInput(Builder builder) {
         this.name = builder.name;
@@ -29,7 +29,7 @@ public class TemplateInput {
         this.blocks = builder.blocks;
         this.translations = builder.translations;
         this.defaultLanguage = builder.defaultLanguage;
-        this.lightOnly = builder.lightOnly;
+        this.isLightOnly = builder.isLightOnly;
     }
 
     public String getName() {
@@ -59,13 +59,13 @@ public class TemplateInput {
     /** {@code null} when left out, and when it follows the brand kit. */
     @JsonIgnore
     public Boolean getLightOnly() {
-        return lightOnly == null || lightOnly.isNull() ? null : lightOnly.booleanValue();
+        return isLightOnly == null || isLightOnly.isNull() ? null : isLightOnly.booleanValue();
     }
 
     /** A JSON null, unlike a Java one, is written: it makes the email follow the brand kit. */
-    @JsonProperty("lightOnly")
+    @JsonProperty("isLightOnly")
     private JsonNode lightOnlyJson() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     public static Builder builder(String name) {
@@ -79,7 +79,7 @@ public class TemplateInput {
         private List<Map<String, Object>> blocks = List.of();
         private Map<String, TemplateTranslation> translations;
         private String defaultLanguage;
-        private JsonNode lightOnly;
+        private JsonNode isLightOnly;
 
         private Builder(String name) {
             this.name = name;
@@ -119,8 +119,8 @@ public class TemplateInput {
          * {@code true} sends it without dark-mode styles, {@code false} with them, {@code null} as the
          * brand kit says. Not called, the stored choice stays.
          */
-        public Builder lightOnly(Boolean lightOnly) {
-            this.lightOnly = lightOnly == null ? NullNode.getInstance() : BooleanNode.valueOf(lightOnly);
+        public Builder isLightOnly(Boolean isLightOnly) {
+            this.isLightOnly = isLightOnly == null ? NullNode.getInstance() : BooleanNode.valueOf(isLightOnly);
             return this;
         }
 

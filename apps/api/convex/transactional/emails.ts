@@ -209,7 +209,7 @@ export const update = transactionalMutation({
 		subject: v.optional(v.string()),
 		previewText: v.optional(v.string()),
 		// Whether it goes out without dark-mode styles; null follows the brand kit.
-		lightOnly: v.optional(v.union(v.boolean(), v.null())),
+		isLightOnly: v.optional(v.union(v.boolean(), v.null())),
 		content: v.optional(v.string()),
 		// Accepted for older clients and ignored: the server renders the HTML
 		// from the stored blocks (lib/publishableEmail.ts buildEditablePatch).

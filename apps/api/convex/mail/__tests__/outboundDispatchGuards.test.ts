@@ -318,7 +318,7 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 		const mta = fakeMta();
 		await t.run((ctx) =>
 			ctx.db.insert('instanceSettings', {
-				brandKit: { lightOnly: true },
+				brandKit: { isLightOnly: true },
 				createdAt: 1,
 				updatedAt: 1,
 			})
@@ -338,7 +338,7 @@ describe('mail/outbound · what the recipients of an unsealed message get', () =
 		};
 		expect(await htmlOf({})).toContain('content="light only"');
 		const approved = await htmlOf({
-			approvedSend: { lightOnly: false, sealing: { isSealed: false } },
+			approvedSend: { isLightOnly: false, sealing: { isSealed: false } },
 		});
 		expect(approved).toContain('prefers-color-scheme');
 	});

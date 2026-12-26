@@ -37,7 +37,7 @@ const getFontImports = (fontUrls: string[]): string => {
  * - supported-color-schemes: Apple Mail / iOS specific
  */
 const getDarkModeMeta = (ctx: RenderContext): string => {
-	const schemes = ctx.lightOnly ? 'light only' : 'light dark';
+	const schemes = ctx.isLightOnly ? 'light only' : 'light dark';
 	return `<meta name="color-scheme" content="${schemes}"><meta name="supported-color-schemes" content="${schemes}">`;
 };
 

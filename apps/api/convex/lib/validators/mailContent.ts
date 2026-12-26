@@ -219,7 +219,7 @@ export const inboundReadReceiptValidator = v.object({
 export const mailApprovedSendValidator = v.object({
 	inReplyToHeaderValue: v.optional(v.string()),
 	referencesHeaderValue: v.optional(v.string()),
-	lightOnly: v.optional(v.boolean()),
+	isLightOnly: v.optional(v.boolean()),
 	sealing: v.union(
 		v.object({ isSealed: v.literal(true), keysDigest: v.string() }),
 		v.object({ isSealed: v.literal(false) })

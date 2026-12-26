@@ -154,10 +154,10 @@ export async function bufferDraftAttachments(
  */
 async function designIsLightOnly(ctx: ActionCtx, draft: DraftRow): Promise<boolean> {
 	if (!draft.bodyBlocks) return false;
-	const approved = draft.approvedSend?.lightOnly;
+	const approved = draft.approvedSend?.isLightOnly;
 	if (approved !== undefined) return approved;
 	const theme = await ctx.runQuery(internal.emailBlocks.renderingPool.getEmailTheme, {});
-	return theme?.lightOnly === true;
+	return theme?.isLightOnly === true;
 }
 
 /**
@@ -198,7 +198,7 @@ export async function buildOutboundMime(
 	// approval card of an AI client's send: one implementation in
 	// @owlat/email-renderer, so neither can drift from what goes on the wire.
 	const rendered = renderOutgoingBodies(draft, {
-		lightOnly: await designIsLightOnly(ctx, draft),
+		isLightOnly: await designIsLightOnly(ctx, draft),
 		onBlockParseError: (err) =>
 			logError('[Outbound] Failed to parse block-based body, falling back to bodyHtml:', err),
 	});

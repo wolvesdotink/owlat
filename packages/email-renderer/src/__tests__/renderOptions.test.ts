@@ -12,7 +12,7 @@ const email = {
 	variableType: 'personalization' as const,
 	language: 'ar',
 	previewText: 'New arrivals',
-	lightOnly: undefined,
+	isLightOnly: undefined,
 };
 
 describe('buildRenderOptions', () => {
@@ -40,12 +40,12 @@ describe('buildRenderOptions', () => {
 	it('refuses a caller that leaves out a setting', () => {
 		buildRenderOptions(
 			// @ts-expect-error -- the language is missing
-			{ variableType: 'data', previewText: undefined, lightOnly: undefined },
+			{ variableType: 'data', previewText: undefined, isLightOnly: undefined },
 			organization
 		);
 		buildRenderOptions(
 			// @ts-expect-error -- the preview text is missing
-			{ variableType: 'data', language: 'de', lightOnly: undefined },
+			{ variableType: 'data', language: 'de', isLightOnly: undefined },
 			organization
 		);
 		buildRenderOptions(

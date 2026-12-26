@@ -23,7 +23,7 @@ vi.mock('~/composables/postbox/usePostboxChunkWarmup', () => ({
 	loadPostboxRenderer: async () => ({ createDesignSync: () => (state: unknown) => state }),
 }));
 
-const emailTheme = ref<{ lightOnly?: boolean; primaryColor?: string }>({});
+const emailTheme = ref<{ isLightOnly?: boolean; primaryColor?: string }>({});
 
 beforeEach(() => {
 	builder.configs = [];
@@ -48,10 +48,10 @@ describe('PostboxComposerDesigner', () => {
 				stubs: { MediaPickerModal: true, EmailBuilderViewportGate: true },
 			},
 		});
-		await vi.waitFor(() => expect(builder.configs.at(-1)?.theme).toEqual({ lightOnly: false }));
+		await vi.waitFor(() => expect(builder.configs.at(-1)?.theme).toEqual({ isLightOnly: false }));
 
-		emailTheme.value = { primaryColor: '#ff0000', lightOnly: true };
+		emailTheme.value = { primaryColor: '#ff0000', isLightOnly: true };
 		await flushPromises();
-		expect(builder.configs.at(-1)?.theme).toEqual({ lightOnly: true });
+		expect(builder.configs.at(-1)?.theme).toEqual({ isLightOnly: true });
 	});
 });

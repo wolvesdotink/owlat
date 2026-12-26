@@ -131,9 +131,9 @@ export interface TransactionalEmail extends TransactionalEmailSummary {
 	showUnsubscribe: boolean;
 	/**
 	 * `true`: the email goes out without dark-mode styles. `false`: with them.
-	 * `null`: as the brand kit's `lightOnly` says.
+	 * `null`: as the brand kit's `isLightOnly` says.
 	 */
-	lightOnly: boolean | null;
+	isLightOnly: boolean | null;
 }
 
 /**
@@ -160,9 +160,9 @@ export interface TransactionalEmailInput {
 	showUnsubscribe?: boolean;
 	/**
 	 * `true` sends the email without dark-mode styles, `false` with them, `null`
-	 * as the brand kit's `lightOnly` says. Left out, the stored choice stays.
+	 * as the brand kit's `isLightOnly` says. Left out, the stored choice stays.
 	 */
-	lightOnly?: boolean | null;
+	isLightOnly?: boolean | null;
 }
 
 /** `POST /api/v1/transactional-emails`. */

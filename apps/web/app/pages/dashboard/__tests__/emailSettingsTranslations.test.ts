@@ -186,8 +186,8 @@ describe('email Settings page over stored translations', () => {
 		await saveButton(w).trigger('click');
 		await flushPromises();
 
-		const write = update.mock.calls[0]![0] as { lightOnly: boolean; htmlTranslations: string };
-		expect(write.lightOnly).toBe(true);
+		const write = update.mock.calls[0]![0] as { isLightOnly: boolean; htmlTranslations: string };
+		expect(write.isLightOnly).toBe(true);
 		expect(write.htmlTranslations).toContain('light only');
 	});
 

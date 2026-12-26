@@ -84,7 +84,7 @@ describe('SendTestEmailModal', () => {
 		expect(JSON.parse(args['content'] as string)).toEqual(blocks);
 		expect(args).not.toHaveProperty('htmlContent');
 		// Left out, the server takes the stored choice; `false` would override it.
-		expect(args['lightOnly']).toBeUndefined();
+		expect(args['isLightOnly']).toBeUndefined();
 		expect(args).toMatchObject({
 			previewText: 'Preview line',
 			plainTextOverride: '',

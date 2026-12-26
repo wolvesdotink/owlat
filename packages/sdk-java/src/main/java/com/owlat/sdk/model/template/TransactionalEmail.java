@@ -24,7 +24,7 @@ public class TransactionalEmail {
     private final Map<String, String> dataVariablesSchema;
     private final Map<String, Object> dataVariableExamples;
     private final boolean showUnsubscribe;
-    private final Boolean lightOnly;
+    private final Boolean isLightOnly;
 
     /** An email without example values, as releases before them answered. */
     public TransactionalEmail(
@@ -87,7 +87,7 @@ public class TransactionalEmail {
             @JsonProperty("dataVariablesSchema") Map<String, String> dataVariablesSchema,
             @JsonProperty("dataVariableExamples") Map<String, Object> dataVariableExamples,
             @JsonProperty("showUnsubscribe") boolean showUnsubscribe,
-            @JsonProperty("lightOnly") Boolean lightOnly) {
+            @JsonProperty("isLightOnly") Boolean isLightOnly) {
         this.id = id;
         this.slug = slug;
         this.name = name;
@@ -104,7 +104,7 @@ public class TransactionalEmail {
         this.dataVariablesSchema = dataVariablesSchema;
         this.dataVariableExamples = dataVariableExamples;
         this.showUnsubscribe = showUnsubscribe;
-        this.lightOnly = lightOnly;
+        this.isLightOnly = isLightOnly;
     }
 
     /** The ID a send may name as {@code transactionalId}. */
@@ -191,10 +191,11 @@ public class TransactionalEmail {
 
     /**
      * {@code true} goes out without dark-mode styles, {@code false} with them. {@code null} follows
-     * the brand kit's {@code lightOnly}.
+     * the brand kit's {@code isLightOnly}.
      */
+    @JsonProperty("isLightOnly")
     public Boolean getLightOnly() {
-        return lightOnly;
+        return isLightOnly;
     }
 
     /** The editable fields of this email, ready for an upsert: the read is the export. */
@@ -207,7 +208,7 @@ public class TransactionalEmail {
                 .dataVariableExamples(dataVariableExamples)
                 .defaultLanguage(defaultLanguage)
                 .showUnsubscribe(showUnsubscribe)
-                .lightOnly(lightOnly)
+                .isLightOnly(isLightOnly)
                 .build();
     }
 }

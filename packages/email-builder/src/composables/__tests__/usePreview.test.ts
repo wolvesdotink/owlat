@@ -83,7 +83,7 @@ describe('usePreview', () => {
 	it('shows a light-only email the same with the dark preview on', () => {
 		const preview = usePreview({
 			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Hello')]),
-			theme: computed(() => ({ ...defaultTheme, lightOnly: true })),
+			theme: computed(() => ({ ...defaultTheme, isLightOnly: true })),
 			variableType: computed(() => 'personalization' as const),
 			showMandatoryUnsubscribeFooter: computed(() => false),
 		});

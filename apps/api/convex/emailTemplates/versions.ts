@@ -113,7 +113,7 @@ export async function captureTemplateVersion(
 	const sameSendSettings =
 		trigger !== 'send' ||
 		((previous?.previewText ?? '') === (template.previewText ?? '') &&
-			previous?.lightOnly === template.lightOnly);
+			previous?.isLightOnly === template.isLightOnly);
 	if (
 		sameSendSettings &&
 		!shouldCaptureVersion(previous, { contentHash: fingerprint.contentHash, trigger })
@@ -134,7 +134,7 @@ export async function captureTemplateVersion(
 		name: template.name,
 		subject: template.subject,
 		previewText: template.previewText,
-		lightOnly: template.lightOnly,
+		isLightOnly: template.isLightOnly,
 		contentBlockVersion: template.contentBlockVersion,
 		contentBytes: fingerprint.contentBytes,
 		contentHash: fingerprint.contentHash,
@@ -287,7 +287,7 @@ export const latestSend = authedQuery({
 				version.content === template.content &&
 				version.subject === template.subject &&
 				(version.previewText ?? '') === (template.previewText ?? '') &&
-				version.lightOnly === template.lightOnly,
+				version.isLightOnly === template.isLightOnly,
 		};
 	},
 });

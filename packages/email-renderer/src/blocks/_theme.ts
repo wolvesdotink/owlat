@@ -63,6 +63,6 @@ export const applyThemeDefaults = (block: EditorBlock, ctx: RenderContext): Edit
 		content = merged;
 	}
 
-	if (ctx.lightOnly) content = withoutDarkFields(content);
+	if (ctx.isLightOnly) content = withoutDarkFields(content);
 	return { ...block, content: withEmailColors(content) } as unknown as EditorBlock;
 };

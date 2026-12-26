@@ -15,9 +15,9 @@ import { currentConversationLinkOrigin } from '~/utils/conversationLinkOrigin';
  */
 export function emailThemeWithChoice(
 	theme: EmailTheme,
-	lightOnly: boolean | null | undefined
+	isLightOnly: boolean | null | undefined
 ): EmailTheme {
-	return typeof lightOnly === 'boolean' ? { ...theme, lightOnly } : theme;
+	return typeof isLightOnly === 'boolean' ? { ...theme, isLightOnly } : theme;
 }
 
 /**
