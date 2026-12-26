@@ -17,13 +17,14 @@ const FOOTER_BYTES = 1700;
 // The line and, for an email without a preheader, the hidden preview text and
 // filler that go ahead of it.
 const VIEW_IN_BROWSER_BYTES = 2200;
-const PIXEL_BYTES = 250;
+// Two pictures: one for Outlook on Windows, one for everyone else.
+const PIXEL_BYTES = 650;
 const TRACKED_LINK_OVERHEAD_BYTES = 130;
 
 /** The stored HTML's size plus what the send path adds to every campaign copy. */
 export function estimateDeliveredBytes(scanned: ScannedHtml): number {
 	let bytes = scanned.bytes + VIEW_IN_BROWSER_BYTES + PIXEL_BYTES + FOOTER_BYTES;
-	for (const { href } of scanned.links) {
+	for (const href of [...scanned.links.map((link) => link.href), ...scanned.outlookLinks]) {
 		if (!/^https?:\/\//i.test(href.trim())) continue;
 		bytes += TRACKED_LINK_OVERHEAD_BYTES + Math.ceil(href.length / 3);
 	}
