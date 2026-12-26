@@ -165,6 +165,16 @@ describe('CapacitySchedulePanel', () => {
 		expect(wrapper.emitted('dismiss')).toHaveLength(1);
 	});
 
+	it('says who gets the email first, only where the send keeps to that order', async () => {
+		const ORDER = '[data-testid="capacity-schedule-order"]';
+		const wrapper = mountPanel();
+		expect(wrapper.find(ORDER).text()).toBe('Your most engaged contacts get the email first.');
+		// An A/B test mails a random group first; a truncated plan is not sent at all.
+		await wrapper.setProps({ isAbTest: true });
+		expect(wrapper.find(ORDER).exists()).toBe(false);
+		expect(mountPanel({ truncated: true }).find(ORDER).exists()).toBe(false);
+	});
+
 	describe('accepting the plan', () => {
 		const ACCEPT = '[data-testid="capacity-schedule-accept"]';
 		const mountRefused = (

@@ -32,6 +32,8 @@ const props = defineProps<{
 	acceptable?: boolean;
 	/** Shown when the operator can dismiss the panel and change the send options. */
 	dismissible?: boolean;
+	/** An A/B test mails a random group first, so no order is promised for it. */
+	isAbTest?: boolean;
 	/**
 	 * Clock override for tests; defaults to the render-time wall clock. Only used
 	 * to decide which row (if any) is labelled "Today".
@@ -142,6 +144,13 @@ const hiddenSliceCount = computed(() => Math.max(0, props.plan.slices.length - 5
 			</p>
 			<p v-else-if="!plan.truncated" class="text-sm text-text-secondary mt-3">
 				{{ t('components.campaigns.capacitySchedulePanel.preview') }}
+			</p>
+			<p
+				v-if="!plan.truncated && !isAbTest"
+				class="text-sm text-text-secondary mt-3"
+				data-testid="capacity-schedule-order"
+			>
+				{{ t('components.campaigns.capacitySchedulePanel.order') }}
 			</p>
 			<p class="text-sm text-text-secondary mt-3">
 				{{ t('components.campaigns.capacitySchedulePanel.escape') }}

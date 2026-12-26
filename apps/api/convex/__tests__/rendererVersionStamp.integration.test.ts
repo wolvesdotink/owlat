@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 31 since coloured surfaces keep readable text in dark mode', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(31);
+	it('is 32 since long addresses break inside their column', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(32);
 	});
 });
 

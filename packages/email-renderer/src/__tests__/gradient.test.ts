@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { renderBlockFragment } from '../renderer';
+import { renderBlockFragment, renderEmailHtml } from '../renderer';
 import type { EditorBlock } from '@owlat/shared';
 
 describe('Gradient Background Support', () => {
@@ -327,5 +327,55 @@ describe('Solid colour under a gradient', () => {
 		expect(html).toContain('background-color:#0c4a6e;');
 		expect(html).toContain('fillcolor="#0c4a6e"');
 		expect(html).toContain('<v:fill type="gradient" color="#e0f2fe" color2="#0c4a6e"');
+	});
+});
+
+describe('A gradient on a full-width section', () => {
+	const backgroundGradient = {
+		direction: 'to right',
+		stops: [
+			{ color: '#e0f2fe', position: 0 },
+			{ color: '#0c4a6e', position: 100 },
+		],
+	};
+	const CSS = 'background:linear-gradient(to right, #e0f2fe 0%, #0c4a6e 100%)';
+	const text = { id: 't', type: 'text', content: { html: 'Hi', textColor: '#ffffff' } };
+	const block = (content: object = {}, type = 'container') =>
+		({
+			id: 'c',
+			type,
+			content: { items: [text], html: 'Hi', fullWidth: true, backgroundGradient, ...content },
+		}) as unknown as EditorBlock;
+	/** The attributes of the table that spans the window. */
+	const section = (content?: object, type?: string) =>
+		/^<table([^>]*)>/.exec(renderBlockFragment(block(content, type)))![1]!;
+
+	it('is on the outer table, over the solid colour its text reads best on', () => {
+		expect(section()).toContain(`style="background-color:#0c4a6e;${CSS}" class="owlat-own-bg"`);
+		expect(section({ textColor: '#ffffff' }, 'text')).toContain(`background-color:#0c4a6e;${CSS}`);
+		expect(section({ backgroundColor: '#7c2d12' })).toContain(`background-color:#7c2d12;${CSS}`);
+	});
+
+	it('lies under a background image', () => {
+		const image = section({ backgroundImage: 'https://example.com/a.png' });
+		expect(image).toContain(`background-color:#0c4a6e;${CSS};background-image:url(`);
+	});
+
+	it('gives way to the dark background of its block', () => {
+		const dark = { darkBackgroundColor: '#1e293b' };
+		const flat = '.owlat-dark-flat{background-image:none!important}';
+		expect(section(dark)).toMatch(/class="[^"]*\bowlat-dark-flat\b/);
+		expect(renderEmailHtml([block(dark)])).toContain(`@media (prefers-color-scheme:dark){${flat}}`);
+		expect(renderEmailHtml([block(dark)], { darkMode: true })).toContain(`\n${flat}`);
+		// The picture is not part of the colours.
+		expect(section({ ...dark, backgroundImage: 'https://example.com/a.png' })).not.toContain(
+			'owlat-dark-flat'
+		);
+		expect(section({ ...dark, backgroundGradient: undefined })).not.toContain('owlat-dark-flat');
+	});
+
+	it('stays off the section of a hero and a button, which paint their own', () => {
+		expect(section({}, 'hero')).not.toContain('gradient');
+		expect(section({ text: 'Go', url: '#', align: 'center' }, 'button')).not.toContain('gradient');
 	});
 });

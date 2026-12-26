@@ -1437,6 +1437,7 @@
 				"recipients": "{count} Empfänger",
 				"truncated": "Nur die ersten {covered} Empfänger konnten mit deiner aktuellen Kapazität eingeplant werden, daher kann diese Kampagne noch nicht an alle gesendet werden.",
 				"underCounted": "Diese Zielgruppe ist größer, als wir genau zählen konnten, daher kann der Versand länger dauern als hier gezeigt.",
+				"order": "Deine aktivsten Kontakte bekommen die E-Mail zuerst.",
 				"preview": "Wenn du die Kampagne sendest oder planst, kannst du sie über diese Tage verteilen.",
 				"accepting": "Beim Versand über mehrere Tage bekommt jeden Tag ein Teil der Zielgruppe die E-Mail, bis alle sie haben. Die Zahl der Tage kann sich unterwegs ändern. Sobald der Versand begonnen hat, kannst du ihn nicht mehr abbrechen."
 			},
@@ -1620,6 +1621,7 @@
 				"showMe": "Anzeigen",
 				"size": {
 					"clipped": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus, samt Abmelde-Fußzeile.",
+					"clippedNoFooter": "Rund {size} KB beim Empfang. Gmail kürzt Nachrichten über {limit} KB und blendet den Rest hinter „Gesamte Nachricht anzeigen“ aus.",
 					"near": "Rund {size} KB beim Empfang, knapp unter Gmails Grenze von {limit} KB. Darüber blendet Gmail den Rest hinter „Gesamte Nachricht anzeigen“ aus.",
 					"pass": "Rund {size} KB beim Empfang, unter Gmails Grenze von {limit} KB."
 				},

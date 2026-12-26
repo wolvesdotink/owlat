@@ -39,12 +39,17 @@ export const heroModule: BlockModule<'hero'> = {
 	type: 'hero',
 	placements: ['root'] as readonly Placement[],
 
-	layout() {
+	layout({ fullWidth }) {
 		// Hero paints its background image directly on the section's outer wrap
 		// and emits its own inner padding inside `html()`. The Walker must
 		// leave the section's <td> unpadded, or the bg image would be inset by
 		// the padding.
-		return { sectionMode: 'outer-only' };
+		return {
+			sectionMode: 'outer-only',
+			// The hero is as wide as its section and paints the gradient itself. A
+			// second, see-through one under it would show.
+			...(fullWidth ? { gradient: '' } : {}),
+		};
 	},
 
 	html({ block, content, ctx, walk, width }) {

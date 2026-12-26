@@ -97,7 +97,64 @@ const padding = { paddingTop: 12, paddingRight: 16, paddingBottom: 12, paddingLe
 const border = { borderWidth: 2, borderStyle: 'solid', borderColor: '#94a3b8' };
 const box = { ...padding, ...border, backgroundColor: '#e2e8f0' };
 
+/** No client finds a place to break this by itself. */
+const TOKEN = 'a1b2c3d4e5f6'.repeat(5);
+const LONG_ADDRESS = `https://example.com/reset?token=${TOKEN}`;
+
 const CASES: Record<string, LayoutCase> = {
+	'long addresses in columns': {
+		blocks: [
+			columns('A B C', {
+				columns: [
+					[text('A'), text(`Open <a href="https://example.com">${LONG_ADDRESS}</a>`)],
+					[text('B'), text(TOKEN, { blockType: 'h2', fontSize: 28 })],
+					[text('C'), button({ align: 'center', text: LONG_ADDRESS })],
+				],
+			}),
+		],
+		desktop: 'A B C',
+		phone: 'A / B / C',
+		noCalcNarrow: 'A B / C',
+	},
+	'long addresses in columns that do not stack': {
+		blocks: [
+			columns('A B', {
+				mobileStacking: false,
+				columnGap: 24,
+				columnStyles: [box, box],
+				columns: [
+					[text('A'), text(LONG_ADDRESS)],
+					[text('B'), button({ text: LONG_ADDRESS })],
+				],
+			}),
+		],
+		desktop: 'A B',
+	},
+	'long addresses from edge to edge': {
+		blocks: [
+			text(LONG_ADDRESS),
+			text(LONG_ADDRESS, { blockType: 'h1', fontSize: 32 }),
+			button({ align: 'center', text: LONG_ADDRESS }),
+			block('list', { listType: 'numbered', items: ['Short', LONG_ADDRESS] }),
+		],
+	},
+	'long words in narrow columns and large headings': {
+		blocks: [
+			text('kontakt@example.com', { blockType: 'h1', fontSize: 32 }),
+			columns('A B C D', {
+				columns: [
+					[text('A'), text('Datenschutzbestimmungen')],
+					[text('B'), button({ align: 'center', text: 'Datenschutzbestimmungen' })],
+					[text('C')],
+					[text('D')],
+				],
+			}),
+		],
+		desktop: 'A B C D',
+		phone: 'A / B / C / D',
+		noCalc: 'A B / C D',
+		noCalcNarrow: 'A B C / D',
+	},
 	'plain columns': { blocks: [columns('A B')], desktop: 'A B', phone: 'A / B' },
 	'columns with a gap': {
 		blocks: [columns('A B', { columnGap: 24 })],
@@ -345,6 +402,38 @@ const CASES: Record<string, LayoutCase> = {
 		noQueries: 'A',
 	},
 };
+
+/** The number of lines `word` takes. */
+const linesOf = (page: Document, word: string): number => {
+	const texts = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+	while (texts.nextNode()) {
+		if (texts.currentNode.nodeValue !== word) continue;
+		const range = page.createRange();
+		range.selectNodeContents(texts.currentNode);
+		return new Set(Array.from(range.getClientRects(), ({ top }) => top)).size;
+	}
+	throw new Error(`No ${word} in the email`);
+};
+
+describe('columns that do not stack', () => {
+	// On a phone these words fit only because their column takes room from the
+	// others, which it does for a word that cannot break.
+	it.each([
+		['Datenschutzbestimmungen', [text('Datenschutzbestimmungen')], 2],
+		['Benachrichtigungen', [text('Benachrichtigungen')], 3],
+		['Nutzungsbedingungen', [text('Nutzungsbedingungen')], 4],
+		['Registrieren', [button({ align: 'center', text: 'Registrieren' })], 4],
+	])('keep the ordinary word %s whole', async (word, items, count) => {
+		const others = Array.from({ length: count - 1 }, () => [text('B')]);
+		const row = columns('B '.repeat(count).trim(), {
+			mobileStacking: false,
+			columns: [items, ...others],
+		});
+		for (const width of [DESKTOP_WIDTH, PHONE_WIDTH]) {
+			expect(linesOf(await showEmail([row], 'appleMail', width), word), `at ${width}px`).toBe(1);
+		}
+	});
+});
 
 describe('the spacing of a text block', () => {
 	const html =

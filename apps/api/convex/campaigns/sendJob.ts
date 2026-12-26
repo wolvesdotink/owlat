@@ -35,6 +35,7 @@ import { internalMutation, readActiveWorkspaceDeletion } from '../lib/writeFence
 import { internal } from '../_generated/api';
 import { audienceValidator, type StoredAudience } from './audience';
 import { abVariantValidator } from '../lib/literalValidators';
+import type { PageAdvance } from './engagementPasses';
 import { wasLatestSendPrepared } from './sendPlanning';
 
 const variantModeValidator = v.union(
@@ -140,6 +141,7 @@ export async function openSendJob(
 		splitPercentage: args.splitPercentage,
 		winningVariant: args.winningVariant,
 		cursor: '',
+		engagementPass: undefined,
 		audience: args.audience,
 		enqueuedCount: 0,
 		totalCandidates: 0,
@@ -225,7 +227,7 @@ export const advanceSendJob = internalMutation({
 export async function advanceJob(
 	ctx: MutationCtx,
 	campaignId: Id<'campaigns'>,
-	page: { nextCursor: string | null; pageEnqueued: number; pageCandidates: number }
+	page: PageAdvance & { pageEnqueued: number }
 ): Promise<{
 	phase: 'resolving' | 'done';
 	enqueuedCount: number;
@@ -240,6 +242,7 @@ export async function advanceJob(
 
 	await ctx.db.patch(job._id, {
 		cursor: page.nextCursor ?? job.cursor,
+		...(page.engagementPass === undefined ? {} : { engagementPass: page.engagementPass }),
 		enqueuedCount,
 		totalCandidates,
 		phase,

@@ -7,9 +7,10 @@
  * a padded cell with square corners, except where the size is known and the
  * label is certain to fit on one line; only then is it a `v:roundrect`.
  *
- * The shell never holds the label's anchor. Click tracking rewrites `<a href>`
- * elements and does not look inside conditional comments, so the caller writes
- * one anchor outside them and both this shell and the regular one wrap it.
+ * The shell never holds the label's anchor. The caller writes one anchor outside
+ * the conditional comments and both this shell and the regular one wrap it, so
+ * the label exists once. Click tracking gives the shape's own `href` the same
+ * address as that anchor's, so both must be written from the same link.
  */
 
 import type { ButtonBlockContent, GradientBackground } from '@owlat/shared';

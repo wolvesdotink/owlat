@@ -1437,6 +1437,7 @@
 				"recipients": "{count} recipients",
 				"truncated": "Only the first {covered} recipients could be scheduled at your current capacity, so this campaign can't be sent to everyone yet.",
 				"underCounted": "This audience is larger than we could count exactly, so sending may take longer than shown here.",
+				"order": "Your most engaged contacts get the email first.",
 				"preview": "When you send or schedule the campaign, you can choose to spread it over these days.",
 				"accepting": "If you send over several days, part of the audience gets the email each day until everyone has it. The number of days can change along the way. Once sending has started, you can't cancel it."
 			},
@@ -1620,6 +1621,7 @@
 				"showMe": "Show me",
 				"size": {
 					"clipped": "About {size} KB as delivered. Gmail clips messages above {limit} KB and hides the rest behind “View entire message”, unsubscribe footer included.",
+					"clippedNoFooter": "About {size} KB as delivered. Gmail clips messages above {limit} KB and hides the rest behind “View entire message”.",
 					"near": "About {size} KB as delivered, close to Gmail's {limit} KB limit. Above it, Gmail hides the rest behind “View entire message”.",
 					"pass": "About {size} KB as delivered, under Gmail's {limit} KB clipping limit."
 				},

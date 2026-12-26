@@ -4,9 +4,12 @@ import { createHmac } from 'node:crypto';
 import { openingTextPreheader } from '@owlat/email-renderer/preheader';
 import { renderSendSection, type SendSectionLayout } from '@owlat/email-renderer/send-section';
 import { DEFAULT_EMAIL_BASE_WIDTH, DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
-import { parse, parseFragment, serialize, type DefaultTreeAdapterTypes } from 'parse5';
+import { escapeHtml } from '@owlat/shared/html';
+import { parse, parseFragment, serialize } from 'parse5';
 import { getOptional } from '../../lib/env';
 import { footerHtml, viewInBrowserHtml } from './footer';
+import { elementsOf, type Element, type ParentNode } from './htmlTree';
+import { conditionalComments, retargetOutlookLinks } from './outlookLinks';
 import { isOwnSubscriptionLink } from './ownLinks';
 import { encodeTrackedTarget, trackedLinkPath, trackedLinkSigningInput } from './trackingUrl';
 
@@ -40,25 +43,6 @@ export interface TransformConfig {
 	footerLanguage?: string;
 	/** The sender's company name and postal address, shown in the footer. */
 	senderAddress?: string;
-}
-
-type Element = DefaultTreeAdapterTypes.Element;
-type ParentNode = DefaultTreeAdapterTypes.ParentNode;
-
-/** Every element below `root`, in document order, `<template>` content included. */
-function elementsOf(root: ParentNode): Element[] {
-	const found: Element[] = [];
-	// An explicit stack: a stored body can nest deeper than the call stack.
-	const pending: ParentNode[] = [root];
-	for (let node = pending.pop(); node; node = pending.pop()) {
-		if ('tagName' in node) found.push(node);
-		const children = 'content' in node ? node.content.childNodes : node.childNodes;
-		for (let i = children.length - 1; i >= 0; i--) {
-			const child = children[i];
-			if (child && 'childNodes' in child) pending.push(child);
-		}
-	}
-	return found;
 }
 
 function insertHtml(target: ParentNode, index: number, html: string): void {
@@ -121,6 +105,76 @@ function emailLayout(body: ParentNode): SendSectionLayout {
 }
 
 /**
+ * Turns an address into the one that counts its clicks for this send. An
+ * address that must not be tracked comes back as it is, and so does every
+ * address when tracking is off.
+ */
+function linkTracker(base: TransformConfig['trackedLinkBase']): (href: string) => string {
+	// Secret used to HMAC-bind each redirect target to its emailSendId so the
+	// click handler can't be turned into an open redirect (a recipient
+	// swapping the encoded-URL segment for an arbitrary host). Reuse the
+	// public-link signing secret. If it is somehow unset we leave links
+	// untracked rather than emit an unsigned (forgeable) tracking URL.
+	const trackingSecret = getOptional('UNSUBSCRIBE_SECRET');
+	if (!base || !trackingSecret) return (href) => href;
+	const { siteUrl, emailSendId } = base;
+	// Read from the environment rather than the envelope so a seed shadow
+	// copy, which carries no `siteUrl`, wraps exactly the links its real send
+	// wraps.
+	const ownOrigins = {
+		siteUrl: getOptional('SITE_URL'),
+		convexSiteUrl: getOptional('CONVEX_SITE_URL'),
+	};
+
+	return (href) => {
+		if (!href) return href;
+		const lowerUrl = href.toLowerCase();
+
+		// Skip non-trackable links
+		if (
+			lowerUrl.startsWith('mailto:') ||
+			lowerUrl.startsWith('tel:') ||
+			lowerUrl.startsWith('#') ||
+			lowerUrl.startsWith('javascript:') ||
+			lowerUrl.includes('/t/c/')
+		) {
+			return href;
+		}
+
+		// An unsubscribe or preference link the author wrote into the body
+		// (or `{{unsubscribe_link}}`) opts out like the footer's: see footer.ts.
+		if (isOwnSubscriptionLink(href, ownOrigins)) return href;
+
+		// `/t/c/{id}/{encodedUrl}/{sig}`: the signature binds the target to
+		// this send, and the click handler (`trackingHttp.ts`) rejects any
+		// tampered or unsigned segment, which closes the open-redirect vector.
+		// The codec and the signing input are shared with that handler.
+		const encodedUrl = encodeTrackedTarget(href);
+		const sig = createHmac('sha256', trackingSecret)
+			.update(trackedLinkSigningInput(emailSendId, encodedUrl))
+			.digest('base64url');
+		return trackedLinkPath(siteUrl, emailSendId, encodedUrl, sig);
+	};
+}
+
+/**
+ * The picture that reports an open: the one every client but Outlook on Windows
+ * loads, and Outlook's own.
+ *
+ * Neither is hidden, because a client or proxy may leave out a picture it is
+ * told not to show. The first takes no space, since its box has no height and
+ * the picture only hangs out of it. Word has no such box: every picture there
+ * starts a line, which is why Outlook's own is kept apart from it.
+ */
+function trackingPixelHtml(url: string): { shared: string; outlook: string } {
+	const img = `<img src="${escapeHtml(url)}" width="1" height="1" alt=""`;
+	return {
+		shared: `<!--[if !mso]><!--><div style="height:0;font-size:0;line-height:0">${img} style="display:block;width:1px;height:1px;border:0"></div><!--<![endif]-->`,
+		outlook: `<!--[if mso]><p style="margin:0;font-size:1px;line-height:1px;mso-line-height-rule:exactly">${img} border="0"></p><![endif]-->`,
+	};
+}
+
+/**
  * Inject view-in-browser, footer, link-tracking, and tracking-pixel content
  * onto the HTML body in a single parse.
  *
@@ -131,8 +185,11 @@ function emailLayout(body: ParentNode): SendSectionLayout {
  *      `data-no-track` anchors to leave them alone)
  *   3. Link wrapping (skips data-no-track, mailto:, tel:, #anchors,
  *      javascript:, already-tracked /t/c/, and this instance's own
- *      unsubscribe and preference links)
- *   4. Tracking pixel appended to body
+ *      unsubscribe and preference links), in Outlook's conditional comments too
+ *   4. Tracking pixel added right after the hidden preheader, where Gmail's
+ *      clipping of a long message cannot cut it off. Outlook on Windows does
+ *      not clip, and Word ends a body with a paragraph anyway, so its own goes
+ *      there and adds no line above the email
  */
 export function transformHtml(html: string, config: TransformConfig): string {
 	const document = parse(html);
@@ -169,58 +226,18 @@ export function transformHtml(html: string, config: TransformConfig): string {
 	}
 
 	// 2. Wrap trackable links. Footer and view-in-browser anchors opt out.
+	const track = linkTracker(config.trackedLinkBase);
+	// An SVG link can carry both `href` and `xlink:href`; each is a target.
+	const hrefs = elementsOf(document)
+		.filter(({ tagName }) => tagName === 'a')
+		.filter(({ attrs }) => !attrs.some((attr) => attr.name === 'data-no-track'))
+		.flatMap(({ attrs }) => attrs.filter((attr) => attr.name === 'href'));
+	for (const href of hrefs) href.value = track(href.value);
+	// A link drawn a second time for Outlook gets the same address, so its clicks
+	// count towards the same link.
 	if (config.trackedLinkBase) {
-		const { siteUrl, emailSendId } = config.trackedLinkBase;
-		// Secret used to HMAC-bind each redirect target to its emailSendId so the
-		// click handler can't be turned into an open redirect (a recipient
-		// swapping the encoded-URL segment for an arbitrary host). Reuse the
-		// public-link signing secret. If it is somehow unset we leave links
-		// untracked rather than emit an unsigned (forgeable) tracking URL.
-		const trackingSecret = getOptional('UNSUBSCRIBE_SECRET');
-		// Read from the environment rather than the envelope so a seed shadow
-		// copy, which carries no `siteUrl`, wraps exactly the links its real send
-		// wraps.
-		const ownOrigins = {
-			siteUrl: getOptional('SITE_URL'),
-			convexSiteUrl: getOptional('CONVEX_SITE_URL'),
-		};
-		// An SVG link can carry both `href` and `xlink:href`; each is a target.
-		const hrefs = elementsOf(document)
-			.filter(({ tagName }) => tagName === 'a')
-			.filter(({ attrs }) => !attrs.some((attr) => attr.name === 'data-no-track'))
-			.flatMap(({ attrs }) => attrs.filter((attr) => attr.name === 'href'));
-		for (const hrefAttr of hrefs) {
-			const href = hrefAttr.value;
-			if (!href) continue;
-
-			const lowerUrl = href.toLowerCase();
-
-			// Skip non-trackable links
-			if (
-				lowerUrl.startsWith('mailto:') ||
-				lowerUrl.startsWith('tel:') ||
-				lowerUrl.startsWith('#') ||
-				lowerUrl.startsWith('javascript:') ||
-				lowerUrl.includes('/t/c/')
-			) {
-				continue;
-			}
-
-			// An unsubscribe or preference link the author wrote into the body
-			// (or `{{unsubscribe_link}}`) opts out like the footer's: see footer.ts.
-			if (isOwnSubscriptionLink(href, ownOrigins)) continue;
-
-			if (!trackingSecret) continue; // no secret → leave the link untracked
-
-			// `/t/c/{id}/{encodedUrl}/{sig}`: the signature binds the target to
-			// this send, and the click handler (`trackingHttp.ts`) rejects any
-			// tampered or unsigned segment, which closes the open-redirect vector.
-			// The codec and the signing input are shared with that handler.
-			const encodedUrl = encodeTrackedTarget(href);
-			const sig = createHmac('sha256', trackingSecret)
-				.update(trackedLinkSigningInput(emailSendId, encodedUrl))
-				.digest('base64url');
-			hrefAttr.value = trackedLinkPath(siteUrl, emailSendId, encodedUrl, sig);
+		for (const comment of conditionalComments(document)) {
+			comment.data = retargetOutlookLinks(comment.data, track);
 		}
 	}
 
@@ -230,10 +247,11 @@ export function transformHtml(html: string, config: TransformConfig): string {
 		element.attrs = element.attrs.filter((attr) => attr.name !== 'data-no-track');
 	}
 
-	// 3. Inject tracking pixel last (after all content)
+	// 3. Inject the tracking pixel, once per client (see `trackingPixelHtml`)
 	if (config.trackingPixelUrl) {
-		const trackingPixelHtml = `<img src="${config.trackingPixelUrl}" width="1" height="1" alt="" style="display:none;width:1px;height:1px;border:0;" />`;
-		insertHtml(target, target.childNodes.length, trackingPixelHtml);
+		const pixel = trackingPixelHtml(config.trackingPixelUrl);
+		insertHtml(target, preheaderEnd(target), pixel.shared);
+		insertHtml(target, target.childNodes.length, pixel.outlook);
 	}
 
 	return serialize(document);

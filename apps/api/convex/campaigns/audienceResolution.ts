@@ -27,8 +27,9 @@ import { internalQuery } from '../_generated/server';
 import { campaignsQuery } from './_helpers';
 import type { QueryCtx } from '../_generated/server';
 import { audienceValidator, type StoredAudience } from './audience';
-import type { Doc } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { batchGet } from '../_utils/batchLoader';
+import { engagementPassValidator } from '../lib/validators/campaigns';
 import { loadSuppressedAmong } from '../lib/suppression';
 import { contactMarketingIneligibility } from '../lib/marketingEligibility';
 import {
@@ -45,6 +46,7 @@ import {
 	type CampaignRecipient,
 } from './audienceCandidates';
 import { loadAudienceDefinition } from './audienceDefinition';
+import { isInEngagementPass, type EngagementPass } from './engagementPasses';
 import {
 	audienceCountTarget,
 	findAudienceCountJob,
@@ -117,6 +119,33 @@ async function pageSuppressionGate(
 	return await loadSuppressedAmong(ctx, emails);
 }
 
+/** What an ordered walk adds to a page read (`engagementPasses.ts`). */
+interface EngagementPassRead {
+	campaignId: Id<'campaigns'>;
+	pass: EngagementPass;
+	/** The walk's start, which fixes the pass's confirmation window. */
+	walkStartedAt: number;
+}
+
+/** The recipients that have no send row for the campaign yet: one point read each. */
+async function withoutSendRow(
+	ctx: QueryCtx,
+	campaignId: Id<'campaigns'>,
+	recipients: CampaignRecipient[]
+): Promise<CampaignRecipient[]> {
+	const rows = await Promise.all(
+		recipients.map((recipient) =>
+			ctx.db
+				.query('emailSends')
+				.withIndex('by_campaign_and_contact', (q) =>
+					q.eq('campaignId', campaignId).eq('contactId', recipient._id)
+				)
+				.first()
+		)
+	);
+	return recipients.filter((_, index) => rows[index] === null);
+}
+
 /**
  * Resolve exactly ONE page of an Audience's candidates at `cursor`. The single
  * walk primitive shared by every entry below. `selectRecipient` (the
@@ -136,14 +165,26 @@ async function pageSuppressionGate(
  * (topic memberships / segment matches), so summing it across pages preserves
  * the prior `total` semantics (`total - eligible` = honest excluded gap).
  *
+ * With `engagement` the page holds only the contacts of that pass that have no
+ * send row yet; the cursor still moves over the same index in the same order.
+ *
  * An audience whose definition is lost resolves nobody and says so
  * (`isAudienceLost`), so the walk does not take it for one that has ended.
  */
 export async function resolveRecipientPageImpl(
 	ctx: QueryCtx,
-	args: { audience: StoredAudience; cursor: string; numItems: number }
+	args: {
+		audience: StoredAudience;
+		cursor: string;
+		numItems: number;
+		engagement?: EngagementPassRead;
+	}
 ): Promise<ResolvedPage> {
-	const { audience, cursor, numItems } = args;
+	const { audience, cursor, numItems, engagement } = args;
+	const isInPass = (contact: Doc<'contacts'>): boolean =>
+		engagement === undefined ||
+		isInEngagementPass(contact, engagement.pass, engagement.walkStartedAt);
+	const sendRowReads = engagement === undefined ? 0 : 1;
 
 	const definition = await loadAudienceDefinition(ctx, audience);
 	if (definition.kind === 'lost') {
@@ -156,8 +197,8 @@ export async function resolveRecipientPageImpl(
 		const pageSize = budgetedPageSize(numItems, {
 			fixedQueries: 2,
 			fixedDocuments: 1,
-			queriesPerCandidate: 2,
-			documentsPerCandidate: 3,
+			queriesPerCandidate: 2 + sendRowReads,
+			documentsPerCandidate: 3 + sendRowReads,
 		});
 
 		const { page, isDone, continueCursor } = await ctx.db
@@ -171,19 +212,22 @@ export async function resolveRecipientPageImpl(
 		);
 		const blockedEmails = await pageSuppressionGate(
 			ctx,
-			[...contacts.values()].filter((c): c is Doc<'contacts'> => c !== null)
+			[...contacts.values()].filter((c): c is Doc<'contacts'> => c !== null && isInPass(c))
 		);
 		const gate = { requiresDoi: topic.requireDoubleOptIn === true, blockedEmails };
 		const recipients: CampaignRecipient[] = [];
 		for (const membership of page) {
 			const contact = contacts.get(membership.contactId);
 			if (!contact) continue; // orphan membership (contact hard-deleted)
+			if (!isInPass(contact)) continue;
 			const recipient = selectRecipient(contact, gate, membership.pendingDoiConfirmation);
 			if (recipient) recipients.push(recipient);
 		}
 
 		return {
-			recipients,
+			recipients: engagement
+				? await withoutSendRow(ctx, engagement.campaignId, recipients)
+				: recipients,
 			nextCursor: isDone ? null : continueCursor,
 			pageCandidates: page.length,
 		};
@@ -197,8 +241,8 @@ export async function resolveRecipientPageImpl(
 		// the lookup's per-page set-up.
 		fixedQueries: 2 + parsedFilters.conditions.length + lookupSetup,
 		fixedDocuments: 1 + parsedFilters.conditions.length + lookupSetup,
-		queriesPerCandidate: lookupsPerContact + 2,
-		documentsPerCandidate: 1 + lookupsPerContact + 2,
+		queriesPerCandidate: lookupsPerContact + 2 + sendRowReads,
+		documentsPerCandidate: 1 + lookupsPerContact + 2 + sendRowReads,
 	});
 
 	// Stream the live Contacts over the `by_deleted_at` index pinned to
@@ -212,9 +256,14 @@ export async function resolveRecipientPageImpl(
 		.paginate({ cursor: cursor === '' ? null : cursor, numItems: pageSize });
 
 	// Paginate FIRST, then resolve the conditions for just this page's contacts.
-	const lookup = await preloadConditionsLookupForContacts(ctx, parsedFilters.conditions, page);
+	const candidates = page.filter(isInPass);
+	const lookup = await preloadConditionsLookupForContacts(
+		ctx,
+		parsedFilters.conditions,
+		candidates
+	);
 	const matches = makeSegmentPredicate(parsedFilters, lookup);
-	const matched = page.filter((contact) => matches(contact));
+	const matched = candidates.filter((contact) => matches(contact));
 
 	// segment — DOI never gates (named asymmetry).
 	const gate = { requiresDoi: false, blockedEmails: await pageSuppressionGate(ctx, matched) };
@@ -225,7 +274,9 @@ export async function resolveRecipientPageImpl(
 	}
 
 	return {
-		recipients,
+		recipients: engagement
+			? await withoutSendRow(ctx, engagement.campaignId, recipients)
+			: recipients,
 		nextCursor: isDone ? null : continueCursor,
 		// raw segment-match count (live contacts; empty conditions match all)
 		pageCandidates: matched.length,
@@ -241,12 +292,20 @@ export const resolveRecipientPage = internalQuery({
 		audience: audienceValidator,
 		cursor: v.string(),
 		numItems: v.optional(v.number()),
+		engagement: v.optional(
+			v.object({
+				campaignId: v.id('campaigns'),
+				pass: engagementPassValidator,
+				walkStartedAt: v.number(),
+			})
+		),
 	},
 	handler: async (ctx, args): Promise<ResolvedPage> => {
 		return await resolveRecipientPageImpl(ctx, {
 			audience: args.audience,
 			cursor: args.cursor,
 			numItems: args.numItems ?? SEND_PAGE_SIZE,
+			engagement: args.engagement,
 		});
 	},
 });

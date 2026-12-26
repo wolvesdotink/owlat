@@ -259,17 +259,19 @@ export function resolveParkInstant(slice: SendPlanSlice, now: number): number | 
 }
 
 /**
- * The page size this hop may read, NARROWED to what is left of today's slice
- * so a page can never overshoot the day's capacity. `undefined` means "no day
- * budget applies" (no projection, or an exact denominator already satisfied)
- * and resolves a full page exactly as the walker did before the plan existed.
+ * What this hop may enqueue, NARROWED to what is left of today's slice so a
+ * page can never overshoot the day's capacity. `undefined` means "no day budget
+ * applies" (no projection, or an exact denominator already satisfied) and
+ * resolves a full page exactly as the walker did before the plan existed.
  *
- * THE DAY BUDGET HAS TO BOUND THE READ, not just the enqueue, because the
- * cursor is the walk's only record of progress and it advances by exactly what
- * was read — anything read and not enqueued is dropped. Truncating the enqueue
- * while HOLDING the cursor does not fix that: the next day re-reads the
- * identical page and `createBatch`'s idempotency guard turns the whole hop into
- * a no-op, so the walk stops advancing rather than resuming.
+ * ON A PLAIN WALK IT HAS TO BOUND THE READ TOO, because the cursor is that
+ * walk's only record of progress and it advances by exactly what was read —
+ * anything read and not enqueued is dropped. Truncating the enqueue while
+ * HOLDING the cursor does not fix that: a plain page read returns contacts that
+ * already have a send row, so the next day re-reads the identical page and the
+ * insert's idempotency guard turns the whole hop into a no-op. An ordered walk's
+ * read leaves those contacts out, which is what lets it keep the page
+ * (`engagementPasses.ts:takeOrderedPage`).
  */
 export function pageSizeForSlice(slice: SendPlanSlice, fullPageSize: number): number | undefined {
 	return slice.remainingToday === undefined
@@ -328,8 +330,8 @@ export interface RecipientBucket<T> {
  * should be the best remaining audience — engaged recipients open, and openers
  * are what a receiver reads as a positive signal on a warming IP, so the ideal
  * warming behaviour and the ideal recipient experience are the same order.
- * WITHIN THE PAGE, honestly: pages arrive in the audience index's order, so
- * this orders each slice rather than the whole audience.
+ * WITHIN THE PAGE: which contacts a page holds on a send over several days is
+ * decided by the walk's pass (`engagementPasses.ts`).
  */
 export function bucketPageRecipients<
 	T extends { readonly _id: string; readonly language?: string; readonly engagementScore?: number },

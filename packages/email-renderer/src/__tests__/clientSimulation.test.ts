@@ -234,6 +234,11 @@ describe('clients that drop CSS gradients', () => {
 		],
 		hero: ['Hello', onGradient('hero', { items: [white] })],
 		'hero with an image': ['Hello', onGradient('hero', { items: [white], backgroundImage: image })],
+		'full-width section': ['Hello', onGradient('text', { ...white.content, fullWidth: true })],
+		'full-width container with an image': [
+			'Hello',
+			onGradient('container', { items: [white], fullWidth: true, backgroundImage: image }),
+		],
 		'full-width hero': ['Hello', onGradient('hero', { items: [white], fullWidth: true })],
 		button: ['Shop', button({ backgroundColor: '', backgroundGradient: NAVY_TO_SKY })],
 	};
@@ -252,10 +257,5 @@ describe('clients that drop CSS gradients', () => {
 			}
 			expect(html).toContain('linear-gradient(to right, #bae6fd 0%, #1e3a8a 100%)');
 		});
-	});
-
-	it('leaves a full-width section, which paints no gradient, without a colour', () => {
-		const html = render('yahooMail', [onGradient('text', { ...white.content, fullWidth: true })]);
-		expect(html).not.toContain('#1e3a8a');
 	});
 });

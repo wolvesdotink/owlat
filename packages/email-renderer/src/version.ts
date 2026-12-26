@@ -138,5 +138,9 @@
  *      table caption, the menu icon and the alt text of social icons follow
  *      the dark colours. Links do too in Outlook.com, which needs a class on
  *      each of them.
+ *   32  A full-width block paints its gradient, over the solid colour other
+ *      blocks have under theirs. In dark mode it gives way to a dark background
+ *      of the block. A long address or word in a text, list or button breaks
+ *      where it does not fit.
  */
-export const EMAIL_RENDERER_VERSION = 31;
+export const EMAIL_RENDERER_VERSION = 32;

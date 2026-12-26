@@ -18,6 +18,7 @@ import schema from '../../schema';
 import { internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import type { QueryCtx } from '../../_generated/server';
+import { ENGAGEMENT_PASS_PAGE_SIZE } from '../engagementPasses';
 import { resolveRecipientPage, type ResolvedPage } from '../audienceResolution';
 import { streamAudienceCandidates } from '../audienceCandidates';
 import type { StoredAudience } from '../audience';
@@ -151,6 +152,33 @@ describe('resolveRecipientPage — one page reads only what the page needs', () 
 		expect(pages).toBeGreaterThan(4);
 		expect(seen.size).toBe(2_000);
 	});
+
+	it.each([
+		['segment (property AND topic)', PRO_AND_NEWS],
+		['topic', NEWS_TOPIC],
+	] as const)(
+		'%s: a page of an engagement pass stays in the budget and reads no more for a larger list',
+		async (name, audience) => {
+			const cost = async (contacts: number) => {
+				const reader = createInstrumentedReader(seedPopulation(contacts, 0));
+				const page = await handler(
+					{ db: reader.db },
+					{
+						audience,
+						cursor: '',
+						numItems: ENGAGEMENT_PASS_PAGE_SIZE,
+						engagement: { campaignId: 'campaigns:x', pass: 'everyone', walkStartedAt: 0 },
+					}
+				);
+				expect(page.recipients.length).toBeGreaterThan(0);
+				return { ...reader.counters };
+			};
+			const small = await cost(1_100);
+			expect(small.queries).toBeLessThanOrEqual(3_000);
+			expect(small.documents).toBeLessThanOrEqual(12_000);
+			expect(await cost(4_000)).toEqual(small);
+		}
+	);
 });
 
 // ── Behaviour on the real query engine ───────────────────────────────────
