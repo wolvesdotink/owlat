@@ -16,7 +16,9 @@
  * hand.
  *
  * Mail in Spam is left alone, as at delivery: a matching rule is no reason to
- * put it among trusted mail. "Not spam" is the way out.
+ * put it among trusted mail. "Not spam" is the way out. The exception is a
+ * filter that says the sender never goes to Spam: its run brings that sender's
+ * mail back, for the messages the same rule would have let through on arrival.
  */
 
 import { v } from 'convex/values';
@@ -36,6 +38,8 @@ import { recordMessageCounters } from './messageCounters';
 import { recordLabelMembership } from './labelMessageIndex';
 import { changedRemoteFlags, recordRemoteChanges, type RemoteChange } from './external/remoteOps';
 import { FolderFlagWrites } from './flagWrites';
+import { spamOverrideOf } from './senderRules';
+import { isFiledAwayByFilters, isTrustRule, storedTrustHold } from './senderTrust';
 
 /**
  * Messages read per transaction. Smaller than the attachment backfill's page:
@@ -55,6 +59,8 @@ const SAFE_ACTION_TYPES = new Set([
 	// and is undone by deleting the rule — the stamp then names no rendered
 	// section, so `mail/sections.ts` reads the mail back under "Everything else".
 	'pinToSection',
+	// Brings mail back from Spam, under delivery's own conditions (`isRescued`).
+	'neverSpam',
 	// sendToDigest / placeInUpdates / placeInNeedsMe / archiveAfter / notify are
 	// not retroactive: explicit no-ops here, handled by lane rules.
 ]);
@@ -242,6 +248,45 @@ async function applyActions(
 }
 
 /**
+ * Whether the run may take a matching message out of Spam: the filter keeps its
+ * sender out of Spam, nothing holds the message there, and no block of the same
+ * sender would file the next one right back.
+ */
+async function isRescued(
+	ctx: MutationCtx,
+	filter: Doc<'mailFilters'>,
+	allFilters: Doc<'mailFilters'>[],
+	message: Doc<'mailMessages'>
+): Promise<boolean> {
+	if (!isTrustRule(filter) || (await storedTrustHold(ctx.db, message)) !== null) return false;
+	if ((await spamOverrideOf(ctx.db, message.mailboxId, message.fromAddress)) !== null) return false;
+	const evalMessage = await evalMessageFromRow(ctx.db, message);
+	return !isFiledAwayByFilters(allFilters, evalMessage, message.folderId);
+}
+
+/** Take messages out of Spam: the verdict falls and those still there go to the Inbox. */
+async function moveOutOfSpam(
+	ctx: MutationCtx,
+	mailboxId: Id<'mailboxes'>,
+	messages: Doc<'mailMessages'>[]
+): Promise<void> {
+	if (messages.length === 0) return;
+	const inbox = await ctx.db
+		.query('mailFolders')
+		.withIndex('by_mailbox_and_role', (q) => q.eq('mailboxId', mailboxId).eq('role', 'inbox'))
+		.first();
+	const left: Id<'mailMessages'>[] = [];
+	for (const { _id, folderId } of messages) {
+		await ctx.db.patch(_id, { spamVerdict: 'ham', updatedAt: Date.now() });
+		// The filter's own move may have taken it elsewhere already.
+		if ((await ctx.db.get(_id))?.folderId === folderId) left.push(_id);
+	}
+	if (inbox && left.length > 0) {
+		await moveMessagesToFolder(ctx, { messageIds: left, targetFolderId: inbox._id });
+	}
+}
+
+/**
  * One page of the sweep, then reschedule. The job row is re-read every batch so
  * a `cancel` between pages actually stops it; the filter is re-read too, so
  * deleting or editing the rule mid-walk ends (or updates) the sweep rather than
@@ -271,13 +316,27 @@ export const runBatch = internalMutation({
 			.query('mailFolders')
 			.withIndex('by_mailbox_and_role', (q) => q.eq('mailboxId', job.mailboxId).eq('role', 'spam'))
 			.first();
+		const allFilters = isTrustRule(filter)
+			? await ctx.db
+					.query('mailFilters')
+					.withIndex('by_mailbox', (q) => q.eq('mailboxId', job.mailboxId))
+					.collect() // bounded: one mailbox's filters
+			: [];
 		const matches: Doc<'mailMessages'>[] = [];
+		const rescued: Doc<'mailMessages'>[] = [];
 		for (const message of page) {
-			if (message.folderId === spam?._id) continue;
-			if (filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
-				matches.push(message);
+			const isInSpam = message.folderId === spam?._id;
+			if (isInSpam && allFilters.length === 0) continue;
+			if (!filterConditionsMatch(filter, await evalMessageFromRow(ctx.db, message, filter)))
+				continue;
+			if (isInSpam) {
+				if (!(await isRescued(ctx, filter, allFilters, message))) continue;
+				rescued.push(message);
+			}
+			matches.push(message);
 		}
 		await applyActions(ctx, filter, job.mailboxId, matches);
+		await moveOutOfSpam(ctx, job.mailboxId, rescued);
 
 		await ctx.db.patch(job._id, {
 			cursor: isDone ? undefined : continueCursor,

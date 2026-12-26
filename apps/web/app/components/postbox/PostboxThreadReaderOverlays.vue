@@ -9,7 +9,7 @@ import type { usePostboxReaderBrief } from '~/composables/postbox/usePostboxRead
 /**
  * What PostboxThreadReader opens over the conversation: the keyboard-flow
  * pickers for the open message, the full brief, the sender profile, the
- * share-in-chat and share-as-image dialogs and the attachment Quick Look. One
+ * share-in-chat, share-as-image and never-spam dialogs and the attachment Quick Look. One
  * of each per reader, whichever message card asked for it.
  */
 defineProps<{
@@ -98,6 +98,14 @@ const shareImageMessage = defineModel<PostboxReaderMessage | null>('shareImageMe
 		v-if="shareImageMessage"
 		:message="shareImageMessage"
 		@close="shareImageMessage = null"
+	/>
+
+	<!-- Lazy: only for mail in Spam, or from the command palette. -->
+	<LazyPostboxNeverSpamDialog
+		v-if="actions.spam.neverSpamMessageId.value"
+		:message-id="actions.spam.neverSpamMessageId.value"
+		:spam="actions.spam"
+		@close="actions.spam.neverSpamMessageId.value = null"
 	/>
 
 	<!-- Quick Look overlay for image/PDF attachments (Teleports to body). -->

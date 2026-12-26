@@ -166,7 +166,11 @@ route 22 pages/dashboard/preferences/app-passwords.vue
 route 27 pages/dashboard/preferences/booking.vue
 route 71 pages/dashboard/preferences/device.vue
 route 63 pages/dashboard/preferences/external-account.vue
-route 54 pages/dashboard/preferences/filters.vue
+# The senders that never go to Spam are always on this page, so their list loads
+# with it. As a chunk of its own it splits the shared code and the page gets bigger.
+# The filter editor brings the list of shared mailbox domains, to say why a rule
+# cannot name one.
+route 56 pages/dashboard/preferences/filters.vue
 route 18 pages/dashboard/preferences/forwarding.vue
 route 32 pages/dashboard/preferences/index.vue
 route 23 pages/dashboard/preferences/members/[mailboxId].vue
@@ -383,7 +387,9 @@ deferred 162 components/postbox/PostboxAllInboxesLayout.vue
 deferred 7 components/postbox/PostboxArrivalUndoHost.vue
 deferred 24 components/postbox/PostboxComposerDesigner.vue
 deferred 11 components/postbox/PostboxContactsCardDavPanel.vue
+deferred 15 components/postbox/PostboxNeverSpamDialog.vue
 deferred 16 components/postbox/PostboxShareImageDialog.vue
+deferred 4 components/postbox/PostboxSpamBar.vue
 deferred 362 components/postbox/PostboxThreadReader.vue
 deferred 78 components/preferences/mcp/PreferencesMcpPendingActionCard.vue
 # The slow-save Details dialog opens while the backend is already slow, so it

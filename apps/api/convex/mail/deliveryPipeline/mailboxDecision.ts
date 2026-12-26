@@ -18,14 +18,18 @@
  *
  * Who decides the folder, strongest first:
  *   1. A `discard` filter: the message is dropped, spam or not.
- *   2. Quarantine (spam verdict, infected attachment, enforced DMARC fail or
+ *   2. A "never goes to Spam" rule of the mailbox takes a spam verdict off a
+ *      message that provably comes from the sender it names and carries no sign
+ *      of harm (`../senderTrust.ts`). It lifts nothing else on this list, and
+ *      the filters below still run, so a block of the same sender wins.
+ *   3. Quarantine (spam verdict, infected attachment, enforced DMARC fail or
  *      unproven SPF hard fail that no trusted forwarder's ARC seal rescues): Spam, and nothing below runs.
- *      Filter conditions read headers the sender wrote, so a match proves
+ *      Filter conditions read headers the sender wrote, so a match alone proves
  *      nothing about who sent the message and must not vouch for it.
- *   3. The mailbox's manual filters in priority order: a folder of their own,
+ *   4. The mailbox's manual filters in priority order: a folder of their own,
  *      then Trash. "Block sender" is such a filter, with the first priority.
- *   4. Sender status (Archive for an unsubscribed or auto-archived sender).
- *   5. The Inbox.
+ *   5. Sender status (Archive for an unsubscribed or auto-archived sender).
+ *   6. The Inbox.
  * A muted conversation turns any Inbox target, a filter's too, into Archive.
  *
  * Plain-language and AI rules, categories, forwarding and the vacation reply
@@ -40,6 +44,7 @@ import type { Doc, Id } from '../../_generated/dataModel';
 import { extractEmail } from '../../lib/emailAddress';
 import type { SenderStatusAtDelivery } from '../arrival/hooks';
 import type { SenderHeuristics } from '../senderHeuristics';
+import { matchingTrustRule, trustHold } from '../senderTrust';
 import type { SettledRouting } from './captureGate';
 import type { MailboxDeliveryArgs } from './ingestFields';
 import type { insertDeliveredMessage } from './insert';
@@ -59,8 +64,9 @@ export interface FilteredDelivery {
 }
 
 /**
- * Fill in a missing spam verdict (an MTA-supplied one always wins) and reduce
- * the user's filters to a delivery decision. A `discard` in `filter` means the
+ * Fill in a missing spam verdict (an MTA-supplied one always wins), take it off
+ * a sender the mailbox trusts, and reduce the user's filters to a delivery
+ * decision. A `discard` in `filter` means the
  * message is dropped without writing anything.
  */
 export function filterDelivery(
@@ -77,7 +83,7 @@ export function filterDelivery(
 		spamScore: args.spamScore,
 		spamVerdict: args.spamVerdict,
 	});
-	const filter = resolveFilterOutcome(filters, {
+	const message = {
 		from: fromAddress,
 		to: args.to.map(extractEmail),
 		cc: args.cc.map(extractEmail),
@@ -86,8 +92,20 @@ export function filterDelivery(
 		bodyHtml: args.htmlBodyInline,
 		size: args.rawSize,
 		hasAttachment: args.attachments.length > 0,
-	});
-	return { fromAddress, spamScore, spamVerdict, filter };
+	};
+	const isTrusted =
+		spamVerdict === 'spam' &&
+		matchingTrustRule(filters, message) !== undefined &&
+		trustHold(
+			{ ...args, fromAddress, spamVerdict },
+			{ html: args.htmlBodyInline, text: args.textBodyInline }
+		) === null;
+	return {
+		fromAddress,
+		spamScore,
+		spamVerdict: isTrusted ? 'ham' : spamVerdict,
+		filter: resolveFilterOutcome(filters, message),
+	};
 }
 
 export interface MailboxRouting extends FilteredDelivery {
@@ -193,6 +211,7 @@ export function deliveredMessageInput(
 		spamScore: routing.spamScore,
 		spamVerdict: routing.spamVerdict,
 		virusVerdict: args.virusVerdict,
+		isAttachmentRefused: args.isAttachmentRefused,
 		spfResult: args.spfResult,
 		dkimResult: args.dkimResult,
 		dmarcResult: args.dmarcResult,

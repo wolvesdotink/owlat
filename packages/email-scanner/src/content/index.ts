@@ -14,7 +14,9 @@
 
 import type { ContentFlag, ContentScanResult, ContentScanLevel } from '../types.js';
 import { contentRules, type ScanInput } from './rule.js';
-import { extractUrls } from './phishingUrls.js';
+import { organizationalDomain } from '@owlat/shared/spfAlignment';
+import { extractUrls, scanExtractedUrls } from './phishingUrls.js';
+import { isExtensionAllowed } from '../files/filePolicy.js';
 import { decodeHtmlEntities } from './htmlEntities.js';
 import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 
@@ -25,12 +27,12 @@ import { capContentScanInput, removeSpans, replaceTags } from './htmlScan.js';
 //     → caps-abuse + excessive-punctuation (both from subjectAnalysis)
 //     → prohibited-content
 import './spamKeywords.js';
-import './homoglyphs.js';
+import { scanHomoglyphs } from './homoglyphs.js';
 import './subjectAnalysis.js';
-import './prohibitedContent.js';
+import { scanProhibitedContent } from './prohibitedContent.js';
 // Header-aware rule — no-ops unless scanContent is given From/Reply-To. Ordered
 // last so its flags append after the body/URL rules (stable iteration order).
-import './senderImpersonation.js';
+import { scanSenderImpersonation } from './senderImpersonation.js';
 
 /**
  * Strip HTML tags to get plain text for keyword scanning.
@@ -134,6 +136,61 @@ export function scanContent(
 		flags,
 		level,
 	};
+}
+
+/** Schemes that carry their own page or program instead of opening a site. */
+const DANGEROUS_SCHEME = /^(?:javascript|vbscript|data):/i;
+
+/**
+ * Whether the content tries to pass for someone else, for a caller that is
+ * ready to overlook ordinary spam wording from a sender it can identify.
+ *
+ * Any one of these is enough:
+ * - a link that shows one organisation's address and opens another's;
+ * - a link to a known phishing pattern or a dangerous scheme;
+ * - look-alike letters in the domain a link opens, or in the sender domain;
+ * - a request for a password or payment data next to a link that leaves the
+ *   sender's site, or two such requests.
+ *
+ * `links` carry the verdict of the reader's own marker (`judgedLinks` in
+ * `@owlat/shared/postboxLinkTransparency`), so the two cannot disagree. The name
+ * of a shared document ("Offer.pdf") is the one address that does not count.
+ *
+ * `ownDomain` is the domain the message is proven to come from. A link that
+ * opens that organisation's site is not a disguise, and neither is a link that
+ * names it and goes through a click tracker first; where such a link goes is
+ * still checked.
+ */
+export function hasPhishingSigns(
+	content: {
+		text: string;
+		links: ReadonlyArray<{ href: string; host: string | null; shownHost: string | null }>;
+	},
+	sender: { from?: string; ownDomain?: string }
+): boolean {
+	const own = organizationalDomain(sender.ownDomain ?? '');
+	const foreign = content.links.flatMap(({ host, shownHost }) => {
+		const opens = organizationalDomain(host ?? '');
+		return host && opens !== own ? [{ host, opens, shownHost }] : [];
+	});
+	const isDisguised =
+		foreign.some(({ opens, shownHost }) => {
+			if (!shownHost || isExtensionAllowed(shownHost)) return false;
+			const shows = organizationalDomain(shownHost);
+			return shows !== opens && shows !== own;
+		}) ||
+		content.links.some(({ href }) => DANGEROUS_SCHEME.test(href)) ||
+		// Only the host, since these patterns read a URL more loosely than a browser.
+		scanExtractedUrls(foreign.map(({ host }) => ({ href: `https://${host}/`, text: '' }))).some(
+			(flag) => flag.type === 'phishing_url'
+		) ||
+		scanHomoglyphs(content.links.map(({ href }) => ({ href, text: '' }))).length > 0 ||
+		scanSenderImpersonation(sender.from).some(
+			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
+		);
+	if (isDisguised) return true;
+	const requests = scanProhibitedContent(content.text).length;
+	return requests > 1 || (requests > 0 && foreign.length > 0);
 }
 
 // Pluggability primitives (the public extension surface)

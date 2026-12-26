@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyLinkTransparency, linkDestination } from '../postboxLinkTransparency';
+import { applyLinkTransparency, judgedLinks, linkDestination } from '../postboxLinkTransparency';
 
 describe('applyLinkTransparency — destination tooltip', () => {
 	it('adds a title with the real destination host', () => {
@@ -44,6 +44,20 @@ describe('applyLinkTransparency — text-vs-href mismatch marker', () => {
 	it('flags bare-domain visible text pointing elsewhere', () => {
 		const html = '<a href="https://phish.example/x">paypal.com</a>';
 		expect(applyLinkTransparency(html)).toContain('→ phish.example');
+	});
+
+	it.each([
+		'\u0001https://phish.example',
+		'ht\ntps://phish.example',
+		'https:\\\\phish.example',
+		'https:/phish.example',
+		'http:\\phish.example',
+		'http:phish.example',
+		'https://paypal.com%2F@phish.example/',
+	])('reads the target %j the way a browser does', (href) => {
+		const html = `<a href="${href}">paypal.com</a>`;
+		expect(applyLinkTransparency(html)).toContain('→ phish.example');
+		expect(judgedLinks(html)).toMatchObject([{ host: 'phish.example', shownHost: 'paypal.com' }]);
 	});
 
 	it('reads numerically-encoded visible text the way the reader sees it', () => {

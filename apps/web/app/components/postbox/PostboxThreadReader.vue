@@ -276,6 +276,7 @@ providePostboxReaderContext({
 		},
 	},
 	find,
+	spam: readerActions.spam,
 });
 </script>
 
@@ -367,6 +368,7 @@ providePostboxReaderContext({
 				/>
 			</template>
 		</PostboxReaderNotice>
+		<LazyPostboxSpamBar v-if="readerActions.spam.isInSpam(message)" :message-id />
 
 		<PostboxAiStrip
 			v-if="calm.asking.value && latestMessage"
@@ -432,8 +434,8 @@ providePostboxReaderContext({
 						@reply="replies.guardedReply(msg)"
 						@reply-all="replies.guardedReplyAll(msg)"
 						@forward="replies.openForward(msg)"
-						@report-spam="readerActions.reportSpamMessage(msg._id)"
-						@block-sender="readerActions.blockSenderOf(msg._id)"
+						@report-spam="readerActions.spam.reportSpamMessage(msg._id)"
+						@block-sender="readerActions.spam.blockSenderOf(msg._id)"
 						@create-filter="openPostboxFilterBuilderFrom(msg)"
 						@print="readerActions.runReaderAction('print')"
 						@copy-link="commands.copyConversationLink(conversationLinkOf(msg._id))"

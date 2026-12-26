@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scanContent } from '../content/index.js';
+import { hasPhishingSigns, scanContent } from '../content/index.js';
 
 describe('scanContent', () => {
 	it('returns clean for normal email content', () => {
@@ -22,7 +22,7 @@ describe('scanContent', () => {
 
 		expect(result.level).not.toBe('clean');
 		expect(result.pass).toBe(false);
-		expect(result.flags.some(f => f.type === 'spam_keywords')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'spam_keywords')).toBe(true);
 	});
 
 	it('detects phishing URLs', () => {
@@ -31,7 +31,7 @@ describe('scanContent', () => {
 			'<html><body><a href="https://paypa1.fake.xyz/login">Click here to verify</a></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'phishing_url')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'phishing_url')).toBe(true);
 	});
 
 	it('detects URL shorteners', () => {
@@ -40,7 +40,7 @@ describe('scanContent', () => {
 			'<html><body><a href="https://bit.ly/abc123">Click here</a></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'url_shortener')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'url_shortener')).toBe(true);
 	});
 
 	it('detects anchor text / href mismatch', () => {
@@ -49,7 +49,7 @@ describe('scanContent', () => {
 			'<html><body><a href="https://evil-site.com/steal">paypal.com</a></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'url_mismatch')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'url_mismatch')).toBe(true);
 	});
 
 	it('detects dangerous URI schemes', () => {
@@ -58,7 +58,7 @@ describe('scanContent', () => {
 			'<html><body><a href="javascript:alert(1)">Click</a></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'phishing_url' && f.severity === 'high')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'phishing_url' && f.severity === 'high')).toBe(true);
 	});
 
 	it('detects ALL CAPS subject abuse', () => {
@@ -67,7 +67,7 @@ describe('scanContent', () => {
 			'<html><body><p>Normal content</p></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'caps_abuse')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'caps_abuse')).toBe(true);
 	});
 
 	it('detects excessive punctuation', () => {
@@ -76,7 +76,7 @@ describe('scanContent', () => {
 			'<html><body><p>Normal content</p></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'excessive_punctuation')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'excessive_punctuation')).toBe(true);
 	});
 
 	it('detects prohibited content (advance fee fraud)', () => {
@@ -85,7 +85,7 @@ describe('scanContent', () => {
 			'<html><body><p>I am a Nigerian prince and I need your help with a wire transfer immediately.</p></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'prohibited_content')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'prohibited_content')).toBe(true);
 	});
 
 	it('detects credential phishing', () => {
@@ -94,7 +94,7 @@ describe('scanContent', () => {
 			'<html><body><p>Please confirm your password to continue.</p></body></html>'
 		);
 
-		expect(result.flags.some(f => f.type === 'prohibited_content')).toBe(true);
+		expect(result.flags.some((f) => f.type === 'prohibited_content')).toBe(true);
 	});
 
 	it('caps score at 100', () => {
@@ -122,5 +122,56 @@ describe('scanContent', () => {
 		);
 
 		expect(result.level).toBe('clean');
+	});
+});
+
+describe('hasPhishingSigns', () => {
+	const shop = { from: 'news@shop.example', ownDomain: 'shop.example' };
+	const link = (href: string, shownHost: string | null = null) => ({
+		href,
+		host: URL.canParse(href) ? new URL(href).hostname || null : null,
+		shownHost,
+	});
+	const signs = (links: Array<ReturnType<typeof link>>, text = '', sender = shop) =>
+		hasPhishingSigns({ text, links }, sender);
+
+	it('overlooks spam wording and ordinary newsletter links', () => {
+		expect(signs([link('https://shop.example/sale')], 'ACT NOW! You won. Free money!!!')).toBe(
+			false
+		);
+		// Links that name the sender's own site and go through a click tracker.
+		for (const shown of ['shop.example', 'www.shop.example']) {
+			expect(signs([link('https://click.tracker.example/1', shown)])).toBe(false);
+		}
+	});
+
+	it('reports a single link that shows another address than it opens', () => {
+		for (const shown of ['bank.example', 'shop.example.evil.test', 'my_shop.example"', 'a.b']) {
+			expect(signs([link('https://a.evil.example', shown)])).toBe(true);
+		}
+		expect(signs([link('https://www.bank.example/a', 'bank.example')])).toBe(false);
+		expect(signs([link('https://files.example/1', 'offer.pdf')])).toBe(false);
+	});
+
+	it('reports a phishing address and a dangerous scheme, whatever the link shows', () => {
+		for (const href of [
+			'https://paypa1.fake.xyz/login',
+			'JAVASCRIPT:alert(1)',
+			'data:text/html,x',
+		]) {
+			expect(signs([link(href, 'shop.example')])).toBe(true);
+		}
+		expect(signs([link('https://раураl.com/x')])).toBe(true);
+	});
+
+	it('reports a request for a password only with a link that leaves the site', () => {
+		const request = 'Please verify your password.';
+		expect(signs([link('https://evil.example/a')], request)).toBe(true);
+		expect(signs([link('https://my.shop.example/a')], request)).toBe(false);
+	});
+
+	it('gives a sender at a shared mailbox domain no site of its own', () => {
+		const sender = { from: 'someone@gmail.com', ownDomain: '' };
+		expect(signs([link('https://a.evil.example', 'gmail.com')], '', sender)).toBe(true);
 	});
 });

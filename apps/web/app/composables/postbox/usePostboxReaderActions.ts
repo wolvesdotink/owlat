@@ -18,6 +18,7 @@ import {
 	optimisticTrash,
 } from '~/lib/mailOptimistic/mailUpdaters';
 import { usePostboxPinAction } from './usePostboxPins';
+import { usePostboxReaderSpam, type PostboxSpamMessage } from './usePostboxReaderSpam';
 
 /** The live thread fields the reader's thread-level actions branch on. */
 export type ReaderActionThread = {
@@ -30,6 +31,7 @@ export type ReaderActionThread = {
 /** The open message as the actions see it: id plus the text the snooze hint reads. */
 type ReaderActionMessage = SenderShortcutMessage & {
 	_id: string;
+	folderId?: string;
 	subject: string;
 	snippet?: string;
 	flagSeen?: boolean;
@@ -77,7 +79,7 @@ export function usePostboxReaderActions(opts: {
 	getMessage: () => ReaderActionMessage;
 	messageId: ComputedRef<Id<'mailMessages'>>;
 	mailboxId: ComputedRef<Id<'mailboxes'>>;
-	allMessages: ComputedRef<ReadonlyArray<{ _id: string }>>;
+	allMessages: ComputedRef<ReadonlyArray<PostboxSpamMessage>>;
 	readerThread: ComputedRef<ReaderActionThread | null | undefined>;
 	autoAdvance: Ref<PostboxAutoAdvanceMode> | ComputedRef<PostboxAutoAdvanceMode>;
 	/**
@@ -153,15 +155,6 @@ export function usePostboxReaderActions(opts: {
 	const moveOp = useBackendOperation(api.mail.messageActions.move, {
 		label: () => t('components.postbox.postboxThreadReader.moveOperation'),
 		optimisticUpdate: optimisticMove,
-	});
-	const reportSpamOp = useBackendOperation(api.mail.messageActions.reportSpam, {
-		label: () => t('components.postbox.postboxThreadReader.reportSpam'),
-	});
-	const notSpamOp = useBackendOperation(api.mail.messageActions.notSpam, {
-		label: () => t('components.postbox.postboxThreadReader.notSpamOperation'),
-	});
-	const blockSenderOp = useBackendOperation(api.mail.messageActions.blockSender, {
-		label: () => t('components.postbox.postboxThreadReader.blockSender'),
 	});
 
 	// Successful triage registers its inverse for the "Undo — Cmd+Z" toast
@@ -360,24 +353,13 @@ export function usePostboxReaderActions(opts: {
 		registerTriageUndo('moved', result, { scope: targetFolderId });
 	}
 
-	function reportSpamMessage(msgId: string) {
-		const messageIds = [msgId as Id<'mailMessages'>];
-		const run = async () => {
-			const result = await reportSpamOp.run({ messageIds });
-			// Undo = notSpam (clears the verdict, parks in Inbox) + move back to
-			// the true source folder when it wasn't the Inbox.
-			registerTriageUndo('spam', result, { before: () => notSpamOp.run({ messageIds }) });
-			return result;
-		};
-		// Only the OPEN message's spam report ejects the reader; reporting an
-		// older message inside the thread keeps the conversation open.
-		if (msgId === getMessage()._id) void runAndAdvance(run);
-		else void run();
-	}
-
-	function blockSenderOf(msgId: string) {
-		void blockSenderOp.run({ messageId: msgId as Id<'mailMessages'> });
-	}
+	const spam = usePostboxReaderSpam({
+		openMessage: getMessage,
+		messages: allMessages,
+		folders,
+		runAndAdvance,
+		registerUndo: registerTriageUndo,
+	});
 
 	/** Live starred state of a specific message in the thread. */
 	function isMessageStarred(msg: { _id: string; flagFlagged?: boolean }): boolean {
@@ -456,10 +438,16 @@ export function usePostboxReaderActions(opts: {
 				moveDialogOpen.value = true;
 				break;
 			case 'reportSpam':
-				reportSpamMessage(getMessage()._id);
+				spam.reportSpamMessage(getMessage()._id);
 				break;
 			case 'blockSender':
-				blockSenderOf(getMessage()._id);
+				void spam.blockSenderOf(getMessage()._id);
+				break;
+			case 'notSpam':
+				if (spam.isInSpam(getMessage())) spam.notSpamMessage(getMessage()._id);
+				break;
+			case 'neverSpam':
+				spam.neverSpamSenderOf(getMessage()._id);
 				break;
 			case 'print': {
 				if (!import.meta.client) break;
@@ -490,8 +478,7 @@ export function usePostboxReaderActions(opts: {
 		snoozeOpenMessageUntilReply,
 		applyLabelToOpenMessage,
 		moveOpenMessageTo,
-		reportSpamMessage,
-		blockSenderOf,
+		spam,
 		runReaderAction,
 		runAndAdvance,
 	};

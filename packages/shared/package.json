@@ -514,6 +514,10 @@
 			"types": "./src/mailSegments.ts",
 			"import": "./src/mailSegments.ts"
 		},
+		"./senderTrust": {
+			"types": "./src/senderTrust.ts",
+			"import": "./src/senderTrust.ts"
+		},
 		"./spfAlignment": {
 			"types": "./src/spfAlignment.ts",
 			"import": "./src/spfAlignment.ts"
