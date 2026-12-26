@@ -367,6 +367,46 @@ describe('text keeps its look while it is edited', () => {
 	);
 });
 
+describe('the heading font of the theme', () => {
+	const lora = { ...theme, headingFontFamily: "'Lora', Georgia, serif" };
+	const fontOf = (root: ParentNode, tag: string) =>
+		root.querySelector<HTMLElement>(tag)!.style.fontFamily;
+	const mountText = async (
+		component: typeof DocumentBlock | typeof InlineTextEditor,
+		source: EditorBlock
+	) => {
+		const w = mount(component, {
+			attachTo: document.body,
+			props: { block: source, theme: lora },
+		});
+		await settle();
+		return w;
+	};
+
+	it('shows on a heading Block, also while it is edited', async () => {
+		const source = text('Heading', { blockType: 'h1' });
+		for (const component of [DocumentBlock, InlineTextEditor]) {
+			const w = await mountText(component, source);
+			const root = w.element.shadowRoot ?? w.get('[data-rendered-block]').element.shadowRoot!;
+			expect(fontOf(root, 'h1')).toContain('Lora');
+		}
+	});
+
+	it('shows on a heading inside a text Block, also while it is edited', async () => {
+		const html = '<h2>Heading</h2><p>Body</p>';
+		const shown = await mountText(DocumentBlock, text(html));
+		expect(fontOf(shown.element.shadowRoot!, 'h2')).toContain('Lora');
+		expect(fontOf(shown.element.shadowRoot!, 'p')).toBe('');
+
+		const headingFont = async (source: EditorBlock) =>
+			(await mountText(InlineTextEditor, source))
+				.get<HTMLElement>('[data-inline-text]')
+				.element.style.getPropertyValue('--eb-heading-font');
+		expect(await headingFont(text(html))).toContain('Lora');
+		expect(await headingFont(text(html, { fontFamily: 'Verdana' }))).toBe('inherit');
+	});
+});
+
 describe('what surrounds the markup', () => {
 	it("applies the email's own head rules and nothing the page passes down", async () => {
 		const w = mount(DocumentBlock, { props: { block: block('text'), theme } });

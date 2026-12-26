@@ -120,5 +120,9 @@
  *      system font after it in its stack, and no longer sees the links and
  *      `@font-face` rules that load web fonts. An email in system fonts is
  *      unchanged.
+ *   28  Headings are in the theme's heading font, also without heading
+ *      defaults, and so are heading tags inside a text block. An email whose
+ *      theme names none, or the body font, is unchanged. A quoted value in
+ *      custom CSS no longer ends the style attribute it is inlined into.
  */
-export const EMAIL_RENDERER_VERSION = 27;
+export const EMAIL_RENDERER_VERSION = 28;

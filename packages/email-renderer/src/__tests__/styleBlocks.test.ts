@@ -4,6 +4,7 @@ import { GMAIL_CSS_LIMIT_CHARS } from '@owlat/shared/emailLimits';
 import { registerBlock, unregisterBlock } from '../blocks';
 import { blockFixtures } from '../preview/fixtures';
 import { renderEmailHtml } from '../renderer';
+import { sanitizeCss } from '../sanitize';
 import type { RenderContext, RenderOptions } from '../types';
 
 /** The contents of the `<style>` elements in `<head>`, the only ones Gmail reads. */
@@ -150,5 +151,83 @@ describe('the outermost layout table', () => {
 		const dark = headStyles([text])[1]!;
 		const query = dark.slice(dark.indexOf('@media (prefers-color-scheme:dark){'));
 		expect(query).toMatch(/^[^{]*\{\n[^{}]*\.body-bg[^{}]*\{background-color:#121212!important\}/);
+	});
+});
+
+describe('custom CSS', () => {
+	it.each([
+		'</style><script>alert(1)</script>',
+		'<</style>/style><script>alert(1)</script>',
+		'<</STYLE\n>/STYLE ><script>alert(1)</script>',
+		'<<<style>/style>/style><script>alert(1)</script>',
+		'<@import x;/style><script>alert(1)</script>',
+		'<expression(x)/style><script>alert(1)</script>',
+		'<behavior:x;/style><script>alert(1)</script>',
+		'\\</style\\><script>alert(1)</script>',
+	])('cannot close its element: %s', (customCss) => {
+		for (const minify of [false, true]) {
+			const html = renderEmailHtml([text], { customCss, minify });
+			expect(html.match(/<\/style/gi)).toHaveLength(
+				renderEmailHtml([text], { minify }).match(/<\/style/gi)!.length + 1
+			);
+			expect(html).toMatch(/<\/style><\/head>/);
+		}
+	});
+
+	it.each([
+		['@import', '@import url(https://example.com/a.css);'],
+		['@import', '@import"https://example.com/a.css";'],
+		['@import', '@import/**/"https://example.com/a.css";'],
+		['@import', '@imp@import x;ort url(https://example.com/a.css);'],
+		['@import', '@importexpression(x) url(https://example.com/a.css);'],
+		['@import', '@\\69mport "https://example.com/a.css";'],
+		['@import', '@IMPOR\\000054 "https://example.com/a.css";'],
+		['@import', '@i\\mport "https://example.com/a.css";'],
+		['@import', '@i\\6<style>dport "https://example.com/a.css";'],
+		['expression(', 'a{width:expression(alert(1))}'],
+		['expression(', 'a{width:expexpression()ression(alert(1))}'],
+		['expression(', 'a{width:e\\78 pression(alert(1))}'],
+		['expression(', 'a{width:expression/**/(alert(1))}'],
+		['behavior:', 'a{behavior:url(x.htc)}'],
+		['behavior:', 'a{behav@import x;ior:url(x.htc)}'],
+		['behavior:', 'a{be\\68 avior:url(x.htc)}'],
+		['behavior:', 'a{behavior/**/:url(x.htc)}'],
+		['-moz-binding:', 'a{-moz-bin-moz-binding:x;ding:url(x.xml)}'],
+		['javascript:', 'a{background:url("java\\73 cript:alert(1)")}'],
+		['javascript:', 'a{background:u\\72l(javascript:alert(1))}'],
+	])('holds no %s after %s', (blocked, css) => {
+		const plain = sanitizeCss(css)
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.replace(/\\([\da-f]{1,6})\s?|\\(.)/gi, (_escape, hex?: string, char?: string) =>
+				hex ? String.fromCodePoint(parseInt(hex, 16)) : char!
+			);
+		expect(plain.toLowerCase()).not.toContain(blocked);
+	});
+
+	it('holds no blocked name put together by moving its web fonts out', () => {
+		const customCss = 'a{behavior@font-face{}:url(x.htc);width:expression@font-face{}(1)}';
+		const html = renderEmailHtml([text], { customCss });
+		expect(html).not.toMatch(/behavior\s*:|expression\s*\(/);
+	});
+
+	it.each([
+		'.a{color:red}\n.a>.b~c+d{content:"a > b"}',
+		'@media (400px<=width<=700px){.a{color:red}}',
+		'@media (width < 600px){.a{color:red}}',
+		'@media (400px<width){.a{color:red}}',
+		'@supports not (display:grid){.a{float:left}}',
+		'.a::before{content:"1 < 2 <b> \\201C \\"x\\" \\\\"}',
+		'html{scroll-behavior:smooth;overscroll-behavior:none;color:red}',
+		'.behavior:hover,.import,#behavior:hover{color:red}',
+		'.\\31 0px,.w-1\\/2,.md\\:flex{width:50%\\9}',
+		'<!-- .a{color:red} -->',
+		'/* @head-only */ .a{background:url("https://example.com/import.png?a=1&b=2")}',
+	])('stays as written: %s', (css) => {
+		expect(sanitizeCss(css)).toBe(css);
+	});
+
+	it('loses the element tags pasted with it, and shows a closing tag in a string', () => {
+		expect(sanitizeCss('<style type="text/css">.a{color:red}</style>')).toBe('.a{color:red}');
+		expect(sanitizeCss('.a{content:"</b>"}')).toBe('.a{content:"\\3c /b>"}');
 	});
 });

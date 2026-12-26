@@ -102,6 +102,12 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	const theme = computed<Required<EmailTheme>>(() => ({
 		...defaultTheme,
 		...props.config?.theme,
+		// The default theme names a heading font. The email, rendered from the
+		// host's theme alone, has headings in its body font when it names none.
+		headingFontFamily:
+			props.config?.theme?.headingFontFamily ??
+			props.config?.theme?.fontFamily ??
+			defaultTheme.headingFontFamily,
 		backgroundColor: emailBackgroundColor.value,
 	}));
 

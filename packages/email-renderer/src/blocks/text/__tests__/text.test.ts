@@ -4,7 +4,7 @@ import type { TextBlockContent } from '@owlat/shared';
 import type { RenderArgs } from '../../_module';
 import type { RenderContext } from '../../../types';
 
-const ctx = { linkTransform: undefined } as RenderContext;
+const ctx = { linkTransform: undefined, theme: {} } as RenderContext;
 const args = (
 	content: TextBlockContent,
 	placement: 'root' | 'column' = 'root'
