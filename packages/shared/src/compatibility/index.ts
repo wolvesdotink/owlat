@@ -19,16 +19,15 @@ export {
 	emailClientFamilies,
 	emailClientColumns,
 	emailClientColumnName,
-	emailOpenShares,
 	emailOpenShareColumns,
-	emailOpenSharesSource,
 	fullSupport,
 } from './clients';
+export { emailOpenShares, emailOpenSharesSource } from './openShares';
+export type { EmailOpenShare } from './openShares';
 export type {
 	EmailClientColumn,
 	EmailClientFamily,
 	EmailClientInfo,
 	EmailClientSimulator,
-	EmailOpenShare,
 	EmailPlatform,
 } from './clients';

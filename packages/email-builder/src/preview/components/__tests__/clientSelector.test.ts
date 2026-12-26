@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach } from 'vitest';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import ClientSelector from '../ClientSelector.vue';
-import { devicePresets, emailClients } from '../../data/clients';
+import { emailClients } from '../../data/clients';
+import { devicePresets } from '../../data/devices';
 import type { DevicePreset, EmailClient } from '../../types';
 
 /**
@@ -27,11 +28,18 @@ const mountSelector = (selectedClient: EmailClient | null = null) => {
 
 const buttons = (w: VueWrapper) => w.findAll('.ep-selector-button');
 
+/** Open the client list, which loads with its first opening (lazyPanels.ts). */
+const openClients = async (w: VueWrapper) => {
+	await buttons(w)[0]!.trigger('click');
+	await vi.dynamicImportSettled();
+	await flushPromises();
+};
+
 describe('ClientSelector', () => {
 	it('picks a client from the list and closes the dropdown', async () => {
 		const w = mountSelector();
 		expect(buttons(w)[0]!.text()).toContain('All Clients');
-		await buttons(w)[0]!.trigger('click');
+		await openClients(w);
 		expect(w.find('.ep-dropdown-clients').exists()).toBe(true);
 		expect(w.findAll('.ep-client-chip').length).toBeGreaterThan(0);
 
@@ -44,7 +52,7 @@ describe('ClientSelector', () => {
 
 	it('lists every client, with one share of opens per family and its source', async () => {
 		const w = mountSelector();
-		await buttons(w)[0]!.trigger('click');
+		await openClients(w);
 		const listed = w.findAll('.ep-client-item').map((item) => item.text());
 		expect(listed.sort()).toEqual(emailClients.map((client) => client.name).sort());
 		const groups = w.findAll('.ep-client-group-name').map((group) => group.text());
@@ -57,7 +65,7 @@ describe('ClientSelector', () => {
 		const gmail = emailClients.find((c) => c.id === 'gmail-webmail')!;
 		const w = mountSelector(gmail);
 		expect(buttons(w)[0]!.text()).toContain(gmail.name);
-		await buttons(w)[0]!.trigger('click');
+		await openClients(w);
 		expect(w.find('.ep-client-item.ep-client-selected').text()).toContain(gmail.name);
 		expect(w.find('.ep-client-item.ep-client-selected .ep-client-check').exists()).toBe(true);
 
@@ -67,7 +75,7 @@ describe('ClientSelector', () => {
 
 	it('picks a device grouped by type, with one dropdown open at a time', async () => {
 		const w = mountSelector();
-		await buttons(w)[0]!.trigger('click');
+		await openClients(w);
 		await buttons(w)[1]!.trigger('click');
 		expect(w.find('.ep-dropdown-clients').exists()).toBe(false);
 		expect(w.findAll('.ep-dropdown-devices .ep-dropdown-section')).toHaveLength(3);

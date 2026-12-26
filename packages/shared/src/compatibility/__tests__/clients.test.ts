@@ -6,8 +6,8 @@ import {
 	emailClientFamilies,
 	emailClients,
 	emailOpenShareColumns,
-	emailOpenShares,
 } from '../clients';
+import { emailOpenShares } from '../openShares';
 
 type Stats = Record<string, Record<string, Record<string, string>>>;
 const features = caniemail.data as unknown as Array<{ stats: Stats }>;
