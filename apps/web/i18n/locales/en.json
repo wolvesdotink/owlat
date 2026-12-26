@@ -38,7 +38,7 @@
 			"pageTitle": "Forgot password — Owlat",
 			"submit": "Send reset link",
 			"submitting": "Sending...",
-			"successBody": "If an account exists for {email}, we've sent a password reset link. It may take a few minutes to arrive.",
+			"successBody": "If an account exists for {email}, a reset link arrives within a few minutes. Check your spam folder before asking again: we send a few links an hour at most, and each works for an hour.",
 			"successHeading": "Check your email",
 			"title": "Reset your",
 			"titleAccent": "password"
@@ -13813,8 +13813,8 @@
 				"changePasswordTitle": "Change password",
 				"confirmDeleteLabel": "Type {word} to confirm",
 				"confirmPasswordLabel": "Confirm new password",
-				"confirmationSentApprove": "We sent a confirmation link to {email}. Follow it to approve changing your login email.",
-				"confirmationSentFinish": "We sent a confirmation link to {email}. Follow it to finish changing your login email.",
+				"confirmationSentApprove": "A confirmation link goes to {email}. Follow it to approve changing your login email. If none arrives, check your spam folder and try again in half an hour.",
+				"confirmationSentFinish": "A confirmation link goes to {email}. Follow it to finish changing your login email. If none arrives, check your spam folder and try again in half an hour.",
 				"currentPasswordLabel": "Current password",
 				"daysRemaining": "{days} day remaining | {days} days remaining",
 				"deleteAccountBody": "Deleting your account will permanently remove all your data after a 30-day grace period. During this period, you can cancel the deletion at any time.",
@@ -15154,7 +15154,7 @@
 			"verifyEmailCheck": "I've confirmed it",
 			"verifyEmailResend": "Send the email again",
 			"verifyEmailResendFailed": "The email couldn't be sent. Try again in a moment.",
-			"verifyEmailResent": "We sent another link. It can take a minute to arrive.",
+			"verifyEmailResent": "Another link is on its way, unless we've just sent you several. Check your spam folder too: each link works for an hour.",
 			"verifyEmailTitle": "Confirm your email",
 			"askForNewLink": "If it still doesn't work, ask the person who invited you for a new link."
 		}

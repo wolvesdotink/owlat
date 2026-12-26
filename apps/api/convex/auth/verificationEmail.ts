@@ -32,7 +32,7 @@ export function verificationEmailFor(params: {
 	};
 }
 
-function isEmailChangeToken(token: string): boolean {
+export function isEmailChangeToken(token: string): boolean {
 	const payload = token.split('.')[1];
 	if (!payload) return false;
 	try {

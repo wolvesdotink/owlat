@@ -158,10 +158,16 @@ export const resendMemberVerificationEmail = authedAction({
 			return { sent: false, email: target.email };
 		}
 
+		// checkpoint: the allowance is spent before the mail goes out, so parallel
+		// clicks cannot all send, and stays spent when the send fails.
+		await ctx.runMutation(internal.auth.authMailLimit.chargeAdminResend, {
+			recipient: target.email,
+		});
+
 		// Generates a fresh verification token and delivers it through the
 		// configured system-mail transport (systemMail.sendSystemEmail), which
 		// FAIL-CLOSED throws if no provider is configured.
-		const auth = createAuth(ctx);
+		const auth = createAuth(ctx, { isRecipientLimitCharged: true });
 		await auth.api.sendVerificationEmail({ body: { email: target.email } });
 
 		await ctx.runMutation(internal.auth.emailVerificationAdmin.recordResendAudit, {

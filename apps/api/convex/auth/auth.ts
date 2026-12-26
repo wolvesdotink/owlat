@@ -28,11 +28,12 @@ import {
 	generatePasswordResetEmailHtml,
 	generateChangeEmailVerificationHtml,
 } from '../lib/systemEmails';
+import { limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
 import { resolveTrustedOrigins } from './trustedOrigins';
 import { assertRegistrationAllowed } from './registrationGate';
-import { verificationEmailFor } from './verificationEmail';
+import { isEmailChangeToken, verificationEmailFor } from './verificationEmail';
 import { requireSystemSenderAddress } from '../lib/systemSender';
 
 // Custom access control to use 'editor' instead of 'member'
@@ -51,13 +52,20 @@ const editor = ac.newRole({ ...memberAc.statements });
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
 // Factory function to create auth options (used by adapter)
-export const createAuthOptions = (ctx: ActionCtx) => {
+export const createAuthOptions = (
+	ctx: ActionCtx,
+	// Set by a caller that charged its own limit for the mail it is about to send.
+	{ isRecipientLimitCharged = false }: { isRecipientLimitCharged?: boolean } = {}
+) => {
 	// Auth emails send through the configured system transport (Send system email
 	// module), which routes to whatever delivery provider is set up (MTA / Resend
 	// / SES) — so auth mail no longer hard-requires the built-in MTA. Closes over
 	// the action ctx so the four hooks below stay unchanged.
 	const sendViaMta = (params: { to: string; from: string; subject: string; html: string }) =>
 		ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
+	const isHeldBack = async (kind: AuthMailKind, recipient: string): Promise<boolean> =>
+		!isRecipientLimitCharged &&
+		(await ctx.runMutation(internal.auth.authMailLimit.isHeldBack, { kind, recipient }));
 	// Email verification is opt-in per deployment so enabling it can never lock
 	// out an existing install whose current users signed up before verification
 	// existed (they'd have no verified flag). Unset ⇒ off (current behavior); when
@@ -80,6 +88,7 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 		// Cast required: BetterAuth component bundles its own copy of Convex types
 		// which are structurally identical but nominally different (bun duplicate resolution)
 		database: authComponent.adapter(ctx as Parameters<typeof authComponent.adapter>[0]),
+		hooks: { before: limitAuthMailPerClient(ctx) },
 		// H3: enforce invite-only registration on the server. Fires for every email
 		// signup routed through the BetterAuth instance (the seed path uses the raw
 		// component adapter and is intentionally not gated). See
@@ -123,6 +132,7 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 			}) => {
 				const siteUrl = getOptional('SITE_URL') || 'http://localhost:3000';
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
+				if (await isHeldBack('passwordReset', user.email)) return;
 				const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
 
 				const html = generatePasswordResetEmailHtml(user.name || user.email, resetUrl);
@@ -171,6 +181,7 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 				}) => {
 					const from = `Owlat <${requireSystemSenderAddress()}>`;
 
+					if (await isHeldBack('emailChangeApproval', user.email)) return;
 					const html = generateChangeEmailVerificationHtml(user.name || user.email, newEmail, url);
 
 					await sendViaMta({
@@ -209,6 +220,8 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 				token: string;
 			}) => {
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
+				const kind = isEmailChangeToken(token) ? 'emailChangeVerification' : 'verification';
+				if (await isHeldBack(kind, user.email)) return;
 				const { subject, html } = verificationEmailFor({ user, url, token });
 
 				await sendViaMta({
@@ -414,6 +427,6 @@ export const createAuthOptions = (ctx: ActionCtx) => {
 };
 
 // Factory function to create auth instance with proper context
-export const createAuth = (ctx: ActionCtx) => {
-	return betterAuth(createAuthOptions(ctx));
+export const createAuth = (ctx: ActionCtx, limits?: { isRecipientLimitCharged?: boolean }) => {
+	return betterAuth(createAuthOptions(ctx, limits));
 };

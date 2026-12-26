@@ -1,3 +1,4 @@
+import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newBetterAuthHarness } from '../../__tests__/testModules';
 import { components } from '../../_generated/api';
@@ -34,6 +35,7 @@ function harness() {
 	vi.stubEnv('DEFAULT_FROM_DOMAIN', 'owlat.example');
 	vi.stubEnv('CONVEX_SITE_URL', 'https://api.owlat.example');
 	const t = newBetterAuthHarness();
+	rateLimiterTest.register(t);
 	const sent: SentEmail[] = [];
 	// The adapter forwards whichever component reference Better Auth asked for,
 	// which no single instantiation of convex-test's generic signature describes.

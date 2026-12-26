@@ -197,7 +197,10 @@ describe('accepting an invitation', () => {
 			}),
 			runAction: vi.fn(async () => ({ success: true })),
 			runMutation: vi.fn(async (ref, args) => {
-				profileWrites.push({ fn: getFunctionName(ref), args });
+				const fn = getFunctionName(ref);
+				// The recipient limit of the sign-up's confirmation mail: not held back.
+				if (fn === 'auth/authMailLimit:isHeldBack') return false;
+				profileWrites.push({ fn, args });
 				return null;
 			}),
 		} as unknown as ActionCtx;

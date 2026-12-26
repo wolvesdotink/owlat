@@ -134,6 +134,9 @@ Convex-side rate limits _are_ in place for:
   per UTC day (`apps/api/convex/transactional/sendCaps.ts`)
 - Form submissions, and the double opt-in mail one form may cause
   (`apps/api/convex/forms/confirmationQueue.ts`)
+- Password-reset, verification and email-change mail per recipient, and
+  anonymous requests for it per client
+  (`apps/api/convex/auth/authMailLimit.ts`)
 
 If you add a new public Convex `httpAction`, run it through
 `publicRateLimit.checkPublicRateLimit` near the top of the handler.
