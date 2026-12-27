@@ -10,6 +10,7 @@
  */
 
 import type { ParsedMessage } from '@owlat/mail-message';
+import { MAX_ADDRESS_LENGTH } from '@owlat/shared/verp';
 import type { BounceClassification } from '../types.js';
 import { logger } from '../monitoring/logger.js';
 import { parseVerpAddress, isVerpSigningEnabled } from './verp.js';
@@ -121,18 +122,18 @@ export type CfblAttribution =
 	| { readonly attributed: false; readonly rejections: readonly CfblRejectionReason[] };
 
 /**
- * UTF-16 code units of report text scanned for a `CFBL-Feedback-ID` /
- * `Feedback-ID` field.
- *
- * Units, not bytes: the bound is applied with `String.prototype.slice`, which
- * counts code units. Since a UTF-8 encoding is never SHORTER than the unit
- * count, the byte-wise bound it implies is at least as tight — the point is that
- * inbound reports are attacker-reachable and may be arbitrarily large, and the
- * fields we want are header-shaped and sit at the top of the machine-readable
- * part, so a bounded prefix is sufficient and a multi-megabyte report cannot
- * turn a regex scan into a CPU/allocation amplifier.
+ * How much of the body text (in UTF-16 code units) and of each report part (in
+ * bytes) is scanned. Anyone who reaches port 25 can send a report as large as a
+ * message may be, and the scan runs on the event loop. The fields sit at the top
+ * of their part, or in the header section of the re-attached original, so a real
+ * report has said everything well before this.
  */
-const MAX_CFBL_SCAN_UNITS = 64 * 1024;
+const MAX_REPORT_SCAN_LENGTH = 64 * 1024;
+
+/** The start of a report part, as text. */
+function scannedText(part: ReportPart): string {
+	return part.content.subarray(0, MAX_REPORT_SCAN_LENGTH).toString('utf-8');
+}
 
 /**
  * Resolve a TRUSTED RFC 9477 attribution for an inbound report.
@@ -164,7 +165,7 @@ export function resolveCfblAttribution(
 		record(viaRcpt.reason);
 	}
 
-	const scanned = input.reportText.slice(0, MAX_CFBL_SCAN_UNITS);
+	const scanned = input.reportText.slice(0, MAX_REPORT_SCAN_LENGTH);
 	for (const field of ['CFBL-Feedback-ID', 'Feedback-ID'] as const) {
 		const presented = matchField(scanned, field);
 		if (!presented) continue;
@@ -223,7 +224,7 @@ export function tryParseARF(
 	// structured `multipart/report; report-type=feedback-report` param form.
 	const isARF = contentTypeStr.includes('feedback-report');
 
-	const bodyText = parsed.text ?? '';
+	const bodyText = (parsed.text ?? '').slice(0, MAX_REPORT_SCAN_LENGTH);
 
 	if (!isARF) {
 		// Also check body text for ARF indicators (some ISPs don't set content-type correctly)
@@ -359,13 +360,14 @@ function splitArfParts(reportParts: ReportPart[], bodyText: string): ArfParts {
 	let feedbackReport = '';
 
 	for (const part of reportParts) {
-		const content = part.content.toString('utf-8');
+		const content = scannedText(part);
 		const type = part.contentType;
 
 		if (type === 'message/feedback-report') {
 			feedbackReport += `\n${content}`;
-		} else if (/^\s*Feedback-Type:/im.test(content)) {
-			// Mislabeled/untyped part that is clearly the feedback-report.
+		} else if (/^[ \t]*Feedback-Type:/im.test(content)) {
+			// Mislabeled/untyped part that is clearly the feedback-report. Not `\s*`:
+			// that crosses line breaks, so every blank line would scan all that follow.
 			feedbackReport += `\n${content}`;
 		}
 	}
@@ -421,7 +423,7 @@ function extractComplainedRecipient(
 ): string | undefined {
 	const sources: string[] = [bodyText];
 	for (const part of reportParts) {
-		sources.push(part.content.toString('utf-8'));
+		sources.push(scannedText(part));
 	}
 
 	for (const pattern of [RECIPIENT_FIELD_RE, JMRP_RECIPIENT_FIELD_RE]) {
@@ -445,7 +447,10 @@ function matchRecipientField(text: string, pattern: RegExp): string | undefined 
 	return normalizeRecipient(match[1]);
 }
 
-/** Strip an `rfc822;`/`addr-type;` prefix and surrounding angle brackets. */
+/**
+ * Strip an `rfc822;`/`addr-type;` prefix and surrounding angle brackets. What is
+ * longer than an address can be is none.
+ */
 function normalizeRecipient(raw: string): string | undefined {
 	let value = raw.trim();
 	// Drop a leading RFC 3464 address-type label, e.g. "rfc822; user@host".
@@ -454,9 +459,9 @@ function normalizeRecipient(raw: string): string | undefined {
 		value = value.slice(semicolon + 1).trim();
 	}
 	// Unwrap <addr>.
-	const angle = value.match(/<([^>]+)>/);
+	const angle = value.match(/<([^<>]+)>/);
 	if (angle?.[1]) {
 		value = angle[1].trim();
 	}
-	return value.length > 0 ? value : undefined;
+	return value.length > 0 && value.length <= MAX_ADDRESS_LENGTH ? value : undefined;
 }

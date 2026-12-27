@@ -51,6 +51,12 @@ export const VERP_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 const VERP_WINDOW_TOLERANCE = 6;
 
+/**
+ * RFC 5321 §4.5.3.1: 64 octets of local part, the `@` and 255 of domain. A
+ * bounce address may spend more than 64 on its local part, but not more in all.
+ */
+export const MAX_ADDRESS_LENGTH = 320;
+
 /** Local-part prefix every VERP address carries. */
 const VERP_LOCAL_PART_PREFIX = 'bounce';
 
@@ -215,6 +221,9 @@ export function parseVerpAddress(
 	rawKey: string | undefined,
 	now: number
 ): string | null {
+	// A report names whatever address its sender wrote, and each accepted window
+	// signs it again.
+	if (address.length > MAX_ADDRESS_LENGTH) return null;
 	const key = normalizeVerpKey(rawKey);
 
 	const short = SHORT_FORM.exec(address);
