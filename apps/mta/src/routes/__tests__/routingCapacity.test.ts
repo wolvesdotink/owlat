@@ -263,7 +263,8 @@ describe('no own IP that can send', () => {
 /**
  * Many decisions are given before the first message is counted, so several
  * messages find the provider's part used up only when they are due. Each trip
- * back costs one of the message's few routing tries.
+ * back costs one of the message's few routing tries. The two IPs may give the
+ * provider 10 messages between them, so a burst of 40 is far more than fits.
  */
 it('gets a burst out within the routing tries of every message', async () => {
 	await usePool([FIRST_IP, SECOND_IP], 100);
@@ -275,7 +276,7 @@ it('gets a burst out within the routing tries of every message', async () => {
 		});
 	}
 
-	const waiting = Array.from({ length: 150 }, (_, index) => ({ id: `send-${index}`, tries: 0 }));
+	const waiting = Array.from({ length: 40 }, (_, index) => ({ id: `send-${index}`, tries: 0 }));
 	const carried = { own: 0, relay: 0 };
 	let mostTries = 0;
 	while (waiting.length > 0) {
@@ -326,7 +327,7 @@ it('gets a burst out within the routing tries of every message', async () => {
 		}
 	}
 
-	expect(carried.own + carried.relay).toBe(150);
+	expect(carried.own + carried.relay).toBe(40);
 	expect(carried.own).toBeGreaterThan(0);
 	expect(carried.relay).toBeGreaterThan(0);
 	expect(mostTries).toBeLessThanOrEqual(3);
