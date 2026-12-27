@@ -1,9 +1,10 @@
-import type { H3Event } from 'h3';
+import { readRawBody, type H3Event } from 'h3';
 import {
 	decodeJson,
 	nodeRequestSource,
 	type Checked,
 	type DecodeJsonOptions,
+	type JsonBodySource,
 	type JsonChecker,
 } from '@owlat/worker-protocol/decodeJson';
 
@@ -19,6 +20,28 @@ export interface JsonBodyOptions extends DecodeJsonOptions {
 }
 
 /**
+ * The request's body, whether or not something in front of the route read it.
+ *
+ * nuxt-security's XSS middleware reads every POST body through h3's `readBody`
+ * before the route runs. That ends the Node stream, and h3 keeps the bytes for
+ * the next `readRawBody`. An unread stream is not handed to `readRawBody`: it
+ * would buffer a body of any size.
+ */
+async function requestSource(event: H3Event): Promise<JsonBodySource> {
+	const source = nodeRequestSource(event.node.req);
+	if (!event.node.req.readableEnded) return source;
+	const bytes = await readRawBody(event, false);
+	if (!bytes) return source;
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(bytes);
+			controller.close();
+		},
+	});
+	return { headers: source.headers, body };
+}
+
+/**
  * Read a server route's JSON body, capped, parsed to `unknown` and checked,
  * or throw the 400/413 refusing it before the route does anything else.
  *
@@ -31,16 +54,12 @@ export async function readJsonBody<C extends JsonChecker>(
 	options: JsonBodyOptions = {}
 ): Promise<Checked<C>> {
 	const { invalidMessage, ...decodeOptions } = options;
-	const result = await decodeJson(
-		nodeRequestSource(event.node.req),
-		checker,
-		JSON_BODY_MAX_BYTES,
-		decodeOptions
-	);
+	const source = await requestSource(event);
+	const result = await decodeJson(source, checker, JSON_BODY_MAX_BYTES, decodeOptions);
 	if (result.ok) return result.value;
 	const { failure } = result;
 	if (failure.status === 413) {
-		// The unread rest is drained, not answered: no further request on this
+		// Any unread rest is drained, not answered: no further request on this
 		// connection.
 		event.node.res.setHeader('Connection', 'close');
 	}

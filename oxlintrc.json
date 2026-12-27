@@ -149,6 +149,7 @@
 							"apps/web/server/api/auth/__tests__/proxy.test.ts",
 							"apps/web/server/api/storage/__tests__/uploadConfig.test.ts",
 							"apps/web/server/api/storage/__tests__/upload.test.ts",
+							"apps/web/server/utils/__tests__/jsonBody.test.ts",
 							"apps/web/server/utils/__tests__/updater.test.ts"
 						]
 					},

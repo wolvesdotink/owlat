@@ -41,6 +41,9 @@ export default defineConfig({
 		// The real-browser component tests run only through vitest.browser.config.ts
 		// (`test:browser`); in happy-dom they would measure a layout that is not there.
 		exclude: [...configDefaults.exclude, '**/*.browser.test.ts'],
+		// Its runtime files import each other without extensions, which only Vite
+		// resolves; the server tests load the real XSS middleware from there.
+		server: { deps: { inline: ['nuxt-security'] } },
 		environment: 'happy-dom',
 		setupFiles: ['app/__tests__/setup.ts'],
 		// Node 25 and later ship their own Web Storage, which without a
