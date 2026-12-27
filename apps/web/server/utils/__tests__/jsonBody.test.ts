@@ -79,9 +79,10 @@ describe('readJsonBody', () => {
 });
 
 /**
- * In the built server nuxt-security's XSS middleware reads every POST body
- * through h3 before the route runs, so the route's Node stream has already
- * ended. The package exports no path to the middleware; it is loaded by file.
+ * Wherever it is on, nuxt-security's XSS middleware reads the POST body through
+ * h3 before the route runs, so the route's Node stream has already ended. It
+ * stands in for any middleware that does. The package exports no path to it; it
+ * is loaded by file.
  */
 describe('readJsonBody behind the nuxt-security XSS middleware', () => {
 	let server: Server;
