@@ -26,11 +26,13 @@
 #   bash scripts/restore.sh --keep-env path/to/archive.tar.gz
 #                                        # keep current .env (don't restore backup's)
 #   OWLAT_RESTORE_YES=1 bash scripts/restore.sh ...   # skip confirmation
+#   TMPDIR=/mnt/disk bash scripts/restore.sh ...      # unpack there (default: /var/tmp)
 #
 # This is DESTRUCTIVE. Existing volume data is replaced; the pre-restore
 # copies need as much free disk as the volumes they copy and are kept until
-# you remove them. The current .env, docker-compose.override.yml, Caddyfile
-# and .owlat-flags.json are preserved as <file>.before-restore-YYYYMMDD-HHMMSS.
+# you remove them. The free space is checked before the stack is stopped.
+# The current .env, docker-compose.override.yml, Caddyfile and
+# .owlat-flags.json are preserved as <file>.before-restore-YYYYMMDD-HHMMSS.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -euo pipefail
 
@@ -49,7 +51,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		--help|-h)
-			sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'
+			sed -n '4,35p' "$0" | sed 's/^# \{0,1\}//'
 			exit 0
 			;;
 		-*)
@@ -110,8 +112,26 @@ else
 fi
 
 # ── Extract + validate BEFORE anything destructive ────────────────────────────
-STAGING=$(mktemp -d -t owlat-restore-XXXXXX)
+# Holds an unpacked copy of the whole archive. /tmp is often a small RAM disk;
+# /var/tmp is on disk. TMPDIR names another place.
+STAGING_PARENT="${TMPDIR:-/var/tmp}"
+STAGING=$(mktemp -d "${STAGING_PARENT}/owlat-restore-XXXXXX")
 trap 'rm -rf "$STAGING"' EXIT
+STAGING=$(cd "$STAGING" && pwd) # Docker mounts absolute paths only
+
+mib() { echo "$(($1 / 1048576)) MB"; }
+MARGIN=$((64 * 1048576)) # left over, for file system overhead
+
+# `gzip -l` is quicker, but it is wrong for anything over 4 GB.
+info "Checking the free space…"
+needed=$(gzip -dc "$ARCHIVE_ABS" | wc -c) || die "Archive failed to extract — refusing to touch the running stack."
+needed=$((needed + MARGIN))
+free_kib=$(df -Pk "$STAGING" | awk 'NR == 2 { print $4 }') || free_kib=""
+if [[ ! "$free_kib" =~ ^[0-9]+$ ]]; then
+	warn "Could not read the free space in ${STAGING_PARENT}, so it is not checked."
+elif ((free_kib * 1024 < needed)); then
+	die "Not enough disk space to unpack the archive: it needs $(mib "$needed") in ${STAGING_PARENT}, and $(mib $((free_kib * 1024))) is free. Nothing was changed. Free some space, or set TMPDIR to a folder on a disk with more room."
+fi
 
 info "Extracting archive…"
 tar -xzf "$ARCHIVE_ABS" -C "$STAGING" || die "Archive failed to extract — refusing to touch the running stack."
@@ -409,10 +429,70 @@ copy_volume() {
 	docker run --rm -v "$1":/from:ro -v "$2":/to busybox:latest \
 		sh -c 'cp -a "$1"/. "$2"/' sh /from /to
 }
+# The same without $3, an entry of the volume's top folder. One cp per entry,
+# since cp cannot leave one out; the volume's own folder keeps its owner and mode.
+copy_volume_without() {
+	docker run --rm -v "$1":/from:ro -v "$2":/to busybox:latest sh -c '
+		cd "$1" && chown "$(stat -c %u:%g .)" "$2" && chmod "$(stat -c %a .)" "$2" || exit 1
+		for entry in * .[!.]* ..?*; do
+			[ "$entry" != "$3" ] || continue
+			[ -e "$entry" ] || [ -L "$entry" ] || continue # a pattern that matched nothing
+			cp -a "./$entry" "$2"/ || exit 1
+		done' sh /from /to "$3"
+}
 extract_into_volume() {
 	docker run --rm -v "$1":/dst -v "$(dirname "$2")":/src:ro busybox:latest \
 		sh -c 'cd "$1" && tar -xf "$2"' sh /dst "/src/$(basename "$2")"
 }
+
+# The entry of a volume's top folder that is not kept: Convex's scratch folder.
+# The backend creates it again on every start and reads nothing back from it.
+# $1 is the volume's compose key.
+skipped_entry() {
+	if [[ "$1" == convex-data ]]; then echo tmp; fi
+}
+
+# ── Check the room for the copies and the restored data ───────────────────────
+# Before anything is stopped. First every current volume is copied, then one
+# volume after the other is emptied and filled from the archive, so the room a
+# volume takes is free from its own turn on. A copy fills the holes of sparse
+# files, so full file sizes count, not the blocks `du` counts.
+#
+# Prints "<bytes a copy of volume $1 without $2 takes> <KiB emptying it frees>".
+volume_room() {
+	docker run --rm -v "$1":/src:ro busybox:latest \
+		sh -c 'cd "$1" && echo "$(find . ${2:+-path "./$2" -prune -o} -exec stat -c %s {} + | awk "{ s += int((\$1 + 4095) / 4096) * 4096 } END { if (NR) printf \"%.0f\", s }") $(du -sk . | cut -f1)"' sh /src "$2"
+}
+# An unnamed volume shows the disk Docker keeps volumes on, also on a host that
+# has none of ours yet.
+docker_free_kib() {
+	docker run --rm -v /room busybox:latest df -Pk /room | awk 'NR == 2 { print $4 }'
+}
+check_room() {
+	local free left lowest i room payload
+	free=$(docker_free_kib) || return 1
+	[[ "$free" =~ ^[0-9]+$ ]] || return 1
+	free=$((free * 1024)) left=$free
+	local frees=()
+	for i in "${!TARGETS[@]}"; do
+		frees[i]=0
+		volume_exists "${TARGETS[$i]}" || continue
+		room=$(volume_room "${TARGETS[$i]}" "$(skipped_entry "${TARGET_KEYS[$i]}")") || return 1
+		[[ "$room" =~ ^[0-9]+\ [0-9]+$ ]] || return 1
+		left=$((left - ${room% *}))
+		frees[i]=$((${room#* } * 1024))
+	done
+	lowest=$left
+	for i in "${!TARGETS[@]}"; do
+		payload=$(wc -c <"${VOLUME_DIRS[$i]}/volume.tar") || return 1
+		left=$((left + frees[i] - payload))
+		if ((left < lowest)); then lowest=$left; fi
+	done
+	if ((lowest < MARGIN)); then
+		die "Not enough disk space for the restore: it needs $(mib $((free - lowest + MARGIN))) where Docker keeps its volumes, for the copies of the current data and the restored data, and $(mib "$free") is free. Nothing was changed. Free some space and run the restore again."
+	fi
+}
+check_room || warn "Could not read how much space the volumes need or have, so it is not checked."
 
 KEPT=()           # parallel to TARGETS: pre-restore copy, or "" when the volume did not exist
 TOUCHED=0         # how many TARGETS have been (partly) overwritten
@@ -531,7 +611,8 @@ ok "Stack stopped"
 # restore has to write into the live names. Copy the current contents aside
 # first; they stay until the operator removes them.
 PHASE=keeping
-for vol in "${TARGETS[@]}"; do
+for i in "${!TARGETS[@]}"; do
+	vol="${TARGETS[$i]}"
 	if ! volume_exists "$vol"; then
 		KEPT+=("")
 		continue
@@ -541,7 +622,8 @@ for vol in "${TARGETS[@]}"; do
 	KEPT+=("$keep")
 	docker volume create --label "owlat.restore.source=${vol}" "$keep" >/dev/null \
 		|| resume_and_die "Could not create $keep."
-	copy_volume "$vol" "$keep" \
+	skip=$(skipped_entry "${TARGET_KEYS[$i]}")
+	if [[ -n "$skip" ]]; then copy_volume_without "$vol" "$keep" "$skip"; else copy_volume "$vol" "$keep"; fi \
 		|| resume_and_die "Could not copy $vol to $keep (out of disk space?)."
 done
 
