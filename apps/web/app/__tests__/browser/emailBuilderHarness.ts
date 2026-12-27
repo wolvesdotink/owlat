@@ -78,4 +78,21 @@ export async function openText(): Promise<HTMLElement> {
 	return editor;
 }
 
+/** The side panel's text field, in the settings of the selected block. */
+export async function openPanel(html: string, patch?: Partial<TextBlockContent>) {
+	const builder = await mountBuilder([text(html, patch)], { toolbar: true });
+	document.querySelector<HTMLElement>('[data-block-id="t1"]')!.click();
+	// The settings open below the toolbar, which gets its place in the next frame.
+	const settings = await vi.waitFor(() => {
+		const button = document.querySelector<HTMLElement>('button[aria-label="Content"]')!;
+		expect(button.getBoundingClientRect().top).toBeGreaterThan(0);
+		return button;
+	});
+	settings.click();
+	await flushPromises();
+	const editor = document.querySelector<HTMLElement>('[data-panel-text]')!;
+	editor.focus();
+	return { editor, save: builder.save };
+}
+
 export const press = (key: string) => userEvent.keyboard(`{Control>}${key}{/Control}`);

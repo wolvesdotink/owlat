@@ -19,6 +19,7 @@ import {
 	PERSONAL_HTML_SANITIZE_CONFIG,
 	sanitizePersonalHtml,
 } from '@owlat/email-renderer/personal-html';
+import { SELECTED_QUOTE_CLASS } from './answerMode';
 
 /** Run user-authored Postbox HTML through the allowlist it is sent with. */
 export function sanitizePostboxHtml(html: string): string {
@@ -32,7 +33,8 @@ export function sanitizePostboxHtml(html: string): string {
  * the send resolves or drops: the `data-inline-cid` marker of a pasted inline
  * image, the `blob:` preview an older draft saved it with (the editor fills in a
  * working src after the write), the `target` / `rel` pair the link command sets,
- * and the `data-postbox-signature` marker the signature picker swaps.
+ * the `data-postbox-signature` marker the signature picker swaps, and the class
+ * of a quoted passage.
  */
 const POSTBOX_COMPOSER_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 	...PERSONAL_HTML_SANITIZE_CONFIG,
@@ -41,6 +43,10 @@ const POSTBOX_COMPOSER_SANITIZE_CONFIG: sanitizeHtml.IOptions = {
 		a: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.a, 'target', 'rel'],
 		img: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.img, 'data-inline-cid'],
 		div: [...PERSONAL_HTML_SANITIZE_CONFIG.allowedAttributes.div, 'data-postbox-signature'],
+	},
+	allowedClasses: {
+		...PERSONAL_HTML_SANITIZE_CONFIG.allowedClasses,
+		div: [SELECTED_QUOTE_CLASS],
 	},
 	allowedSchemesByTag: {
 		...PERSONAL_HTML_SANITIZE_CONFIG.allowedSchemesByTag,

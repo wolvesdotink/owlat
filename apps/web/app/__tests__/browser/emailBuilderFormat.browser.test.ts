@@ -7,7 +7,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { flushPromises } from '@vue/test-utils';
 import type { TextBlockContent } from '@owlat/email-builder';
-import { CHIP, mountBuilder, openText, press, text } from './emailBuilderHarness';
+import { CHIP, mountBuilder, openPanel, openText, press, text } from './emailBuilderHarness';
 
 type Label = 'Bold' | 'Italic' | 'Underline' | 'Link';
 
@@ -32,23 +32,6 @@ async function click(label: string, within: ParentNode = document) {
 }
 
 const KEYS: Record<Label, string> = { Bold: 'b', Italic: 'i', Underline: 'u', Link: 'k' };
-
-/** The side panel's text field, in the settings of the selected block. */
-async function openPanel(html: string, patch?: Partial<TextBlockContent>) {
-	const builder = await mountBuilder([text(html, patch)], { toolbar: true });
-	document.querySelector<HTMLElement>('[data-block-id="t1"]')!.click();
-	// The settings open below the toolbar, which gets its place in the next frame.
-	const settings = await vi.waitFor(() => {
-		const button = document.querySelector<HTMLElement>('button[aria-label="Content"]')!;
-		expect(button.getBoundingClientRect().top).toBeGreaterThan(0);
-		return button;
-	});
-	settings.click();
-	await flushPromises();
-	const editor = document.querySelector<HTMLElement>('[data-panel-text]')!;
-	editor.focus();
-	return { editor, save: builder.save };
-}
 
 /** Every way to format text: where it is edited, and what the author uses for it. */
 const ROUTES = {

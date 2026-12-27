@@ -323,11 +323,12 @@ function handleSourceInput(event: Event) {
 			</UiTooltip>
 		</div>
 
-		<!-- Visual editor, inside the block's own style as on the canvas -->
+		<!-- Visual editor, inside the block's own style as on the canvas. No class name
+		     of the author's text may show outside it. -->
 		<div v-if="!isSourceMode" :style="emphasis">
 			<div
 				ref="editorRef"
-				class="min-h-20 max-h-[200px] overflow-y-auto p-2 text-caption leading-[1.5] text-text-primary outline-none"
+				class="min-h-20 max-h-[200px] overflow-y-auto contain-paint p-2 text-caption leading-[1.5] text-text-primary outline-none"
 				data-panel-text
 				contenteditable="true"
 				role="textbox"
@@ -339,7 +340,6 @@ function handleSourceInput(event: Event) {
 				@cut="clipboard.onCopy"
 				@paste="clipboard.onPaste"
 				@dragstart="clipboard.onDragstart"
-				@dragend="clipboard.onDragend"
 				@beforeinput="clipboard.onBeforeinput"
 				@blur="variablePicker.close"
 			/>

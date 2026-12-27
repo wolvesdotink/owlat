@@ -24,6 +24,7 @@ import {
 	type InlineImageSources,
 } from '~/composables/postbox/usePostboxInlineImages';
 import { usePostboxEmojiPicker } from '~/composables/postbox/usePostboxEmojiPicker';
+import { usePostboxDroppedText } from '~/composables/postbox/usePostboxDroppedText';
 import { usePostboxEditorInput } from '~/composables/postbox/usePostboxEditorInput';
 import { usePostboxEditorSelectionSync } from '~/composables/postbox/usePostboxEditorSelectionSync';
 import { matchAsciiSmiley } from '~/utils/postboxEmojiShortcodes';
@@ -255,8 +256,9 @@ const emoji = usePostboxEmojiPicker({
 
 // One linear keyboard/beforeinput pathway multiplexed across the emoji picker,
 // ghost text, the AI rewrite pill, the shared undo, and format shortcuts.
+const droppedText = usePostboxDroppedText();
 const { onBeforeInput, onKeydown: baseOnKeydown } = usePostboxEditorInput({
-	handleBeforeInput,
+	handleBeforeInput: (event) => droppedText.handleBeforeInput(event) || handleBeforeInput(event),
 	handleShortcutUndoKeydown,
 	handleFormatKeydown,
 	emitContent,
@@ -349,6 +351,7 @@ defineExpose({ focus: focusEditor, insertSnippet, insertText });
 				@keydown="onKeydown"
 				@paste="onPaste"
 				@drop="onDrop"
+				@dragstart="droppedText.onDragstart"
 				@blur="onBlur"
 			/>
 			<div
