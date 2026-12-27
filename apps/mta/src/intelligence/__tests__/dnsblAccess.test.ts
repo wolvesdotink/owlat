@@ -213,6 +213,22 @@ describe('the sweep with Spamhaus access', () => {
 		});
 	});
 
+	it('gives no reason when only another list went unanswered: every reason names a Spamhaus fix', async () => {
+		const { deps } = scriptedDeps({
+			'1.0.0.10.b.barracudacentral.org': dnsError('EREFUSED'),
+			'2.0.0.10.b.barracudacentral.org': dnsError('EREFUSED'),
+		});
+		await runDnsblCheck(redis, config, deps);
+
+		expect(await redis.hgetall('mta:dnsbl:10.0.0.1')).toMatchObject({
+			spamhaus: 'clean',
+			barracuda: 'unknown',
+			overallStatus: 'unknown',
+			unknownOn: 'Barracuda',
+			unknownReason: '',
+		});
+	});
+
 	it('clears the reason once every zone answers', async () => {
 		await redis.hset('mta:dnsbl:10.0.0.1', 'unknownReason', 'resolver_refused');
 		const { deps } = scriptedDeps({});
