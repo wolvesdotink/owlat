@@ -361,7 +361,9 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	const { showShortcutsDialog } = useBuilderShortcuts({
 		isInlineEditing: inlineEdit.isInlineEditing,
 		isLinkDialogOpen: inlineEdit.showLinkDialog,
-		activeBlock,
+		// The selection is kept while a preview covers the canvas, and Delete must
+		// not remove a block nobody can see.
+		activeBlock: computed(() => (preview.previewMode.value === 'edit' ? activeBlock.value : null)),
 		exitInlineEdit,
 		undo,
 		redo,

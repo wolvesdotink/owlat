@@ -7,6 +7,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import EmailBuilder from '../EmailBuilder.vue';
+import UnifiedToolbar from '../canvas/UnifiedToolbar.vue';
 import { EmailBuilderHandlersKey } from '../../composables/useEmailBuilderHandlers';
 import { createBlock } from '../../utils/blocks';
 import { defaultTheme } from '../../defaults';
@@ -67,5 +68,25 @@ describe('EmailBuilder selectBlock', () => {
 		await flushPromises();
 
 		expect(w.find('[aria-current="true"]').exists()).toBe(false);
+	});
+
+	it('puts the block toolbar and the block keys away while the preview is shown', async () => {
+		const w = await mountBuilder([text('b-1', '<p>First</p>'), text('b-2', '<p>Second</p>')]);
+		(w.vm as unknown as Exposed).selectBlock('b-2');
+		await flushPromises();
+		expect(w.findComponent(UnifiedToolbar).exists()).toBe(true);
+
+		const header = w.findComponent({ name: 'EditorHeader' });
+		header.vm.$emit('toggle-preview');
+		await flushPromises();
+		expect(w.findComponent(UnifiedToolbar).exists()).toBe(false);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', cancelable: true }));
+
+		header.vm.$emit('toggle-preview');
+		await flushPromises();
+		expect(shownText(w.find('[aria-current="true"]').element)).toContain('Second');
+		const toolbar = w.findComponent(UnifiedToolbar);
+		expect(toolbar.props('block').id).toBe('b-2');
+		expect(toolbar.props('anchorElement').isConnected).toBe(true);
 	});
 });
