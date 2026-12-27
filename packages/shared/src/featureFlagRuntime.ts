@@ -49,14 +49,12 @@ export type CoreFeatureFlagKey =
 	| 'imports.mandrill'
 	| 'mail.mcp'
 	// Security / scanning
-	| 'scan.content'
 	| 'scan.files'
 	| 'scan.urls'
 	| 'senderAuthBadges'
 	| 'sealedMail'
 	// Analytics & deliverability
 	| 'analytics.posthog'
-	| 'domains.verification'
 	// Hosted-mode only (set by control plane, hidden from self-host wizard)
 	| 'billing.stripe'
 	| 'multiTenancy'
@@ -236,10 +234,6 @@ export const FEATURE_FLAG_RULES: { readonly [Key in CoreFeatureFlagKey]: Feature
 		requiresAny: [['postbox', 'mail.external']],
 	},
 
-	'scan.content': {
-		key: 'scan.content',
-		default: true,
-	},
 	'scan.files': {
 		key: 'scan.files',
 		default: true,
@@ -269,10 +263,6 @@ export const FEATURE_FLAG_RULES: { readonly [Key in CoreFeatureFlagKey]: Feature
 	'analytics.posthog': {
 		key: 'analytics.posthog',
 		default: false,
-	},
-	'domains.verification': {
-		key: 'domains.verification',
-		default: true,
 	},
 
 	'billing.stripe': {

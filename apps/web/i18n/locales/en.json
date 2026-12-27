@@ -21634,12 +21634,6 @@
 					"description": "Real-time chat surface alongside the inbox.",
 					"label": "Chat"
 				},
-				"domains": {
-					"verification": {
-						"description": "Verify SPF, DKIM, and DMARC records before allowing a domain to send.",
-						"label": "Domain verification"
-					}
-				},
 				"forms": {
 					"description": "Generate signup/capture forms to embed on external sites.",
 					"label": "Embeddable forms"
@@ -21693,10 +21687,6 @@
 					"label": "Personal mail (Postbox)"
 				},
 				"scan": {
-					"content": {
-						"description": "Block obvious spam, phishing, and homoglyph attacks before sending.",
-						"label": "Content scanning"
-					},
 					"files": {
 						"description": "Scan email attachments for malware via a local ClamAV daemon.",
 						"label": "File scanning (ClamAV)"

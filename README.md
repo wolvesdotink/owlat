@@ -110,10 +110,8 @@ Owlat is built as a set of independent feature areas. Each one can be turned on 
 
 | Feature                | Flag                   | Default | Description                                                                                   |
 | ---------------------- | ---------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| Content scanning       | `scan.content`         | on      | Block obvious spam, phishing, and homoglyph attacks                                           |
 | File scanning (ClamAV) | `scan.files`           | on      | Antivirus on attachments via ClamAV sidecar                                                   |
 | URL reputation         | `scan.urls`            | off     | Google Safe Browsing checks on outbound links                                                 |
-| Domain verification    | `domains.verification` | on      | Validate SPF, DKIM, DMARC before allowing a domain to send                                    |
 | PostHog analytics      | `analytics.posthog`    | off     | Pipe product events to a PostHog instance                                                     |
 
 ### Built-in across every install

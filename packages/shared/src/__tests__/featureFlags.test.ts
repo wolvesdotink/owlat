@@ -31,7 +31,7 @@ describe('featureFlags — defaults', () => {
 		expect(flags.transactional).toBe(true);
 		expect(flags.inbox).toBe(false);
 		expect(flags.ai).toBe(false);
-		expect(flags['scan.content']).toBe(true);
+		expect(flags['scan.files']).toBe(true);
 	});
 
 	it.each([true, false])('drops a stored %s whose flag is not in the registry', (value) => {
