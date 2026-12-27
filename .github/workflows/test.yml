@@ -61,7 +61,8 @@ jobs:
         with:
           # `--affected` diffs HEAD against the PR base, so PRs need history;
           # full runs (push, schedule, dispatch) skip the diff and need depth 1.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
+          # Keep `1` on the truthy side because `0` is falsy in Actions `&& ||`.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
@@ -376,7 +377,8 @@ jobs:
           # Only the `gates` leg runs base-diffing checks (format and
           # stored-block-corpus) that need `git merge-base`; `workspaces` and
           # `script-tests` only inspect the checked-out tree and stay shallow.
-          fetch-depth: ${{ matrix.leg == 'gates' && 0 || 1 }}
+          # Keep `1` on the truthy side because `0` is falsy in Actions `&& ||`.
+          fetch-depth: ${{ matrix.leg != 'gates' && 1 || 0 }}
 
       - uses: ./.github/actions/setup-bun
 
