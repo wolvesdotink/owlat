@@ -46,6 +46,8 @@ interface RecallToolArgs {
 	 * or 'org-general-only' when the inbound has no resolved contact. Never
 	 * 'org-wide' on the drafting path. */
 	scopeToContact: Id<'contacts'> | 'org-general-only';
+	/** The Team Inbox conversation the draft answers, as in the context step. */
+	threadId?: Id<'conversationThreads'> | undefined;
 	/**
 	 * Whether the draft may use knowledge kept to shared-inbox readers
 	 * (inbox/access.ts `isInboxDerivedKnowledge`). Required: every caller decides.
@@ -97,6 +99,7 @@ export function buildRecallKnowledgeTool(args: RecallToolArgs) {
 					// org-wide, so this can only surface org-general OR this contact's
 					// knowledge.
 					scopeToContact: args.scopeToContact,
+					...(args.threadId ? { threadId: args.threadId } : {}),
 					includeInboxDerived: args.includeInboxDerived,
 					// Flat retrieval — the tool is a targeted fetch-more, not a graph walk.
 					expandGraph: false,

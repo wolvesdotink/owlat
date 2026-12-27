@@ -28,6 +28,7 @@ type FileSpec = {
 	searchableText?: string;
 	contactIds?: Id<'contacts'>[];
 	captureSource?: 'mailbox' | 'team_inbox';
+	threadId?: Id<'conversationThreads'>;
 };
 
 async function insertFile(
@@ -48,6 +49,7 @@ async function insertFile(
 			sourceType: spec.captureSource ? 'email_attachment' : 'upload',
 			captureSource: spec.captureSource,
 			contactIds: spec.contactIds,
+			threadId: spec.threadId,
 			version: 1,
 			embedding: unit(spec.embedAt),
 			...stampedIn(spaceId),
@@ -66,6 +68,24 @@ async function insertContact(t: ReturnType<typeof convexTest>): Promise<Id<'cont
 			doiStatus: 'not_required',
 			createdAt: now,
 			updatedAt: now,
+		})
+	);
+}
+
+async function insertThread(
+	t: ReturnType<typeof convexTest>,
+	subject: string
+): Promise<Id<'conversationThreads'>> {
+	return await t.run((ctx) =>
+		ctx.db.insert('conversationThreads', {
+			subject,
+			normalizedSubject: subject,
+			contactIdentifier: `${subject}@example.com`,
+			status: 'open',
+			messageCount: 1,
+			firstMessageAt: 1,
+			lastMessageAt: 1,
+			createdAt: 1,
 		})
 	);
 }
@@ -195,5 +215,83 @@ describe('files/processing.semanticSearch — mail-capture scope (#1322)', () =>
 		expect(await search('none')).toEqual(['upload.pdf']);
 		expect(await search('team_inbox')).toEqual(['team.pdf', 'upload.pdf']);
 		expect(await search('all')).toEqual(['postbox.pdf', 'team.pdf', 'upload.pdf']);
+	});
+});
+
+describe('files/processing.semanticSearch — captures without a contact', () => {
+	const text = 'signed offer REF-4410';
+
+	async function setup() {
+		const t = convexTest(schema, modules);
+		const contactA = await insertContact(t);
+		const own = await insertThread(t, 'own');
+		const other = await insertThread(t, 'other');
+		const capture = { embedAt: 6, searchableText: text, captureSource: 'team_inbox' as const };
+		await insertFile(t, { ...capture, filename: 'own.pdf', threadId: own });
+		await insertFile(t, { ...capture, filename: 'other.pdf', threadId: other });
+		await insertFile(t, { ...capture, filename: 'unknown.pdf' });
+		await insertFile(t, {
+			...capture,
+			filename: 'contact-a.pdf',
+			contactIds: [contactA],
+			threadId: other,
+		});
+		// Put into Files by a person: general, linked to a conversation or not.
+		const upload = { embedAt: 6, searchableText: text };
+		await insertFile(t, { ...upload, filename: 'upload.pdf' });
+		await insertFile(t, { ...upload, filename: 'upload-linked.pdf', threadId: other });
+		const search = async (
+			scopeToContact: Id<'contacts'> | 'org-general-only' | 'org-wide',
+			threadId?: Id<'conversationThreads'>,
+			limit = 10
+		) =>
+			(
+				await t.action(internal.files.processing.semanticSearch, {
+					embeddingSpaceId: await activeSpaceId(t),
+					queryText: 'REF-4410',
+					embedding: unit(6),
+					scopeToContact,
+					mailCaptures: 'team_inbox',
+					...(threadId ? { threadId } : {}),
+					limit,
+				})
+			)
+				.map((r) => r.filename)
+				.sort();
+		return { t, contactA, own, other, capture, search };
+	}
+
+	it('are returned only for the conversation they came from', async () => {
+		const { contactA, own, other, search } = await setup();
+		const general = ['upload-linked.pdf', 'upload.pdf'];
+
+		expect(await search(contactA, own)).toEqual(['contact-a.pdf', 'own.pdf', ...general]);
+		expect(await search('org-general-only', own)).toEqual(['own.pdf', ...general]);
+		expect(await search('org-general-only', other)).toEqual(['other.pdf', ...general]);
+	});
+
+	it('are left out when the search names no conversation', async () => {
+		const { contactA, search } = await setup();
+		expect(await search(contactA)).toEqual(['contact-a.pdf', 'upload-linked.pdf', 'upload.pdf']);
+		expect(await search('org-general-only')).toEqual(['upload-linked.pdf', 'upload.pdf']);
+	});
+
+	it('stay visible to an org-wide search made for a member', async () => {
+		const { search } = await setup();
+		expect(await search('org-wide')).toHaveLength(6);
+	});
+
+	it('do not take result slots from the conversation that owns the file', async () => {
+		const { t, own, other, capture, search } = await setup();
+		for (let i = 0; i < 12; i++) {
+			await insertFile(t, { ...capture, filename: `other-${i}.pdf`, threadId: other });
+		}
+		await insertFile(t, { ...capture, filename: 'own-late.pdf', threadId: own });
+		expect(await search('org-general-only', own, 4)).toEqual([
+			'own-late.pdf',
+			'own.pdf',
+			'upload-linked.pdf',
+			'upload.pdf',
+		]);
 	});
 });

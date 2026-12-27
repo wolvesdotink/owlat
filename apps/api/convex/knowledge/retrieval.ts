@@ -87,6 +87,10 @@ export type ScoredKnowledgeEntry = Doc<'knowledgeEntries'> & {
  *                          message has no resolved contact, so we can't scope to
  *                          one — fail closed rather than leak everything).
  *
+ * Under both contact scopes, knowledge from a file captured from mail without a
+ * contact is not org-general: it is kept only when `threadId` names the
+ * conversation the file came from (lib/semanticFileAccess.ts).
+ *
  * Team Inbox scoping (`includeInboxDerived`, REQUIRED) — entries derived from
  * Team Inbox mail (inbox/access.ts `isInboxDerivedKnowledge`) are returned only
  * when the caller passes `true`: the agent pipeline, which drafts Team Inbox
@@ -106,6 +110,8 @@ export const semanticSearch = internalAction({
 		// Required: 'org-wide' is the explicit member-path opt-out; any
 		// contact-scoped caller passes a contactId or 'org-general-only'.
 		scopeToContact: v.union(v.id('contacts'), v.literal('org-general-only'), v.literal('org-wide')),
+		// The conversation a reply is written in (see above).
+		threadId: v.optional(v.id('conversationThreads')),
 		// Required, like the contact scope: whether Team Inbox-derived entries
 		// may be returned (see above).
 		includeInboxDerived: v.boolean(),
@@ -191,7 +197,11 @@ export const semanticSearch = internalAction({
 		if (fusedIds.length === 0) return [];
 
 		// Hydrate in fused order (getByIds preserves input order, drops deleted).
-		const entries = await ctx.runQuery(internal.knowledge.graph.getByIds, { ids: fusedIds });
+		const conversation = scope === 'org-wide' ? undefined : { threadId: args.threadId };
+		const entries = await ctx.runQuery(internal.knowledge.graph.getByIds, {
+			ids: fusedIds,
+			conversation,
+		});
 
 		// Honor TTL at read time: expired entries are hard-deleted only lazily by
 		// the decay cron, but the vector/FTS indexes still hold them until then, so
@@ -227,6 +237,7 @@ export const semanticSearch = internalAction({
 					vectorRanked,
 					ftsRanked,
 					scope,
+					conversation,
 					includeInboxDerived,
 					entryType,
 					limit,
@@ -288,6 +299,7 @@ async function expandAndRank(
 		vectorRanked: Id<'knowledgeEntries'>[];
 		ftsRanked: Id<'knowledgeEntries'>[];
 		scope: Id<'contacts'> | 'org-general-only' | 'org-wide';
+		conversation: { threadId: Id<'conversationThreads'> | undefined } | undefined;
 		includeInboxDerived: boolean;
 		entryType: Doc<'knowledgeEntries'>['entryType'] | undefined;
 		limit: number;
@@ -302,6 +314,7 @@ async function expandAndRank(
 	const expansion = await ctx.runQuery(internal.knowledge.graphTraversal.expandNeighbors, {
 		seedIds,
 		scope,
+		threadId: params.conversation?.threadId,
 		includeInboxDerived,
 		hops: params.hops ?? DEFAULT_HOPS,
 		neighborBudget: params.neighborBudget ?? DEFAULT_NEIGHBOR_BUDGET,
@@ -342,6 +355,7 @@ async function expandAndRank(
 	// the scope gate as defence in depth — getByIds itself does not scope.
 	const neighborDocs = await ctx.runQuery(internal.knowledge.graph.getByIds, {
 		ids: expansion.neighbors.map((n) => n.id),
+		conversation: params.conversation,
 	});
 	const docById = new Map<string, ScoredKnowledgeEntry>();
 	for (const s of visible) docById.set(s._id as string, s);

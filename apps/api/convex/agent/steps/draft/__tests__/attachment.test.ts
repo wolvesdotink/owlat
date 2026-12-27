@@ -56,6 +56,17 @@ describe('draftAttachmentPatch', () => {
 		expect(runAction).not.toHaveBeenCalled();
 	});
 
+	it("searches within the answered message's contact and conversation", async () => {
+		const { ctx, runAction } = searchCtx([otherFile]);
+		const contactId = 'contact_a' as Id<'contacts'>;
+		const threadId = 'thread_a' as Id<'conversationThreads'>;
+		await draftAttachmentPatch(ctx, REQUEST, { contactId, threadId });
+		expect(runAction).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ scopeToContact: contactId, threadId })
+		);
+	});
+
 	it('searches Files as before when no file question was answered', async () => {
 		const { ctx, runAction } = searchCtx([otherFile]);
 		const patch = await draftAttachmentPatch(ctx, REQUEST, undefined);

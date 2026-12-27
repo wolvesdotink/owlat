@@ -97,6 +97,47 @@ export function semanticFileRetrievalGate(
 }
 
 /**
+ * The conversation rule for a reply the agent writes, on top of the contact
+ * rule (lib/contactScope.ts): a mail capture linked to no contact is not
+ * general material, it only belongs to the conversation it came from. Without
+ * a conversation on either side it fails closed. A file a person put into Files
+ * stays general, and a capture with contacts follows the contact rule alone.
+ */
+export function isUsableInConversation(
+	file: Pick<Doc<'semanticFiles'>, 'sourceType' | 'captureSource' | 'contactIds' | 'threadId'>,
+	threadId: Id<'conversationThreads'> | undefined
+): boolean {
+	if (!isMailCapture(file) || (file.contactIds?.length ?? 0) > 0) return true;
+	return threadId !== undefined && file.threadId === threadId;
+}
+
+/**
+ * {@link isUsableInConversation} for knowledge extracted from a file: an entry
+ * linked to no contact whose source file is a mail capture. An entry whose
+ * source file is gone counts as one, unless its write proved the file was not a
+ * capture (`memberAccess: 'members'`). Source files are read once per gate.
+ */
+export function fileKnowledgeConversationGate(
+	ctx: Pick<QueryCtx, 'db'>,
+	threadId: Id<'conversationThreads'> | undefined
+): (entry: Doc<'knowledgeEntries'>) => Promise<boolean> {
+	const isCapture = new Map<string, Promise<boolean | undefined>>();
+	const readSource = async (sourceId: string): Promise<boolean | undefined> => {
+		const fileId = ctx.db.normalizeId('semanticFiles', sourceId);
+		const file = fileId ? await ctx.db.get(fileId) : null;
+		return file ? isMailCapture(file) : undefined;
+	};
+	return async (entry) => {
+		if (entry.sourceType !== 'file' || (entry.contactIds?.length ?? 0) > 0) return true;
+		if (threadId !== undefined && entry.threadId === threadId) return true;
+		const sourceId = entry.sourceId ?? '';
+		let source = isCapture.get(sourceId);
+		if (!source) isCapture.set(sourceId, (source = readSource(sourceId)));
+		return !((await source) ?? entry.memberAccess !== 'members');
+	};
+}
+
+/**
  * The read check for one handler invocation: `canReadSemanticFile(file)`.
  * Mailbox decisions are memoized per mailbox (createMailboxAccessGate), so a
  * page of captures from one mailbox costs one gate. Callers treat `false` as

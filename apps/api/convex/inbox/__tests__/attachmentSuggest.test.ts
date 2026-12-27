@@ -90,6 +90,16 @@ describe('computeAttachmentSuggestions', () => {
 		expect(calls[0]!.args.scopeToContact).toBe('org-general-only');
 	});
 
+	it('names the conversation, for captures whose sender has no contact', async () => {
+		const threadId = 'thread_abc' as Id<'conversationThreads'>;
+		const { ctx, calls } = makeCtx([fileRow('a', 0.9)]);
+		await computeAttachmentSuggestions(ctx, {
+			context: 'Please forward the invoice.',
+			threadId,
+		});
+		expect(calls[0]!.args).toMatchObject({ scopeToContact: 'org-general-only', threadId });
+	});
+
 	it('flags an ambiguous match so the clarify loop can ask instead of guessing', async () => {
 		const { ctx } = makeCtx([fileRow('a', 0.6), fileRow('b', 0.58), fileRow('c', 0.55)]);
 		const result = await computeAttachmentSuggestions(ctx, {

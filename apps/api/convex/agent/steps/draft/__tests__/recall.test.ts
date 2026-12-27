@@ -54,6 +54,7 @@ describe('buildRecallKnowledgeTool', () => {
 		const tool = buildRecallKnowledgeTool({
 			runAction: runAction as never,
 			scopeToContact: contactId,
+			threadId: 'thread_1' as Id<'conversationThreads'>,
 			includeInboxDerived: true,
 		});
 
@@ -63,6 +64,7 @@ describe('buildRecallKnowledgeTool', () => {
 
 		// Scoped verbatim to the contact — never org-wide.
 		expect(calls[0]!['scopeToContact']).toBe(contactId);
+		expect(calls[0]!['threadId']).toBe('thread_1');
 		expect(calls[0]!['limit']).toBe(RECALL_RESULT_LIMIT);
 		expect(calls[0]!['expandGraph']).toBe(false);
 		expect(calls[0]!['includeInboxDerived']).toBe(true);

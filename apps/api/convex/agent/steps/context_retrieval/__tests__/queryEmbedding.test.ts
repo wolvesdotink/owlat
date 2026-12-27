@@ -32,6 +32,7 @@ vi.mock('../../../../lib/llmProvider', async () => ({
 import { contextRetrievalStep } from '../index';
 
 const messageId = 'msg_embed' as Id<'inboundMessages'>;
+const THREAD_ID = 'thread_embed' as Id<'conversationThreads'>;
 const SPACE_ID = 'space_active' as Id<'embeddingSpaces'>;
 // Surrounding whitespace, which the searches have always trimmed before embedding.
 const SUBJECT = '   Can you confirm my order shipped?';
@@ -50,7 +51,9 @@ function makeCtx(hasVectors: boolean) {
 				subject: SUBJECT,
 				textBody: BODY,
 				receivedAt: Date.now(),
+				threadId: THREAD_ID,
 			},
+			getThreadMessages: [],
 			isGraphRetrievalEnabled: false,
 			hasQueryableVectors: (args) => {
 				vectorChecks.push(args);
@@ -109,6 +112,9 @@ describe('contextRetrievalStep — one query embedding', () => {
 		expect(vectorChecks).toEqual([{ tables: ['knowledgeEntries', 'semanticFiles'] }]);
 		expect(searches.map((s) => s.name)).toEqual(['knowledge', 'files']);
 		const [knowledge, files] = searches;
+		// Captures without a contact are kept to the conversation being answered.
+		expect(knowledge!.args['threadId']).toBe(THREAD_ID);
+		expect(files!.args['threadId']).toBe(THREAD_ID);
 		expect(knowledge!.args['embedding']).toHaveLength(1536);
 		expect(knowledge!.args['embedding']).toEqual(files!.args['embedding']);
 		// Both vector legs filter to the space the vector is in.

@@ -252,3 +252,109 @@ describe('knowledge extracted from a captured file', () => {
 		expect((await t.run((ctx) => ctx.db.get(stale)))?.memberAccess).toBe('restricted');
 	});
 });
+
+describe('knowledge from a captured file without a contact, for the Team Inbox agent', () => {
+	async function setup() {
+		const t = convexTest(schema, modules);
+		const files = await seed(t);
+		const { own, other } = await t.run(async (ctx) => {
+			const thread = (subject: string) =>
+				ctx.db.insert('conversationThreads', {
+					subject,
+					normalizedSubject: subject,
+					contactIdentifier: `${subject}@example.com`,
+					status: 'open',
+					messageCount: 1,
+					firstMessageAt: 1,
+					lastMessageAt: 1,
+					createdAt: 1,
+				});
+			return { own: await thread('own'), other: await thread('other') };
+		});
+		return { t, files, own, other };
+	}
+
+	const agentRecall = async (
+		t: T,
+		threadId: Id<'conversationThreads'> | undefined,
+		expandGraph = false
+	) =>
+		titles(
+			await t.action(internal.knowledge.retrieval.semanticSearch, {
+				queryText: expandGraph ? 'opening hours' : 'acquisition price opening hours',
+				scopeToContact: 'org-general-only',
+				includeInboxDerived: true,
+				expandGraph,
+				...(threadId ? { threadId } : {}),
+			})
+		);
+
+	it('is recalled only in the conversation the file came from', async () => {
+		const { t, files, own, other } = await setup();
+		await t.run((ctx) =>
+			ctx.db.patch(files.capture, {
+				captureSource: 'team_inbox',
+				sourceMailboxId: undefined,
+				threadId: own,
+			})
+		);
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.capture });
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.upload });
+
+		expect(await agentRecall(t, own)).toEqual(['Acquisition price agreed', 'Office opening hours']);
+		expect(await agentRecall(t, other)).toEqual(['Office opening hours']);
+		expect(await agentRecall(t, undefined)).toEqual(['Office opening hours']);
+
+		// Reached over an edge instead of by the query, the same rule holds.
+		await t.run(async (ctx) => {
+			const entries = await ctx.db.query('knowledgeEntries').collect();
+			const id = (title: string) => entries.find((e) => e.title === title)!._id;
+			await ctx.db.insert('knowledgeRelations', {
+				fromEntryId: id('Office opening hours'),
+				toEntryId: id('Acquisition price agreed'),
+				relationType: 'relates_to',
+				confidenceTag: 'extracted',
+				provenance: 'manual',
+				confidence: 1,
+				createdAt: 1,
+				updatedAt: 1,
+			});
+		});
+		expect(await agentRecall(t, own, true)).toContain('Acquisition price agreed');
+		expect(await agentRecall(t, other, true)).toEqual(['Office opening hours']);
+	});
+
+	it('is never recalled when the file came from a Postbox mailbox', async () => {
+		const { t, files, own } = await setup();
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.capture });
+		expect(await agentRecall(t, own)).toEqual([]);
+		// A search made for a member who reads the inbox is not limited.
+		expect(await recall(t, true, 'acquisition price')).toEqual(['Acquisition price agreed']);
+	});
+
+	it('fails closed when the source file is gone, unless it was proven an upload', async () => {
+		const { t, files, own } = await setup();
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.capture });
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.upload });
+		await t.run(async (ctx) => {
+			await ctx.db.delete(files.capture);
+			await ctx.db.delete(files.upload);
+		});
+		expect(await agentRecall(t, own)).toEqual(['Office opening hours']);
+	});
+
+	it('keeps one entry per conversation when two files state the same fact', async () => {
+		const { t, files, own, other } = await setup();
+		const twin = await t.run(async (ctx) => {
+			const team = { captureSource: 'team_inbox' as const, sourceMailboxId: undefined };
+			await ctx.db.patch(files.capture, { ...team, threadId: own });
+			const { _id, _creationTime, ...copy } = (await ctx.db.get(files.capture))!;
+			return await ctx.db.insert('semanticFiles', { ...copy, threadId: other });
+		});
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.capture });
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: twin });
+
+		expect(await agentRecall(t, own)).toEqual(['Acquisition price agreed']);
+		expect(await agentRecall(t, other)).toEqual(['Acquisition price agreed']);
+	});
+});

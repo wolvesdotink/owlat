@@ -69,13 +69,17 @@ export async function resolveMemberAccess(
  *   2. Same normalized content (`contentHash`) under the SAME contact scope and
  *      the same Team-Inbox-derived standing: one fact restated in another
  *      message. A different scope keeps its own row, because folding it would
- *      widen or narrow who can see the fact (`inbox/access.ts`).
+ *      widen or narrow who can see the fact (`inbox/access.ts`). Knowledge from
+ *      a captured file without a contact is scoped by its conversation
+ *      (lib/semanticFileAccess.ts), so there the thread has to match too.
  */
 export async function findDuplicateEntry(
 	ctx: Pick<QueryCtx, 'db'>,
 	candidate: DedupeCandidate & Pick<Doc<'knowledgeEntries'>, 'memberAccess'>
 ): Promise<{ id: Id<'knowledgeEntries'>; needsRestriction: boolean } | null> {
 	const inboxDerived = isInboxDerivedKnowledge(candidate);
+	const isScopedByThread =
+		inboxDerived && candidate.sourceType === 'file' && !candidate.contactIds?.length;
 	if (candidate.sourceId) {
 		const fromSource = await ctx.db
 			.query('knowledgeEntries')
@@ -95,7 +99,8 @@ export async function findDuplicateEntry(
 		const dup = byHash.find(
 			(e) =>
 				sameContactScope(e.contactIds, candidate.contactIds) &&
-				isInboxDerivedKnowledge(e) === inboxDerived
+				isInboxDerivedKnowledge(e) === inboxDerived &&
+				(!isScopedByThread || e.threadId === candidate.threadId)
 		);
 		if (dup) return { id: dup._id, needsRestriction: false };
 	}

@@ -18,7 +18,7 @@
 
 import type { LlmRootContext } from '../../../lib/llm/requestMeter';
 import type { ActionCtx } from '../../../_generated/server';
-import type { Id } from '../../../_generated/dataModel';
+import type { Doc } from '../../../_generated/dataModel';
 import {
 	computeAttachmentSuggestions,
 	type AttachmentSuggestions,
@@ -38,13 +38,18 @@ type DraftAttachmentCtx = Pick<ActionCtx, 'runAction'>;
 export async function draftAttachmentPatch(
 	ctx: DraftAttachmentCtx,
 	context: string,
-	contactId: Id<'contacts'> | undefined,
+	message: Pick<Doc<'inboundMessages'>, 'contactId' | 'threadId'> | null | undefined,
 	ownerAttachment?: AttachmentSuggestions | null,
 	root?: LlmRootContext
 ): Promise<{ attachmentSuggestions: AttachmentSuggestions } | Record<string, never>> {
 	if (ownerAttachment !== undefined) {
 		return ownerAttachment ? { attachmentSuggestions: ownerAttachment } : {};
 	}
-	const suggestions = await computeAttachmentSuggestions(ctx, { context, contactId, root });
+	const suggestions = await computeAttachmentSuggestions(ctx, {
+		context,
+		contactId: message?.contactId,
+		threadId: message?.threadId,
+		root,
+	});
 	return suggestions ? { attachmentSuggestions: suggestions } : {};
 }

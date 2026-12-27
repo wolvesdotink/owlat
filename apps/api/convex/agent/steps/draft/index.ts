@@ -217,6 +217,7 @@ export const draftStep: AgentStepModule<'draft', DraftInput, DraftOutput> = {
 		const recallKnowledge = buildRecallKnowledgeTool({
 			runAction: ctx.runAction,
 			scopeToContact: recallScope,
+			threadId: message?.threadId,
 			// A Team Inbox draft, read by owners and admins, like the context step.
 			includeInboxDerived: true,
 			root,
@@ -353,13 +354,7 @@ export const draftStep: AgentStepModule<'draft', DraftInput, DraftOutput> = {
 				...(isGapsAccepted ? { isGapsAccepted: true } : {}),
 				// A cheap-first draft is for review only (the `cheap_first_draft` gate).
 				...(route === 'cheap_first' ? { isCheapFirstDraft: true } : {}),
-				...(await draftAttachmentPatch(
-					ctx,
-					input.context,
-					message?.contactId,
-					ownerAttachment,
-					root
-				)),
+				...(await draftAttachmentPatch(ctx, input.context, message, ownerAttachment, root)),
 			},
 		];
 

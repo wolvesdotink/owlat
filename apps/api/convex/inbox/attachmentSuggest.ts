@@ -9,7 +9,9 @@
  * Contact scoping is the data-isolation gate: a reply for contact A must never
  * propose contact B's uploaded file. We pass the inbound's resolved `contactId`,
  * falling back to `org-general-only` when there is none (fail closed — never
- * org-wide on the drafting path), exactly like the draft step's recall tool.
+ * org-wide on the drafting path), exactly like the draft step's recall tool. The
+ * conversation goes with it: a captured file without a contact is proposed only
+ * there (lib/semanticFileAccess.ts).
  *
  * FAIL-SOFT: every failure (no match, search error, missing ctx) resolves to
  * `null` — the caller then behaves exactly as today (no suggestion, no ask). The
@@ -52,6 +54,7 @@ export async function computeAttachmentSuggestions(
 	args: {
 		context: string;
 		contactId?: Id<'contacts'> | undefined;
+		threadId?: Id<'conversationThreads'> | undefined;
 		/** The message's root request: the search's query embedding groups under it. */
 		root?: LlmRootContext | undefined;
 	}
@@ -69,6 +72,7 @@ export async function computeAttachmentSuggestions(
 		const files = await ctx.runAction(internal.files.processing.semanticSearch, {
 			queryText,
 			scopeToContact,
+			...(args.threadId ? { threadId: args.threadId } : {}),
 			// The Team Inbox agent: its own captures, never a Postbox mailbox's.
 			mailCaptures: 'team_inbox',
 			limit: MAX_CANDIDATES + 2,

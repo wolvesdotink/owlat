@@ -32,7 +32,7 @@ export async function scopeAndChargeBudget(
 	input: { from: string; messageId: string; count: number }
 ): Promise<{ contactIds?: Id<'contacts'>[] } | null> {
 	// Scope captured files to the sender's EXISTING contact (find-only). An
-	// unresolvable sender leaves the file org-general. Resolved once per
+	// unresolvable sender leaves the file without a contact. Resolved once per
 	// message, not per part.
 	const senderEmail = extractEmail(input.from);
 	let senderContactIds: Id<'contacts'>[] | undefined;
@@ -102,6 +102,7 @@ export async function ingestStoredPart(
 		captureSource: CaptureSource;
 		sourceMailboxId?: Id<'mailboxes'>;
 		contactIds?: Id<'contacts'>[];
+		threadId?: Id<'conversationThreads'> | undefined;
 	}
 ): Promise<IndexedPart> {
 	// `ingest` re-runs the same file-type policy as `selectIngestible` and
@@ -118,6 +119,7 @@ export async function ingestStoredPart(
 		...(meta.sourceMailboxId ? { sourceMailboxId: meta.sourceMailboxId } : {}),
 		sourceMessageId: meta.messageId,
 		contactIds: meta.contactIds,
+		...(meta.threadId ? { threadId: meta.threadId } : {}),
 	});
 	if (!fileId) return { indexed: false, namesOnly: false };
 	// Ingested, and the extractor will answer it with `[Word document: …]`.

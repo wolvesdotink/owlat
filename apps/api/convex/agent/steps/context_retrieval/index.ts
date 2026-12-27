@@ -264,6 +264,7 @@ export async function assembleInboundBriefing(
 						...embedding,
 						limit: CONTEXT_BUDGET.knowledgeEntryLimit,
 						scopeToContact,
+						threadId: message.threadId,
 						// The briefing grounds a Team Inbox reply that a reader reviews, so
 						// knowledge learned from earlier inbox mail is in scope here.
 						includeInboxDerived: true,
@@ -362,6 +363,7 @@ export async function assembleInboundBriefing(
 						...embedding,
 						limit: CONTEXT_BUDGET.fileLimit,
 						scopeToContact,
+						threadId: message.threadId,
 						// The Team Inbox agent: its own captures, never a Postbox mailbox's.
 						mailCaptures: 'team_inbox',
 					});
