@@ -2,12 +2,8 @@ import { isRecord } from '@owlat/shared/utils/guards';
 import type { NamedSecret } from './scanReportSecrets';
 
 /**
- * The values a run mints or holds that the report scan has to search for on
- * top of the configured secrets (see scan-report-secrets.ts).
- *
- * The deployment URLs are repository secrets, but a report rarely carries one
- * whole: a WebSocket error names `wss://<host>/…`, a DNS error names the bare
- * host. So the host is searched for on its own as well.
+ * The session a run mints, which the report scan has to search for on top of
+ * the backend's own secrets (see scan-report-secrets.ts).
  *
  * The session cookies exist only once the setup project has signed in, and it
  * saves them in its storage state file. That file is what every later spec
@@ -16,25 +12,6 @@ import type { NamedSecret } from './scanReportSecrets';
 
 /** Shorter values would match unrelated text, and no session credential is this short. */
 const MIN_VALUE_LENGTH = 16;
-
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/** `secrets`, plus the host of each one that is a URL. */
-export function withUrlHosts(secrets: NamedSecret[]): NamedSecret[] {
-	const result = [...secrets];
-	for (const secret of secrets) {
-		let url: URL;
-		try {
-			url = new URL(secret.value);
-		} catch {
-			continue;
-		}
-		if (!/^(https?|wss?):$/.test(url.protocol) || !url.hostname) continue;
-		if (LOOPBACK.has(url.hostname)) continue;
-		result.push({ label: `${secret.label} host`, value: url.hostname });
-	}
-	return result;
-}
 
 function add(secrets: NamedSecret[], label: string, value: string): void {
 	if (value.length < MIN_VALUE_LENGTH) return;

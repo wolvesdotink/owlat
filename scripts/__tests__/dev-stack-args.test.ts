@@ -19,6 +19,11 @@ describe('parseDevStackArgs', () => {
 			command: 'up',
 			flags: new Set(['--no-web']),
 		});
+		expect(parseDevStackArgs(['up', '--backend-only'])).toMatchObject({
+			kind: 'run',
+			command: 'up',
+			flags: new Set(['--backend-only']),
+		});
 	});
 
 	it('reads the logs service wherever the flag sits', () => {
@@ -54,6 +59,7 @@ describe('parseDevStackArgs', () => {
 		[['codegen', 'extra']],
 		[['codegen', '--no-seed']],
 		[['down', '--no-web']],
+		[['down', '--backend-only']],
 		[['deploy']],
 	])('rejects %j with usage and exit 2', (argv) => {
 		expect(parseDevStackArgs(argv)).toEqual({ kind: 'usage', exitCode: 2 });

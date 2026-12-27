@@ -28,8 +28,8 @@ import { readZipEntries, type ZipEntry } from './zipArchive';
  * Convex JWT are minted during the run. {@link scanReport} can also refuse what
  * carries them: any value shaped like a JWT, and any Playwright trace archive
  * (a trace records request headers and response bodies, so it holds the
- * session cookie, the JWT and the deployment URLs at once). The cookie values
- * themselves come from the saved storage state ({@link storageStateSecrets}).
+ * session cookie and the JWT at once). The cookie values themselves come from
+ * the saved storage state ({@link storageStateSecrets}).
  *
  * Findings carry the path and the secret's label, never its value. A path can
  * hold an encoded secret too, so callers must not print it either
@@ -39,7 +39,7 @@ import { readZipEntries, type ZipEntry } from './zipArchive';
 export interface SecretFinding {
 	/** Path relative to the scanned directory, with `!entry` for a zip member. */
 	file: string;
-	/** The secret's label (its environment variable name), or `unreadable`. */
+	/** The secret's label, or `unreadable`. */
 	label: string;
 }
 

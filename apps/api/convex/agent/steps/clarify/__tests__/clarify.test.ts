@@ -521,11 +521,13 @@ describe('clarifyStep.execute — attachment ambiguity', () => {
 				const name = getFunctionName(ref as Parameters<typeof getFunctionName>[0]);
 				if (name.includes('getAskEagernessInternal')) return { mode: null };
 				if (name.includes('getMessage'))
-					return { contextCoverage: coverage, contactId: 'contact_x' };
+					return { contextCoverage: coverage, contactId: 'contact_x', threadId: 'thread_x' };
 				throw new Error(`unexpected runQuery: ${name}`);
 			},
-			runAction: async (ref: unknown) => {
+			runAction: async (ref: unknown, args: Record<string, unknown>) => {
 				const name = getFunctionName(ref as Parameters<typeof getFunctionName>[0]);
+				// The search is always kept to the message's contact and conversation.
+				expect(args).toMatchObject({ scopeToContact: 'contact_x', threadId: 'thread_x' });
 				if (name.includes('semanticSearch')) return files;
 				throw new Error(`unexpected runAction: ${name}`);
 			},

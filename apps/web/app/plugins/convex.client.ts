@@ -99,6 +99,9 @@ export default defineNuxtPlugin((nuxtApp) => {
 						? 'Convex auth failed while the session is still valid — check auth config.'
 						: 'Convex auth failed: the token endpoint could not be reached.'
 				);
+				// The session hold screen already says so, keeps trying without a
+				// reload, and signals the session once it is back.
+				if (router.currentRoute.value.meta.awaitingSession) return;
 				const t = (key: string) => (nuxtApp.$i18n as { t: (key: string) => string }).t(key);
 				const { showToast } = useToast();
 				lostToastId = showToast(t('shared.convexAuth.lost'), 'error', {

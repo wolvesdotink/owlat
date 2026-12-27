@@ -2,6 +2,7 @@
  * `bun run dev:stack`: a complete local Owlat for this checkout.
  *
  *   bun run dev:stack [up] [--no-seed] [--no-web]   start (or reattach to) the stack
+ *   bun run dev:stack up --backend-only  start Convex, push the functions once, exit
  *   bun run dev:stack down [--volumes]   stop this checkout's containers
  *   bun run dev:stack status             ports and container state
  *   bun run dev:stack ports              the resolved ports only
@@ -19,15 +20,15 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { DEV_STACK_USAGE, parseDevStackArgs } from './dev-stack/args';
+import { composeArgs as stackComposeArgs, resolveCheckoutStack } from './dev-stack/checkout';
 import {
 	composeProjectName,
 	DevStackConfigError,
 	describePorts,
-	resolveDevStackConfig,
 	webEnv,
 	type DevStackConfig,
 } from './dev-stack/config';
@@ -37,37 +38,22 @@ import { orphanVolumes, VOLUME_FORMAT, worktreePaths } from './dev-stack/prune';
 import { copyGeneratedBack, syncStage, watchStage } from './dev-stack/stage';
 import {
 	composeEnvEntries,
-	devStackPaths,
 	loadOrCreateSecrets,
 	webSecretEnv,
 	type DevStackPaths,
 } from './dev-stack/state';
 import { supervise } from './dev-stack/supervise';
-import { runCodegen, runUp, type CodegenOps, type StackOps } from './dev-stack/up';
-
-const root = realpathSync(join(import.meta.dir, '..'));
-const paths: DevStackPaths = devStackPaths(root);
-const convexBin = join(root, 'node_modules', '.bin', 'convex');
-
-function isLinkedWorktree(): boolean {
-	return lstatSync(join(root, '.git'), { throwIfNoEntry: false })?.isFile() ?? false;
-}
+import { runCodegen, runUp, type CodegenOps, type StackOps, type UpOptions } from './dev-stack/up';
 
 // Resolved in main(), inside its error handling: a bad OWLAT_PORT_OFFSET is a
 // usage error, not a crash.
+let root: string;
 let config: DevStackConfig;
+let paths: DevStackPaths;
+let convexBin: string;
 
 function composeArgs(...args: string[]): string[] {
-	return [
-		'compose',
-		'--project-name',
-		config.project,
-		'--file',
-		paths.composeFile,
-		'--env-file',
-		paths.composeEnv,
-		...args,
-	];
+	return stackComposeArgs({ config, paths }, ...args);
 }
 
 /** Runs a command with inherited output; rejects on a non-zero exit. */
@@ -140,7 +126,7 @@ function backendOps(): { ops: BackendOps; adminKey: () => string } {
 		log: (line) => console.info(line),
 		runningServices: async () => runningServices(),
 		portInUse,
-		composeUp: () => run('docker', composeArgs('up', '--detach', '--wait')),
+		composeUp: (services) => run('docker', composeArgs('up', '--detach', '--wait', ...services)),
 		adminKey: async () => {
 			const result = capture(
 				'docker',
@@ -169,7 +155,7 @@ function backendOps(): { ops: BackendOps; adminKey: () => string } {
 	return { ops, adminKey: () => adminKey };
 }
 
-async function up(seed: boolean, web: boolean): Promise<number> {
+async function up(options: UpOptions): Promise<number> {
 	const secrets = loadOrCreateSecrets(paths.secretsFile);
 	writeComposeEnv();
 	const backend = backendOps();
@@ -214,7 +200,7 @@ async function up(seed: boolean, web: boolean): Promise<number> {
 			);
 		},
 	};
-	return runUp(config, secrets, { seed, web }, ops);
+	return runUp(config, secrets, options, ops);
 }
 
 async function codegen(): Promise<number> {
@@ -304,11 +290,9 @@ async function logs(service: string | undefined, follow: boolean): Promise<numbe
 }
 
 async function main(argv: string[]): Promise<number> {
-	config = resolveDevStackConfig({
-		explicit: process.env['OWLAT_PORT_OFFSET'],
-		root,
-		linkedWorktree: isLinkedWorktree(),
-	});
+	({ config, paths } = resolveCheckoutStack(join(import.meta.dir, '..'), process.env));
+	root = config.root;
+	convexBin = join(root, 'node_modules', '.bin', 'convex');
 	const args = parseDevStackArgs(argv);
 	if (args.kind === 'usage') {
 		console.info(DEV_STACK_USAGE);
@@ -330,7 +314,11 @@ async function main(argv: string[]): Promise<number> {
 		case 'prune':
 			return prune(flags.has('--yes'));
 		default:
-			return up(!flags.has('--no-seed'), !flags.has('--no-web'));
+			return up({
+				seed: !flags.has('--no-seed'),
+				web: !flags.has('--no-web'),
+				backendOnly: flags.has('--backend-only'),
+			});
 	}
 }
 

@@ -4,10 +4,17 @@ import { authClient, type AuthSessionData } from '~/lib/auth-client';
 import { resetConvexAuthTokenCache } from '~/lib/convex-auth';
 import { clearCachedFeatureFlags } from '~/lib/featureFlagCache';
 import { requiresTwoFactor } from '~/utils/accountTwoFactor';
+import { isSessionRefusal } from '~/utils/sessionHold';
 import { authErrorCopy, signInErrorCopy } from '~/utils/authErrorCopy';
 
 type SessionData = AuthSessionData | null;
 
+/**
+ * `unauthenticated` is an answer: the server said there is no session. `error`
+ * is the lack of one (see `~/utils/sessionHold`) and must not be read as signed
+ * out. A session that is already loaded stays `authenticated` when a later
+ * check fails; the store drops it only on a 401 or an empty answer.
+ */
 export type AuthStatus = 'pending' | 'authenticated' | 'unauthenticated' | 'error';
 
 type RefreshSessionOptions = {
@@ -136,7 +143,7 @@ export function warmAuthSession(): void {
  */
 export function useKnownSignedIn(): ComputedRef<boolean> {
 	const session = sharedSession;
-	return computed(() => Boolean(session?.value.data));
+	return computed(() => Boolean(session?.value.data?.user));
 }
 
 export function useAuth() {
@@ -146,15 +153,21 @@ export function useAuth() {
 	const sessionData = computed<SessionData>(() => sessionState.value.data ?? null);
 
 	const status = computed<AuthStatus>(() => {
-		if (sessionState.value.isPending) {
-			return 'pending';
-		}
-
-		if (sessionState.value.data) {
+		const { data, error, isPending, isRefetching } = sessionState.value;
+		if (data?.user) {
 			return 'authenticated';
 		}
 
-		if (sessionState.value.error) {
+		// A 200 that is no session (a proxy's maintenance page) confirms nothing.
+		// The store keeps such a body as `data`, and `isPending` false with it.
+		if (isPending || (data && isRefetching)) {
+			return 'pending';
+		}
+		if (data) {
+			return 'error';
+		}
+
+		if (error && !isSessionRefusal(error)) {
 			return 'error';
 		}
 
@@ -189,6 +202,9 @@ export function useAuth() {
 
 		return status.value;
 	};
+
+	/** Ask the server for the session again; a request still in flight is dropped. */
+	const recheckSession = () => sessionState.value.refetch();
 
 	const refetch = async (options: RefreshSessionOptions = {}) => {
 		const maxRetries = options.force ? (options.maxRetries ?? SYNC_MAX_RETRIES) : 1;
@@ -413,6 +429,7 @@ export function useAuth() {
 		resetPassword,
 		refetch,
 		waitUntilReady,
+		recheckSession,
 	};
 }
 

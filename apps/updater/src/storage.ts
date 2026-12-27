@@ -22,8 +22,8 @@
  * and the stack's third-party ones, then checks there is room for the new
  * release, and says in as many words when there is not.
  */
-import { statfsSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { freeBytesAt, gib, MIN_FREE_BYTES_FOR_UPDATE } from '@owlat/shared/updateDiskSpace';
 import { exec, OWLAT_DIR } from './http.js';
 import { ALLOWED_IMAGE_PREFIXES } from './security.js';
 
@@ -35,16 +35,6 @@ interface StorageStep {
 }
 
 /**
- * The free space a rollout is refused below.
- *
- * A release's images come to ~4.5 GB unpacked, and the base layers they share
- * with the running release are not pulled again. The image store also keeps
- * the compressed blobs while it unpacks them, though, so the bar sits at what a
- * pull can actually peak at, not at what the images add in the end.
- */
-const MIN_FREE_BYTES_FOR_UPDATE = 4 * 1024 ** 3;
-
-/**
  * The label that marks an image as one of ours. Every image the release
  * workflow publishes carries it (OCI `image.source`, set from the repository
  * that built it), so the release-image prune below cannot reach an operator's
@@ -54,9 +44,6 @@ const SOURCE_LABEL = 'org.opencontainers.image.source';
 
 /** What a label value may look like before it is handed to `--filter`. */
 const SAFE_LABEL_VALUE = /^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/;
-
-const GIB = 1024 ** 3;
-const gib = (bytes: number) => `${(bytes / GIB).toFixed(1)} GB`;
 
 const FREE_SPACE_REMEDIATION =
 	'On the host: `docker image prune -a` removes every image no container uses, ' +
@@ -216,24 +203,11 @@ async function reclaimThirdPartyImages(signal?: AbortSignal): Promise<Omit<Stora
 }
 
 /**
- * Bytes free on the filesystem that holds the install directory, or null
- * when it cannot be read.
- *
- * Docker's image store lives on the host (`/var/lib/docker`,
- * `/var/lib/containerd`), which this container cannot see. The install
- * directory is bind-mounted in from the same host, and on a default install
- * (one root filesystem) it sits on the same disk. An install that moved
- * Docker's data root to another volume gets a check on the wrong disk, and the
- * pull-failure message below is the fallback for that case.
+ * Bytes free on the disk the install directory is on, or null when it cannot
+ * be read. When Docker's data root is on another disk, `pullFailureMessage`
+ * below is the fallback.
  */
-export function freeBytes(): number | null {
-	try {
-		const stats = statfsSync(OWLAT_DIR);
-		return Number(stats.bavail) * Number(stats.bsize);
-	} catch {
-		return null;
-	}
-}
+export const freeBytes = (): number | null => freeBytesAt(OWLAT_DIR);
 
 /** Refuse to pull a release the disk has no room for. */
 export function diskSpacePreflight(minFree = MIN_FREE_BYTES_FOR_UPDATE): StorageStep {

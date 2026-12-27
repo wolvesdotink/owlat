@@ -241,6 +241,24 @@ Every `dev:seed` run ends by printing whether the instance may send. The switch
 goes through the platform admin's override, so it raises the same notices and
 alerts as a real suspension. `--reset` leaves it as it is; `--wipe` clears it.
 
+## The E2E suite
+
+The Playwright suite seeds its own owner, so it needs a blank backend, not one
+with demo data:
+
+```sh
+bun run dev:stack down --volumes       # deletes this checkout's stack data
+bun run dev:stack up --backend-only    # Convex only: push the functions once, then exit
+bun run --cwd apps/web test:e2e        # takes Playwright's arguments
+bun run dev:stack down --volumes
+```
+
+`test:e2e` starts Nuxt itself on this checkout's web port. It stops with an
+error when the backend dies while the suite runs. CI does the same
+(`.github/workflows/e2e.yml`), with a production build instead of `nuxt dev`;
+`CI=1` does that locally. After changing functions, run
+`up --backend-only` again: nothing watches them.
+
 ## Screenshots for a UI pull request
 
 A PR that changes the UI carries before/after screenshots. `bun run capture`

@@ -25,6 +25,12 @@ export interface UpOptions {
 	 * a Nuxt started by hand there (the desktop app's `tauri dev`) signs in.
 	 */
 	readonly web: boolean;
+	/**
+	 * Start only Convex, push the functions once and return: no Redis, no seed,
+	 * no Nuxt and no watcher. What the E2E suite needs is a blank backend that
+	 * runs this checkout's functions and does not change under it.
+	 */
+	readonly backendOnly?: boolean;
 }
 
 export interface StackOps {
@@ -32,7 +38,8 @@ export interface StackOps {
 	/** Compose services of this checkout's project that are running now. */
 	runningServices(): Promise<ReadonlySet<string>>;
 	portInUse(port: number): Promise<boolean>;
-	composeUp(): Promise<void>;
+	/** Starts these Compose services and waits until they are healthy. */
+	composeUp(services: readonly ComposeService[]): Promise<void>;
 	adminKey(): Promise<string>;
 	syncStage(): SyncResult;
 	writeStageEnv(entries: Record<string, string>): void;
@@ -58,10 +65,16 @@ export interface CodegenOps extends Omit<
 }
 
 /** Host ports bound by each Compose service. */
-const CONTAINER_PORTS: Record<string, DevService[]> = {
+const CONTAINER_PORTS = {
 	convex: ['convex', 'convexSite'],
 	redis: ['redis'],
-};
+} as const satisfies Record<string, readonly DevService[]>;
+
+export type ComposeService = keyof typeof CONTAINER_PORTS;
+
+function servicesFor(options: Pick<UpOptions, 'backendOnly'>): ComposeService[] {
+	return options.backendOnly ? ['convex'] : ['convex', 'redis'];
+}
 
 function nextOffsetHint(config: DevStackConfig): number {
 	return config.offset === 0 ? OFFSET_MIN : config.offset + OFFSET_STRIDE;
@@ -75,12 +88,12 @@ function nextOffsetHint(config: DevStackConfig): number {
 export async function findPortConflicts(
 	config: DevStackConfig,
 	ops: Pick<StackOps, 'runningServices' | 'portInUse'>,
-	options: Pick<UpOptions, 'web'> = { web: true }
+	options: Pick<UpOptions, 'web' | 'backendOnly'> = { web: true }
 ): Promise<string[]> {
 	const running = await ops.runningServices();
 	const toCheck: DevService[] = options.web ? ['web'] : [];
-	for (const [service, ports] of Object.entries(CONTAINER_PORTS)) {
-		if (!running.has(service)) toCheck.push(...ports);
+	for (const service of servicesFor(options)) {
+		if (!running.has(service)) toCheck.push(...CONTAINER_PORTS[service]);
 	}
 	const conflicts: string[] = [];
 	for (const service of toCheck) {
@@ -101,7 +114,7 @@ async function prepareBackend(
 	secrets: DevStackSecrets,
 	ops: Omit<StackOps, 'pushOnce' | 'seed' | 'runForeground' | 'writeStageEnv'> &
 		Partial<Pick<StackOps, 'writeStageEnv'>>,
-	options: Pick<UpOptions, 'web'>
+	options: Pick<UpOptions, 'web' | 'backendOnly'>
 ): Promise<void> {
 	const conflicts = await findPortConflicts(config, ops, options);
 	if (conflicts.length > 0) {
@@ -114,8 +127,9 @@ async function prepareBackend(
 		);
 	}
 
-	ops.log('Starting the Convex backend and Redis...');
-	await ops.composeUp();
+	const services = servicesFor(options);
+	ops.log(`Starting ${services.join(' and ')}...`);
+	await ops.composeUp(services);
 	const adminKey = await ops.adminKey();
 
 	const synced = ops.syncStage();
@@ -137,10 +151,19 @@ export async function runUp(
 	ops: StackOps
 ): Promise<number> {
 	ops.log(describePorts(config));
-	await prepareBackend(config, secrets, ops, options);
+	await prepareBackend(
+		config,
+		secrets,
+		ops,
+		options.backendOnly ? { web: false, backendOnly: true } : options
+	);
 
 	ops.log('Pushing Convex functions (the first push takes a minute or two)...');
 	await ops.pushOnce();
+	if (options.backendOnly) {
+		ops.log(`The backend runs this checkout's functions at ${config.urls.convex}.`);
+		return 0;
+	}
 	if (options.seed) {
 		ops.log('Seeding demo accounts and data (bun run dev:seed)...');
 		await ops.seed();

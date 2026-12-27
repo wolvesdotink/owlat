@@ -1,39 +1,52 @@
 /**
  * CI gate before the Playwright report is uploaded (see .github/workflows/e2e.yml).
  *
- *   bun e2e/scan-report-secrets.ts <report-dir> [--storage-state <file>] <ENV_NAME>...
+ *   bun e2e/scan-report-secrets.ts <report-dir> [--stack <checkout>] [--storage-state <file>]
  *
- * Reads each named secret from the environment and searches the report for it
- * (`scanReportSecrets.ts`), and for the host of each one that is a URL. With
- * `--storage-state`, it also searches for the session cookies the setup project
- * saved there (`sessionSecrets.ts`). Whatever the arguments, it refuses any
- * JWT-shaped value and any trace archive: the Convex JWT is minted during the
- * run, and a trace records the session cookie, the JWT and the deployment URLs.
+ * With `--stack`, it searches the report for every secret that checkout's dev
+ * stack generated and for the backend's admin key (`stackCredentials` in
+ * backend.ts, `scanReportSecrets.ts`). With `--storage-state`, it also searches
+ * for the session cookies the setup project saved there (`sessionSecrets.ts`).
+ * Whatever the arguments, it refuses any JWT-shaped value and any trace archive:
+ * the Convex JWT is minted during the run, and a trace records it next to the
+ * session cookie.
  *
  * It fails closed: on any finding, and on any error while scanning (an
- * unreadable storage state included), it deletes the report and exits 1. The
- * workflow only uploads after this step succeeds, so a report that could not be
- * deleted is not published either.
+ * unreadable secrets file or storage state included), it deletes the report and
+ * exits 1. The workflow only uploads after this step succeeds, so a report that
+ * could not be deleted is not published either.
  *
- * Output names variables and a hashed id per finding (`findingId`), never a
+ * Output names labels and a hashed id per finding (`findingId`), never a
  * secret's value or any path, the report directory's own included: a name can
  * carry an encoded secret.
  */
 import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { devStackPaths } from '../../../scripts/dev-stack/state';
+import { stackCredentials } from './backend';
 import { findingId, scanReport, type NamedSecret, type SecretFinding } from './scanReportSecrets';
-import { storageStateSecrets, withUrlHosts } from './sessionSecrets';
+import { storageStateSecrets } from './sessionSecrets';
 
-const [dir, ...rest] = process.argv.slice(2);
-let storageState: string | undefined;
-if (rest[0] === '--storage-state') {
-	storageState = rest[1];
-	rest.splice(0, 2);
+const USAGE =
+	'usage: scan-report-secrets.ts <report-dir> [--stack <checkout>] [--storage-state <file>]';
+
+function parseCli(argv: string[]) {
+	try {
+		const { positionals, values } = parseArgs({
+			args: argv,
+			allowPositionals: true,
+			options: { stack: { type: 'string' }, 'storage-state': { type: 'string' } },
+		});
+		return { dir: positionals.length === 1 ? positionals[0] : undefined, values };
+	} catch {
+		return { dir: undefined, values: {} };
+	}
 }
-const names = rest;
-if (!dir || names.length === 0 || (storageState !== undefined && !storageState)) {
-	console.error(
-		'usage: scan-report-secrets.ts <report-dir> [--storage-state <file>] <ENV_NAME>...'
-	);
+
+const { dir, values } = parseCli(process.argv.slice(2));
+const { stack, 'storage-state': storageState } = values;
+if (!dir || stack === '' || storageState === '') {
+	console.error(USAGE);
 	process.exit(2);
 }
 
@@ -42,13 +55,14 @@ if (!existsSync(dir)) {
 	process.exit(0);
 }
 
-const secrets = names.map((label) => ({ label, value: process.env[label] ?? '' }));
-const missing = secrets.filter((secret) => !secret.value).map((secret) => secret.label);
-if (missing.length > 0) console.info(`Not set, so not searched for: ${missing.join(', ')}`);
-
 let findings: SecretFinding[];
 try {
-	const all: NamedSecret[] = withUrlHosts(secrets);
+	const all: NamedSecret[] = [];
+	if (stack) {
+		all.push(...stackCredentials(devStackPaths(stack)));
+		// The backend never started, so there is nothing of it to leak.
+		if (all.length === 0) console.info('No stack secrets to search for.');
+	}
 	if (storageState && existsSync(storageState)) {
 		all.push(...storageStateSecrets(readFileSync(storageState, 'utf8')));
 	} else if (storageState) {

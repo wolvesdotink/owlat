@@ -22,6 +22,7 @@ import {
 	isWipe,
 	makeInstall,
 	type Install,
+	writesToVolume,
 } from './restore.testlib';
 
 afterAll(cleanupRoots);
@@ -169,7 +170,7 @@ describe('restore.sh refuses a mapping it cannot vouch for, before stopping anyt
 
 		expect(result.code).not.toBe(0);
 		expect(result.out).toContain(`Containers of project '${ARCHIVED_PROJECT}' are still running`);
-		expect(result.calls.some((c) => c.startsWith('run ') || c.startsWith('volume create'))).toBe(
+		expect(result.calls.some((c) => writesToVolume(c) || c.startsWith('volume create'))).toBe(
 			false
 		);
 		await expectCurrentVolumesUntouched(install);

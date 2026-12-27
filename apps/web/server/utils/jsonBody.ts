@@ -1,4 +1,4 @@
-import type { H3Event } from 'h3';
+import { readRawBody, type H3Event } from 'h3';
 import {
 	decodeJson,
 	nodeRequestSource,
@@ -19,21 +19,26 @@ export interface JsonBodyOptions extends DecodeJsonOptions {
 	readonly invalidMessage?: string;
 }
 
-/** Where h3's `readBody` keeps the bytes it read, on the Node request. */
-const H3_RAW_BODY = Symbol.for('h3RawBody');
-
 /**
- * The request body, from h3 when a middleware has read it already.
- * nuxt-security's XSS check reads every POST before the route runs, and a Node
- * request can be read only once.
+ * The request's body, whether or not something in front of the route read it.
+ *
+ * nuxt-security's XSS middleware reads every POST body through h3's `readBody`
+ * before the route runs. That ends the Node stream, and h3 keeps the bytes for
+ * the next `readRawBody`. An unread stream is not handed to `readRawBody`: it
+ * would buffer a body of any size.
  */
-async function bodySource(event: H3Event): Promise<JsonBodySource> {
-	const { req } = event.node;
-	const kept = (req as { [H3_RAW_BODY]?: Promise<Uint8Array<ArrayBuffer>> })[H3_RAW_BODY];
-	if (!kept) return nodeRequestSource(req);
-	const bytes = await kept;
-	// The headers describe the bytes h3 kept, so the declared length is checked as usual.
-	return { headers: nodeRequestSource(req).headers, body: new Blob([bytes]).stream() };
+async function requestSource(event: H3Event): Promise<JsonBodySource> {
+	const source = nodeRequestSource(event.node.req);
+	if (!event.node.req.readableEnded) return source;
+	const bytes = await readRawBody(event, false);
+	if (!bytes) return source;
+	const body = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(bytes);
+			controller.close();
+		},
+	});
+	return { headers: source.headers, body };
 }
 
 /**
@@ -49,16 +54,12 @@ export async function readJsonBody<C extends JsonChecker>(
 	options: JsonBodyOptions = {}
 ): Promise<Checked<C>> {
 	const { invalidMessage, ...decodeOptions } = options;
-	const result = await decodeJson(
-		await bodySource(event),
-		checker,
-		JSON_BODY_MAX_BYTES,
-		decodeOptions
-	);
+	const source = await requestSource(event);
+	const result = await decodeJson(source, checker, JSON_BODY_MAX_BYTES, decodeOptions);
 	if (result.ok) return result.value;
 	const { failure } = result;
 	if (failure.status === 413) {
-		// The unread rest is drained, not answered: no further request on this
+		// Any unread rest is drained, not answered: no further request on this
 		// connection.
 		event.node.res.setHeader('Connection', 'close');
 	}

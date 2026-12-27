@@ -13,6 +13,8 @@
  *       with its next action and any delisting URL — advisory, and silent when
  *       no audit has been recorded.
  *   4. docker-compose.override.yml exists and matches the stored flags.
+ *   4b. The disk has the free space the updater asks for before an update.
+ *       A warning: the stack may run on less, but the next update is refused.
  *   5. Containers are running (best-effort: `docker compose ps` parse).
  *   5b. CONTAINERS: no container is crash-looping or failing its healthcheck —
  *       being LISTED by `docker compose ps` is not the same as being up.
@@ -23,6 +25,8 @@
  *   5d. VERSION: the install directory's VERSION file names the release `.env`
  *       pins, and its git checkout is that release. Warnings only: the stack
  *       runs either way, and updates leave the checkout where it was.
+ *   5e. VERSION: the `owlat` command and its scripts are the running release's.
+ *       A warning: an update keeps a script that was changed on the server.
  *
  * Reports findings as a checklist, or with `--json` as one redacted
  * {@link DoctorReport} document on stdout; non-zero exit on any failure in
@@ -44,6 +48,7 @@ import {
 	evaluateVersionDrift,
 	parseComposePs,
 } from '@owlat/shared/containerHealth';
+import { freeBytesAt, gib, MIN_FREE_BYTES_FOR_UPDATE } from '@owlat/shared/updateDiskSpace';
 import { readEnv } from '../lib/env';
 import { parseFlagState } from '../lib/flagState';
 import {
@@ -55,6 +60,7 @@ import {
 } from '../lib/doctorReport';
 import { doctorText, envValue, trusted } from '../lib/doctorText';
 import { evaluateAcmeSidecar } from '../lib/acmeSidecar';
+import { evaluateHostScripts } from '../lib/hostScripts';
 import { evaluateSourceCheckout, evaluateVersionRecord } from '../lib/installCheckout';
 import {
 	evaluateSendPath,
@@ -86,6 +92,8 @@ export interface DoctorIo {
 	composePs(cwd: string): Promise<{ code: number; stdout: string; stderr: string }>;
 	/** stdout of `convex run <fn>` through the deploy image in `cwd`; throws when it cannot run. */
 	convexRun(cwd: string, fn: string): Promise<string>;
+	/** Bytes free on the disk that holds `dir`, or null when it cannot be read. */
+	freeBytes(dir: string): number | null;
 	now(): Date;
 	print(line: string): void;
 }
@@ -109,6 +117,7 @@ const BUN_DOCTOR_IO: DoctorIo = {
 		if (output === null) throw new Error(`convex run ${fn} failed`);
 		return output;
 	},
+	freeBytes: freeBytesAt,
 	now: () => new Date(),
 	print: (line) => console.log(line),
 };
@@ -229,6 +238,20 @@ export async function collectDoctorReport(
 		message: doctorText`Compose override present at ${shownInstallFile('docker-compose.override.yml')}`,
 	});
 
+	// The install directory is a mount from the host, so this is the host's disk.
+	const free = io.freeBytes(owlatDir);
+	if (free !== null) {
+		const needed = trusted(gib(MIN_FREE_BYTES_FOR_UPDATE));
+		const ok = free >= MIN_FREE_BYTES_FOR_UPDATE;
+		report.record({
+			check: 'host.disk_space',
+			ok,
+			message: ok
+				? doctorText`${trusted(gib(free))} free on the disk of the install directory; an update needs ${needed}`
+				: doctorText`Only ${trusted(gib(free))} free on the disk of the install directory: an update is refused below ${needed}, and a full disk stops the stack. \`docker system df\` shows what takes the space, \`docker image prune -a\` removes every image no container uses`,
+		});
+	}
+
 	// Best-effort docker check via shelling out. A failed `compose ps` (no
 	// socket, a stopped daemon) is its own finding: read as an empty list it
 	// would report a healthy stack as "0 compose service(s) running".
@@ -280,6 +303,7 @@ export async function collectDoctorReport(
 	if (record) report.record(record);
 	const source = await evaluateSourceCheckout(owlatDir, configured);
 	if (source) report.record(source);
+	for (const finding of await evaluateHostScripts(owlatDir, configured)) report.record(finding);
 
 	const activeFeatures = Object.entries(resolved)
 		.filter(([, enabled]) => enabled)

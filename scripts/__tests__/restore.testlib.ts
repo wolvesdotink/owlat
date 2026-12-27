@@ -214,7 +214,8 @@ case "$1" in
 		while [[ "$1" != busybox:latest ]]; do
 			if [[ "$1" == -v ]]; then
 				src="\${2%%:*}"; rest="\${2#*:}"; point="\${rest%%:*}"
-				if [[ "$src" == /* ]]; then host="$src"; else host="$vols/$src"; mkdir -p "$host"; fi
+				if [[ "$2" != *:* ]]; then host="$FAKE_DOCKER_ROOT/anonymous"; mkdir -p "$host"
+				elif [[ "$src" == /* ]]; then host="$src"; else host="$vols/$src"; mkdir -p "$host"; fi
 				points+=("$point"); hosts+=("$host")
 				shift 2
 			else
@@ -333,6 +334,24 @@ export async function makeHost(composeFile = COMPOSE_FILE): Promise<Host> {
 			}
 		},
 	};
+}
+
+/**
+ * A `df` that reports `freeKiB` free, for Docker's volumes (`docker`) and for
+ * every other folder (`host`).
+ */
+export async function stubFreeSpace(
+	host: Host,
+	freeKiB: { docker: number; host: number }
+): Promise<void> {
+	const stub = join(host.root, 'bin', 'df');
+	await writeFile(
+		stub,
+		`#!/usr/bin/env bash\nfree=${freeKiB.host}\n[[ "$*" == *anonymous* ]] && free=${freeKiB.docker}\n` +
+			'echo "Filesystem 1024-blocks Used Available Capacity Mounted on"\n' +
+			'echo "/dev/sda1 99999999 1 $free 1% /"\n'
+	);
+	await chmod(stub, 0o755);
 }
 
 /** The timestamp `stubDate` makes backup.sh and restore.sh name their files with. */
@@ -527,6 +546,9 @@ export async function tarOf(files: Record<string, string>): Promise<Buffer> {
 }
 
 export const isExtraction = (call: string) => call.startsWith('run ') && call.includes('tar -xf');
+/** Any run that can change a volume; measuring one mounts it read-only. */
+export const writesToVolume = (call: string) =>
+	call.startsWith('run ') && /:\/(dst|to) /.test(call);
 export const isWipe = (call: string) => call.startsWith('run ') && call.includes('rm -rf');
 
 /** The volumes the last `docker compose up` mounted hold the archive's data. */

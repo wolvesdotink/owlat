@@ -1,0 +1,56 @@
+/**
+ * The sha256 of every copy of the host scripts that a release put on a server
+ * before the updater recorded them itself (`.owlat-scripts.json`). It is how an
+ * install that has no record yet tells a script nobody touched from one the
+ * operator changed.
+ *
+ * Closed list: a release whose updater keeps the record needs no entry here.
+ * The comment names the first release that carried each copy.
+ */
+export const UNRECORDED_RELEASE_SCRIPTS: Readonly<Record<string, readonly string[]>> = {
+	'backup.sh': [
+		'2d17dba2309c7278a05df99802376cc4906c1b753c59a60a8bff4a50d5415caf', // v0.2.0
+		'4d42ef60fb1c9ef7de5ef3fee09a69c67cd1c87380fbb5f2b5b07e56bc6de141', // v0.4.5
+		'2a1acac397b9ba0a92f306d0ecab3c7fb22fe5fc98a8ccfd6eb435be3a08cf52', // v0.6.7
+		'7d83c6d12088c093a2358d3d9427e04153a7126d709c43551dca6534e79be922', // v0.6.8
+	],
+	owlat: [
+		'c98e27bda23a51b808c14ea67f18ea46641fd60369cb179dc8047d6397ff6833', // v0.2.0
+		'9c957dbb30031a117e560d363fb420664c9d74d00f953c517017643f4e06e73b', // v0.4.4
+		'8d63684add5c0e4e31534777b87af78e270831c08047ce67da5264d906817528', // v0.4.9
+		'66bcd145fc42472d63d7f7c5244ed706e18f1022584c6ef345803552f4439e43', // v0.4.16
+		'8d895df9c4e0df5b77bd6013634b70af691e331eab616400dd816cca82fe061b', // v0.6.4
+		'1d5b98d4965e780fa3d62865dccdb53cd7a5c6fc16b79651e033f7b1c2be5202', // v0.6.6
+		'fa4eb2950b9d0be770af3c89bab39c658087270502819cf2eab6feed10b7e85a', // v0.6.7
+		'2093e6b86e7a0d5c471c3bd8553b297b466111a32914cc88b4d5b9664855c955', // v0.6.16
+		'4b1b8ddae0302b431e4734b27e874670ff7d096aec9281294c6d34c986b21da9', // v0.6.17
+		'bbf3df70ccd3bdc20fb92d57de3e677f972fade1f919ec98d1c1841f8c5b6ca1', // v0.6.22
+		'8917b538115817289c6c24b8ca8f1a03191dda3e2073f5f52afb985e67f973f2', // v0.6.25
+		'13419b93aab529a3371fb7ee9ec726afe6715ea43bfe3d1443c42764932874a6', // v0.6.26
+		'c79d480faf2e40190a3663073db838e1d8de9b479bdb7494113507d70b98a9c2', // v0.6.27
+	],
+	'read-feature-flags.mjs': [
+		'a1d9b902d0d6888cc20c863d2177b8670eae8ef62004f5842a90edead15f4bf7', // v0.6.7
+	],
+	'restore.sh': [
+		'b202af2caa8bac690b3a267de2a898460328adb6b15e54555af92f3021550733', // v0.2.0
+		'e8248ee18d40dc8a0066447a2335fd63310adc26618c995cee4ecc2c011a7879', // v0.4.5
+		'13c26d28f4c58bccd8b205ae89f25676abe020384601d8acafcc34343fea5383', // v0.6.0
+		'6972da968580f163ded3ac35c0a287065d82a0f507c2cd9072e2c45f9c4c277c', // v0.6.7
+		'7bc4eee3021b9ad11ad5059bf4c07e59c78c594308fca81b7480ea18a887b6f1', // v0.6.8
+	],
+	'setup.sh': [
+		'4e50607b3009ad8d88ac865dbf5465b6681eca77aacacf18a49836ebe1c04188', // v0.2.0
+		'67fac612972862a796d5948ed7a71fd38fbf3e6f0a707e06a6b1e057a5c834a1', // v0.3.0
+		'3743a798af87940ed9e352444dbc8bb98d40021385406d5f6a6ce43605cea7ef', // v0.4.0
+		'aa8d01c4286d1e84698d34a5053c2432f0352698876fc2815b17a73ebd13cbfc', // v0.4.4
+		'3adcba3bea996d5f37f610b13621b3fc0e73de74a12908bd60ea81157e024e38', // v0.4.5
+		'd27779046817ba09a4d3d99fb1f4f6bff2bb6d8cb9bf5c8f756c6b6282271886', // v0.4.13
+		'e1534c5f0d4cb38dfd240898641ef019f81beafea6f76b6893bb6879efebb1c4', // v0.4.16
+		'51f1d2ef24b333b919f470f6293cdc504049c14fb41385d971235e5a7a25e1a3', // v0.6.7
+		'c46e7375b6deff34b8c6cbdd28f715e1167ae7963d3430e84e7c3bdde8d53042', // v0.6.17
+		'6b206a8bf038e492296a1cd901db88378fcad18dbc60d7059a073345c2e132fd', // v0.6.22
+		'73b6f317af916d7572faa384aa177f1af5877194d3cd30dadf32529b5c7c98ba', // v0.6.26
+		'539f80e955557f82bc3470e605b2d53537614e0d668c5e19e750f30fde2639a2', // v0.6.30
+	],
+};

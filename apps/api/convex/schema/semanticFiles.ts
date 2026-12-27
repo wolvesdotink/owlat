@@ -41,6 +41,9 @@ export const semanticFileTables = {
 		uploadContext: v.optional(v.string()),
 		// Relationships
 		contactIds: v.optional(v.array(v.id('contacts'))),
+		// The conversation a Team Inbox capture arrived in, or one a person linked.
+		// It alone scopes a capture without contacts for the agent
+		// (lib/semanticFileAccess.ts `isUsableInConversation`).
 		threadId: v.optional(v.id('conversationThreads')),
 		// Versioning
 		version: v.number(),

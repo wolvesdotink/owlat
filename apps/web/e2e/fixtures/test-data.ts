@@ -14,12 +14,9 @@ export interface TestUser {
  * makes — so that is what the setup project does, and every spec then signs in
  * as the owner it created.
  *
- * Credentials are fixed rather than minted per run: the workflow wipes the
- * deployment before each run, so there is nothing to collide with. It wipes it
- * again when the run ends (reset-deployment.ts), so the account, and with it
- * this public password, exists only while a run is in progress. A per-run
- * password would add little: Playwright prints filled values in the report's
- * step titles, so it would have to be hidden from the report as well.
+ * Credentials are fixed rather than minted per run: every CI run has a backend
+ * of its own, reachable only from the runner and removed when the run ends, so
+ * there is nothing to collide with and this public password opens nothing.
  */
 const OWNER: TestUser = {
 	name: 'E2E Owner',

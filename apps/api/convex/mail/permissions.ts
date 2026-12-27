@@ -87,6 +87,16 @@ export async function personalMailEnabled(ctx: QueryCtx): Promise<boolean> {
 	return POSTBOX_FEATURE_FLAGS.some((flag) => resolved[flag] === true);
 }
 
+/**
+ * Is this mailbox in use? Disconnecting or removing one leaves its row in place
+ * with another status. A connection that fails (a refused password, a sync
+ * error) is recorded on the `externalMailAccounts` row instead, so it never
+ * makes a mailbox inactive.
+ */
+export function isMailboxActive(mailbox: Pick<Doc<'mailboxes'>, 'status'>): boolean {
+	return mailbox.status === 'active';
+}
+
 type GateCtx = Parameters<typeof getBetterAuthSessionWithRole>[0];
 type GateSession = Awaited<ReturnType<typeof getBetterAuthSessionWithRole>>;
 
@@ -166,7 +176,7 @@ async function decideMailboxAccess(
 	if (!s || !s.role) return { ok: false, reason: 'no_session' };
 	const mailbox = await ctx.db.get(mailboxId);
 	if (!mailbox) return { ok: false, reason: 'mailbox_missing' };
-	if (mailbox.status !== 'active') return { ok: false, reason: 'mailbox_inactive' };
+	if (!isMailboxActive(mailbox)) return { ok: false, reason: 'mailbox_inactive' };
 	// Org scoping is enforced ahead of EVERY access branch — owner/admin, the
 	// mailbox's own user, and explicit members alike — so a caller-supplied
 	// mailbox id belonging to another organization can never be reached, whatever
@@ -214,7 +224,7 @@ export async function canUserReadMailbox(
 	userId: string
 ): Promise<boolean> {
 	if (!(await personalMailEnabled(ctx))) return false;
-	if (mailbox.status !== 'active') return false;
+	if (!isMailboxActive(mailbox)) return false;
 	if (mailbox.userId === userId) return true;
 	const membership = await ctx.db
 		.query('mailboxMembers')

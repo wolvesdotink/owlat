@@ -34,6 +34,15 @@ const PostHogIdentity = defineComponent({
  */
 const localeHead = useLocaleHead();
 
+// A guard let this navigation finish without knowing whether the visitor is
+// signed in (utils/sessionHold.ts): neither the layout nor the page may be set
+// up. Read from the router itself, not `useRoute()`, which follows a new route
+// only once its page has rendered, and here none does.
+const router = useRouter();
+const awaitingSession = computed(() => router.currentRoute.value.meta.awaitingSession === true);
+/** The hosts below ask for the organization and load chunks: not on a held route. */
+const appHosts = computed(() => identityTracking.value && !awaitingSession.value);
+
 // Read-on-arrival undos still finishing on the server outlive the toast or
 // page that started them; their host lives here, only while one is pending.
 // It is lazy: the host subscribes to the queue as it finds it when it mounts,
@@ -52,9 +61,11 @@ useHead(() => ({ htmlAttrs: localeHead.value.htmlAttrs }));
 		     flash it. -->
 		<NuxtLoadingIndicator color="var(--color-brand)" :height="2" />
 
-		<PostHogIdentity v-if="identityTracking" />
+		<PostHogIdentity v-if="appHosts" />
 
-		<NuxtLayout>
+		<!-- Not lazy: a chunk could not load from a server that is down. -->
+		<ShellSessionHold v-if="awaitingSession" />
+		<NuxtLayout v-else>
 			<AppPageOutlet />
 		</NuxtLayout>
 
@@ -64,11 +75,11 @@ useHead(() => ({ htmlAttrs: localeHead.value.htmlAttrs }));
 			<!-- Slow-save notice, its Details dialog and the connection
 			     announcements; app pages only, like identity tracking. Lazy, so
 			     the entry bundle every page boots with stays out of it. -->
-			<LazyShellBackendStatusHost v-if="identityTracking" />
+			<LazyShellBackendStatusHost v-if="appHosts" />
 			<LazyPostboxArrivalUndoHost v-if="hasPendingArrivalUndo" />
 			<!-- "Owlat was updated" for a tab older than the server's build; app
 			     pages only. Lazy for the same reason as the status host. -->
-			<LazySystemAppUpdatedBanner v-if="identityTracking" />
+			<LazySystemAppUpdatedBanner v-if="appHosts" />
 			<!-- The one dialog behind useConfirm(). Not lazy: a question asked
 			     before a lazy chunk arrived would find no host and answer no. -->
 			<ShellConfirmDialogHost />

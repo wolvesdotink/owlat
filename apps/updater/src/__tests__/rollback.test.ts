@@ -13,8 +13,10 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	truncateSync,
 	writeFileSync,
 } from 'node:fs';
+import type * as NodeChildProcess from 'node:child_process';
 import type * as NodeFs from 'node:fs';
 import type * as Security from '../security.js';
 import { tmpdir } from 'node:os';
@@ -227,8 +229,9 @@ function docker(cmd: string, args: string[]): string {
 			'owlat_default owlat_docker-proxy ',
 		].join('\n');
 	}
-	if (cmd.startsWith('docker run') && cmd.includes('--entrypoint du'))
-		return '1024\t/m0\n16\t/m1\n';
+	if (isMeasure(cmd)) return `${1024 ** 2}\n`;
+	// Both volumes on one filesystem with 50 GB free, holding 1 MB each.
+	if (isRoomCheck(cmd)) return `1 ${50 * 1024 ** 2} 1024\n1 ${50 * 1024 ** 2} 1024\n`;
 	if (cmd.startsWith('docker run') && cmd.includes('--entrypoint tar')) {
 		// The copy helper writes the payload through the install bind.
 		const source = args[args.indexOf('-v') + 1]?.split(':')[0];
@@ -262,6 +265,8 @@ function commandLines(): string[] {
 const indexOf = (match: (cmd: string) => boolean) => commandLines().findIndex(match);
 const lastIndexOf = (match: (cmd: string) => boolean) => commandLines().findLastIndex(match);
 const isDeploy = (cmd: string) => cmd.includes('convex-deploy');
+const isMeasure = (cmd: string) => cmd.startsWith('docker run') && cmd.includes('stat -c %s');
+const isRoomCheck = (cmd: string) => cmd.startsWith('docker run') && cmd.includes('df -Pk');
 const isRestore = (cmd: string) => cmd.startsWith('docker run') && cmd.includes(':/target');
 
 function post(path: string, body?: unknown) {
@@ -327,6 +332,57 @@ describe('the snapshot before convex-deploy', () => {
 		expect(statSync(join(SNAPSHOT_DIR, 'config', '.env')).mode & 0o777).toBe(0o600);
 	});
 
+	it("leaves Convex's scratch folder out of the size check and the copy, and nothing else", async () => {
+		// A bind an override added is mounted elsewhere, so its `tmp` is the operator's data.
+		stack[0]?.mounts.push(bind('/srv/extra', '/extra'));
+		await update();
+
+		expect(commandLines().find(isMeasure)).toMatch(/ \/m0 \/m1 \/m2 -path \/m0\/tmp -prune -o$/);
+		const excludes = commandLines()
+			.filter((c) => c.includes('--entrypoint tar'))
+			.map((c) => [c.match(/-v (\S+):\/source/)?.[1], c.match(/--exclude=\S+/)?.[0]]);
+		expect(excludes).toEqual([
+			['owlat_convex-data', '--exclude=./tmp'],
+			['/srv/extra', undefined],
+			['owlat_redis-data', undefined],
+		]);
+	});
+
+	it('measures what the archive will hold, a sparse file at its full size', async () => {
+		await update();
+		const args = commandMock.mock.calls
+			.map((call) => call[1] as string[])
+			.find((a) => isMeasure(['docker', ...a].join(' ')));
+		const { execFileSync } = await vi.importActual<typeof NodeChildProcess>('node:child_process');
+		const root = mkdtempSync(join(tmpdir(), 'owlat-measure-test-'));
+		try {
+			for (const dir of ['m0/tmp', 'm0/storage/tmp', 'm1']) {
+				mkdirSync(join(root, dir), { recursive: true });
+			}
+			for (const [file, size] of [
+				['m0/tmp/scratch', 90],
+				['m0/storage/sparse', 200],
+				['m0/storage/tmp/kept', 10],
+			] as const) {
+				writeFileSync(join(root, file), '');
+				truncateSync(join(root, file), size * 1024 ** 2);
+			}
+			// The helper's own shell script, on these folders instead of its mounts.
+			const script = (args ?? []).slice((args ?? []).indexOf('-c'));
+			const measured = Number(
+				execFileSync(
+					'sh',
+					script.map((arg) => arg.replace(/^\/m(?=\d)/, join(root, 'm'))),
+					{ encoding: 'utf-8' }
+				)
+			);
+			expect(measured).toBeGreaterThan(210 * 1024 ** 2);
+			expect(measured).toBeLessThan(211 * 1024 ** 2);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	it('keeps the snapshot once the release is confirmed ready, and never rolls back to it on its own', async () => {
 		await update();
 		expect(journal()).toMatchObject({
@@ -355,16 +411,33 @@ describe('the snapshot before convex-deploy', () => {
 		expect(readFileSync(join(OWLAT_DIR, 'docker-compose.yml'), 'utf-8')).toBe(OLD_COMPOSE);
 	});
 
+	it('makes room by dropping the partial copy before it starts convex and redis again', async () => {
+		let atStart: { copy: boolean; paused: unknown } | undefined;
+		overrides.push((cmd) => {
+			if (cmd.includes('--entrypoint tar') && cmd.includes('owlat_redis-data')) {
+				return fail('no space left on device');
+			}
+			if (cmd.startsWith('docker start')) {
+				atStart = {
+					copy: existsSync(join(SNAPSHOT_DIR, 'data')),
+					// Still on record: an updater killed here has to find them to start them.
+					paused: journal()['paused'],
+				};
+			}
+			return undefined;
+		});
+		await update();
+		expect(atStart).toEqual({ copy: false, paused: [CONTAINERS.convex, CONTAINERS.redis] });
+	});
+
 	it('refuses before pausing anything when the disk cannot hold the copy', async () => {
 		freeBytesMock.mockReturnValue(5 * 1024 ** 3);
 		// The disk check before the pull passes; the copy needs more than is left.
-		overrides.push((cmd) =>
-			cmd.includes('--entrypoint du') ? `${8 * 1024 * 1024}\t/m0\n16\t/m1\n` : undefined
-		);
+		overrides.push((cmd) => (isMeasure(cmd) ? `${8 * 1024 ** 3}\n` : undefined));
 		const { status, json } = await update();
 
 		expect(status).toBe(507);
-		expect(json.error).toContain('Not enough disk space for the snapshot');
+		expect(json.error).toContain('it needs 8.0 GB plus 0.5 GB to spare, and 5.0 GB is free');
 		expect(json.error).toContain('OWLAT_UPDATE_SNAPSHOT=off');
 		expect(indexOf((c) => c.startsWith('docker stop'))).toBe(-1);
 		expect(indexOf(isDeploy)).toBe(-1);
@@ -625,6 +698,48 @@ describe('owlat rollback (GET /snapshot, POST /rollback)', () => {
 		expect(again.status).toBe(409);
 	});
 
+	describe('checks the room before it empties a volume', () => {
+		/** `POST /rollback` with volumes of 1 MB whose copies are said to be this many MB. */
+		async function rollbackOnto(room: string, copiesMb: [number, number]) {
+			await update();
+			const record = journal() as { id: string; mounts: Array<{ bytes: number }> };
+			for (const [i, mount] of record.mounts.entries())
+				mount.bytes = (copiesMb[i] ?? 0) * 1024 ** 2;
+			writeFileSync(JOURNAL, JSON.stringify(record));
+			commandMock.mockClear();
+			overrides.push((cmd) => (isRoomCheck(cmd) ? room : undefined));
+			const res = await post('/rollback', { snapshot: record.id });
+			return (await res.json()) as Answer;
+		}
+
+		it('refuses with everything still running when the copies together do not fit', async () => {
+			// 200 MB free on the one disk both volumes share: either copy fits alone.
+			const json = await rollbackOnto('1 204800 1024\n1 204800 1024\n', [130, 130]);
+
+			expect(json.error).toContain('it needs 0.3 GB, and 0.2 GB is free');
+			expect(json.error).toContain('Nothing was restored');
+			expect(commandLines().some((c) => c.startsWith('docker stop'))).toBe(false);
+			expect(commandLines().some(isRestore)).toBe(false);
+			expect(journal()['state']).toBe('kept');
+		});
+
+		it('does not count the data of a volume that is still there when an earlier one is refilled', async () => {
+			const json = await rollbackOnto('1 102400 1024\n1 102400 307200\n', [130, 130]);
+			expect(json.error).toContain('not enough disk space to put the data back');
+			expect(commandLines().some((c) => c.startsWith('docker stop'))).toBe(false);
+		});
+
+		it.each([
+			['the current data makes the room', '1 1024 204800\n1 1024 204800\n'],
+			['each volume has its own disk', '1 204800 1024\n2 204800 1024\n'],
+			['the room cannot be read', 'df: /m0: unreadable\n'],
+		])('restores when %s', async (_label, room) => {
+			const json = await rollbackOnto(room, [130, 130]);
+			expect(json.rollout).toBe('rolled-back');
+			expect(commandLines().filter(isRestore)).toHaveLength(2);
+		});
+	});
+
 	it('names the restored release in VERSION', async () => {
 		await update();
 		expect(readFileSync(join(OWLAT_DIR, 'VERSION'), 'utf-8')).toMatch(/^version=0\.4\.17$/m);
@@ -763,7 +878,14 @@ describe('after an updater that stopped mid-rollout', () => {
 
 	it('starts what a cut-off copy paused, and drops the partial copy', async () => {
 		journalOf('capturing', { paused: [CONTAINERS.convex, CONTAINERS.redis] });
+		mkdirSync(join(SNAPSHOT_DIR, 'data'), { recursive: true });
+		let copyAtStart = true;
+		overrides.push(() => {
+			copyAtStart = existsSync(join(SNAPSHOT_DIR, 'data'));
+			return undefined;
+		});
 		await reconcileInterruptedUpdate();
+		expect(copyAtStart).toBe(false);
 		expect(commandLines()).toEqual([`docker start ${CONTAINERS.convex} ${CONTAINERS.redis}`]);
 		expect(existsSync(SNAPSHOT_DIR)).toBe(false);
 	});

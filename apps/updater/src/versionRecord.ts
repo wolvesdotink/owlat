@@ -21,7 +21,7 @@ type Step = { step: string; ok?: boolean; stdout: string; stderr: string };
  * The release `.env` pins, read as compose reads it; '' when it pins none, and
  * null when there is no `.env` to read, which says nothing about the pin.
  */
-async function pinnedVersion(): Promise<string | null> {
+export async function pinnedVersion(): Promise<string | null> {
 	const path = join(OWLAT_DIR, '.env');
 	if (!existsSync(path)) return null;
 	const env = await readEnvFile(path).catch(() => null);

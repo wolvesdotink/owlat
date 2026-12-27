@@ -414,6 +414,7 @@ deferred 77 ../node_modules/.cache/owlat-i18n/boot/de.json
 deferred 69 ../node_modules/.cache/owlat-i18n/boot/en.json
 deferred 17 ChatLinkEmailDialog
 deferred 7 ConfirmationDialog
+deferred 26 DesktopTitlebar
 deferred 19 FileUploadModal
 deferred 4 Input
 deferred 12 KnowledgeEntryForm

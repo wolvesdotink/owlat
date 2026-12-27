@@ -15,6 +15,7 @@ import {
 	takeVisibleEntries,
 } from './visibility';
 import { batchGet } from '../_utils/batchLoader';
+import { fileKnowledgeConversationGate } from '../lib/semanticFileAccess';
 import { entryTypeValidator } from '../schema/knowledge';
 
 /**
@@ -143,16 +144,23 @@ export async function getByContactHandler(
 /** The args of `knowledge.graph.getByIds`. */
 export const getByIdsArgs = {
 	ids: v.array(v.id('knowledgeEntries')),
+	// Set for a reply the agent writes: knowledge from a captured file without a
+	// contact is then kept only in its own conversation. Absent ⇒ not checked.
+	conversation: v.optional(v.object({ threadId: v.optional(v.id('conversationThreads')) })),
 };
 
 /** `knowledge.graph.getByIds`: the entries for a list of ids, in input order. */
 export async function getByIdsHandler(ctx: QueryCtx, args: ObjectType<typeof getByIdsArgs>) {
 	// Independent ids: one deduplicated, parallel read.
 	const byId = await batchGet(ctx, args.ids);
+	const { conversation } = args;
+	const isUsable = conversation
+		? fileKnowledgeConversationGate(ctx, conversation.threadId)
+		: async () => true;
 	const out: Doc<'knowledgeEntries'>[] = [];
 	for (const id of args.ids) {
 		const entry = byId.get(id);
-		if (entry) out.push(entry);
+		if (entry && (await isUsable(entry))) out.push(entry);
 	}
 	return out;
 }

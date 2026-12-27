@@ -280,7 +280,7 @@ async function ingest(
 	messageId: string,
 	raw: string | undefined,
 	attachments: Array<{ filename: string; contentType: string; size: number; partIndex: string }>,
-	mail: { systemMailbox?: 'postmaster' | 'abuse' } = {}
+	mail: { systemMailbox?: 'postmaster' | 'abuse'; subject?: string } = {}
 ): Promise<{ isDuplicate: boolean }> {
 	return await t.action(internal.inbox.inboundIngest.ingestFromWebhook, {
 		mail: {
@@ -417,6 +417,10 @@ describe('inboundIngest — malware verdicts', () => {
 		expect(files[0]!.filename).toBe('notes.txt');
 		// Only team-inbox captures are in range of the inbound retention sweep.
 		expect(files[0]!.captureSource).toBe('team_inbox');
+		// The conversation the file came from, which is all that scopes it once
+		// its sender has no contact (lib/semanticFileAccess.ts).
+		expect(files[0]!.threadId).toBe(rows[0]!.threadId);
+		expect(files[0]!.threadId).toBeDefined();
 
 		// CONTACT SCOPING, end to end. `receiveMessage` upserts the sender contact
 		// BEFORE capture runs, so the "existing contact" branch is what nearly
@@ -434,6 +438,28 @@ describe('inboundIngest — malware verdicts', () => {
 		expect(files[0]!.contactIds).toEqual([contact!._id]);
 		const junction = await t.run((ctx) => ctx.db.query('semanticFileContacts').collect());
 		expect(junction.map((j) => j.contactId)).toEqual([contact!._id]);
+	});
+
+	it('keeps one file per conversation when the same bytes arrive in two', async () => {
+		const t = setupTest();
+		configureMta();
+		stubScanner({ clean: true });
+
+		for (const [id, subject] of [
+			['twice-1@example.com', 'First topic'],
+			['twice-2@example.com', 'Second topic'],
+		] as const) {
+			await ingest(t, id, encode(buildEmlWithAttachment('twice@example.com')), NOTES_META, {
+				subject,
+			});
+		}
+
+		const rows = await t.run((ctx) => ctx.db.query('inboundMessages').collect());
+		const files = await t.run((ctx) => ctx.db.query('semanticFiles').collect());
+		expect(new Set(rows.map((row) => row.threadId)).size).toBe(2);
+		expect(files.map((file) => file.threadId).sort()).toEqual(
+			rows.map((row) => row.threadId).sort()
+		);
 	});
 
 	it('indexes nothing when the scanner was configured but unreachable', async () => {

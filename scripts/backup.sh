@@ -16,6 +16,7 @@
 #   OWLAT_BACKUP_INCLUDE_CLAMAV=0 bash scripts/backup.sh   # skip ClamAV DB (smaller)
 #   OWLAT_BACKUP_INCLUDE_OLLAMA=1 bash scripts/backup.sh   # include Ollama models (huge)
 #   OWLAT_BACKUP_HOT=1 bash scripts/backup.sh              # do NOT pause convex/redis (risky)
+#   TMPDIR=/mnt/disk bash scripts/backup.sh                # copy there first (default: /var/tmp)
 #
 # Consistency: the self-hosted Convex backend stores state in SQLite, and
 # Redis 7 uses a multi-part AOF — hot-copying either while writers are active
@@ -34,7 +35,11 @@ INCLUDE_OLLAMA="${OWLAT_BACKUP_INCLUDE_OLLAMA:-0}"
 HOT="${OWLAT_BACKUP_HOT:-0}"
 TIMESTAMP=$(date -u +%Y%m%d-%H%M%S)
 NAME="owlat-${TIMESTAMP}"
-STAGING=$(mktemp -d -t owlat-backup-XXXXXX)
+# Holds an uncompressed copy of every volume until the archive is written. /tmp is
+# often a small RAM disk; /var/tmp is on disk. TMPDIR names another place.
+STAGING_PARENT="${TMPDIR:-/var/tmp}"
+STAGING=$(mktemp -d "${STAGING_PARENT}/owlat-backup-XXXXXX")
+trap 'rm -rf "$STAGING"' EXIT
 
 # ── Colors ────────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -95,6 +100,49 @@ for volume in $VOLUMES; do
 	selected_volumes+=("$volume")
 done
 
+# The compose key Compose labels a volume with ("convex-data"), or "-" when
+# the label is missing. A payload is named after its volume minus the
+# "<project>_" prefix, which drops what an explicit `name:` looked like, so
+# VOLUMES.txt records "<payload> <compose key> <volume>" per payload for
+# restore.sh to find the volume the restored stack mounts for each one.
+compose_key() {
+	local key
+	key=$(docker volume inspect --format '{{ index .Labels "com.docker.compose.volume" }}' "$1" 2>/dev/null) || key=""
+	[[ "$key" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || key="-"
+	printf '%s\n' "$key"
+}
+
+# The entry of a volume's top folder that is not copied: Convex's scratch folder.
+# The backend creates it again on every start and reads nothing back from it.
+# $1 is the payload name, $2 the compose key. The name decides only for a volume
+# without a key: another service's volume can carry any name.
+skipped_entry() {
+	if [[ "$2" == convex-data || "$2 $1" == "- convex-data" ]]; then echo tmp; fi
+}
+
+# ── Check the room for the copy ───────────────────────────────────────────────
+# Before anything is stopped. busybox tar writes the holes of a sparse file as
+# zeros, so this adds up full file sizes, not the blocks `du` counts, plus tar's
+# padding and headers. Prints nothing when it could read nothing.
+volume_size() {
+	docker run --rm -v "$1":/src:ro busybox:latest \
+		sh -c 'cd "$1" && find . ${2:+-path "./$2" -prune -o} -exec stat -c %s {} + | awk "{ s += 1536 + int((\$1 + 511) / 512) * 512 } END { if (NR) printf \"%.0f\", s }"' sh /src "$2"
+}
+mib() { echo "$(($1 / 1048576)) MB"; }
+
+needed=$((64 * 1048576)) # left over, for file system overhead
+for volume in "${selected_volumes[@]}"; do
+	size=$(volume_size "$volume" "$(skipped_entry "${volume#"${PROJECT}"_}" "$(compose_key "$volume")")") || size=""
+	[[ "$size" =~ ^[0-9]+$ ]] || die "Could not measure volume ${volume}. Nothing was stopped."
+	needed=$((needed + size))
+done
+free_kib=$(df -Pk "$STAGING" | awk 'NR == 2 { print $4 }') || free_kib=""
+if [[ ! "$free_kib" =~ ^[0-9]+$ ]]; then
+	warn "Could not read the free space in ${STAGING_PARENT}, so it is not checked."
+elif ((free_kib * 1024 < needed)); then
+	die "Not enough disk space for the backup: it needs $(mib "$needed") in ${STAGING_PARENT} while it runs, and $(mib $((free_kib * 1024))) is free. Nothing was stopped. Free some space, or set TMPDIR to a folder on a disk with more room."
+fi
+
 # ── Pause the stateful services for a consistent snapshot ─────────────────────
 STOPPED_SERVICES=""
 restart_services() {
@@ -105,7 +153,8 @@ restart_services() {
 		STOPPED_SERVICES=""
 	fi
 }
-cleanup() { restart_services; rm -rf "$STAGING"; rm -f "${ARCHIVE_TMP:-}"; }
+# The partial copy goes first: the services cannot start on a disk it filled.
+cleanup() { rm -rf "$STAGING" || true; rm -f "${ARCHIVE_TMP:-}" || true; restart_services; }
 trap cleanup EXIT
 
 if [[ "$HOT" == "1" ]]; then
@@ -127,9 +176,11 @@ else
 fi
 
 # ── Dump each volume ──────────────────────────────────────────────────────────
+# $3 is an entry of the volume's top folder to leave out ("" for none).
 dump_volume() {
 	local volume="$1"
 	local dest="$2"
+	local skip="$3"
 
 	info "Dumping volume $volume…"
 	mkdir -p "$dest"
@@ -137,28 +188,17 @@ dump_volume() {
 		-v "$volume":/src:ro \
 		-v "$dest":/dst \
 		busybox:latest \
-		sh -c 'cd "$1" && tar -cf "$2/volume.tar" .' sh /src /dst
+		sh -c 'cd "$1" && tar ${3:+--exclude="./$3"} -cf "$2/volume.tar" .' sh /src /dst "$skip"
 	ok   "  → $(du -sh "$dest/volume.tar" | cut -f1)"
-}
-
-# The compose key Compose labels a volume with ("convex-data"), or "-" when
-# the label is missing. A payload is named after its volume minus the
-# "<project>_" prefix, which drops what an explicit `name:` looked like, so
-# VOLUMES.txt records "<payload> <compose key> <volume>" per payload for
-# restore.sh to find the volume the restored stack mounts for each one.
-compose_key() {
-	local key
-	key=$(docker volume inspect --format '{{ index .Labels "com.docker.compose.volume" }}' "$1" 2>/dev/null) || key=""
-	[[ "$key" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || key="-"
-	printf '%s\n' "$key"
 }
 
 captured_list=""
 : > "$STAGING/VOLUMES.txt"
 for volume in "${selected_volumes[@]}"; do
 	suffix="${volume#"${PROJECT}"_}"
-	dump_volume "$volume" "$STAGING/$suffix"
-	printf '%s %s %s\n' "$suffix" "$(compose_key "$volume")" "$volume" >> "$STAGING/VOLUMES.txt"
+	key=$(compose_key "$volume")
+	dump_volume "$volume" "$STAGING/$suffix" "$(skipped_entry "$suffix" "$key")"
+	printf '%s %s %s\n' "$suffix" "$key" "$volume" >> "$STAGING/VOLUMES.txt"
 	captured_list="${captured_list}  ${suffix}/volume.tar
 "
 done

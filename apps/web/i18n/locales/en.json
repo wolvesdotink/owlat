@@ -15580,7 +15580,6 @@
 			"errorTitle": "Invitation error",
 			"errors": {
 				"acceptFailed": "Failed to accept invitation",
-				"unexpected": "An unexpected error occurred",
 				"incompleteLink": "This invitation link is incomplete. Open it again from the invitation email."
 			},
 			"getStarted": "Get started",
@@ -21942,6 +21941,12 @@
 			"title": "Preferences",
 			"navLabel": "Preferences sections",
 			"navLabelCompact": "Preferences sections (compact)"
+		},
+		"sessionHold": {
+			"description": "Owlat keeps trying by itself and opens this page as soon as the server is back.",
+			"pageTitle": "Server not answering — Owlat",
+			"title": "The server isn't answering",
+			"trying": "Trying again…"
 		}
 	},
 	"terms": {

@@ -12,7 +12,8 @@
 #             with every step through, and the stack has to be what an operator
 #             would check: TO's images and version on every container, `.env`
 #             and the compose file moved with them, the updater replaced
-#             itself, the web app answers, and the seeded data is intact.
+#             itself and brought the owlat command to its release, the web app
+#             answers, and the seeded data is intact.
 #   rollback  TO's template with web's healthcheck made to fail, so the release
 #             deploys and starts and then fails the readiness check. The
 #             updater has to roll it back to the snapshot it took, and the
@@ -122,6 +123,7 @@ fi
 
 # ── 2. A fresh install at FROM ───────────────────────────────────────────────
 log "Installing $FROM"
+install_old_scripts
 secret() { openssl rand -hex 32; }
 cat >.env <<EOF
 OWLAT_VERSION=$FROM
@@ -322,6 +324,9 @@ else
 	[[ "$drift" == "false" ]] || fail "the replaced updater reports version drift: $drift"
 	pass "updater /health reports no version drift"
 fi
+
+# After /health: the updater renews the scripts before it starts to listen.
+check_scripts_renewed "$TO"
 
 if docker image inspect "$from_deploy_image" >/dev/null 2>&1; then
 	# Only an updater that reclaims space removes it; FROM's may predate that.
