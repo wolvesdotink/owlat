@@ -1,8 +1,9 @@
 /**
  * Checks the web app's types with vue-tsc, for this workspace's `typecheck`
- * script. Locally it starts from the build info of the last run, so only changed
- * files and what depends on them are checked again. CI, and `--full`, run plain
- * `nuxt typecheck`.
+ * script. Locally (and in CI when `OWLAT_WEB_TYPECHECK_INCREMENTAL=1` is set
+ * with a cached build info) it starts from the build info of the last run, so
+ * only changed files and what depends on them are checked again. Plain CI and
+ * `--full` run `nuxt typecheck`.
  *
  * The first edit to a file still costs about a full check: until then the build
  * info has no hash of the types the file exports, so vue-tsc has to assume that
@@ -125,13 +126,23 @@ export function typecheck({ web, shared, full, run }: TypecheckRun): number {
 	return 0;
 }
 
+/** Whether a CLI run should bypass incremental build info and run plain `nuxt typecheck`. */
+export function useFullTypecheck(
+	env: Readonly<Record<string, string | undefined>>,
+	argv: readonly string[]
+): boolean {
+	if (argv.includes('--full')) return true;
+	if (!env['CI']) return false;
+	return env['OWLAT_WEB_TYPECHECK_INCREMENTAL'] !== '1';
+}
+
 if (import.meta.main) {
 	const web = join(import.meta.dirname, '..');
 	process.exitCode = typecheck({
 		web,
 		// Turbo hides XDG_CACHE_HOME from tasks, so a run through it would look elsewhere.
 		shared: join(homedir(), '.cache/owlat-typecheck'),
-		full: Boolean(process.env['CI']) || process.argv.includes('--full'),
+		full: useFullTypecheck(process.env, process.argv),
 		run: (command, args) => {
 			const { status, signal, error } = spawnSync(command, args, {
 				cwd: web,

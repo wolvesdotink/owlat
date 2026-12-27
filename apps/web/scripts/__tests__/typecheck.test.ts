@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { typecheck } from '../typecheck';
+import { typecheck, useFullTypecheck } from '../typecheck';
 
 const FILE = 'vue-tsc.tsbuildinfo';
 let root: string;
@@ -117,5 +117,14 @@ describe('the web typecheck', () => {
 		put(join(root, 'shared'), 'a file, not a directory');
 		expect(check('a').exit).toBe(0);
 		expect(read(own('a'))).toBe('+');
+	});
+
+	it('allows incremental mode in CI only when opted in, and still honours --full', () => {
+		expect(useFullTypecheck({}, [])).toBe(false);
+		expect(useFullTypecheck({ CI: 'true' }, [])).toBe(true);
+		expect(useFullTypecheck({ CI: 'true', OWLAT_WEB_TYPECHECK_INCREMENTAL: '1' }, [])).toBe(false);
+		expect(useFullTypecheck({ CI: 'true', OWLAT_WEB_TYPECHECK_INCREMENTAL: '1' }, ['--full'])).toBe(
+			true
+		);
 	});
 });
