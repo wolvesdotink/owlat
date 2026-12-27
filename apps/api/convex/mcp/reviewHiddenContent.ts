@@ -1,7 +1,7 @@
 /**
  * Whether a send's HTML part holds content some recipients may not see, for
  * the approval card (`review` in `mcp/actionReview.ts`). The card's preview
- * renders the HTML under the reader's sanitizer, which drops `<style>`: a line
+ * renders the HTML through the allowlist for sent mail, which drops `<style>`: a line
  * the outgoing stylesheet shows only in dark mode, or only on a phone, stays
  * hidden there, and a recipient still sees it. When this finds such content,
  * the card points the owner at the full text, which keeps every line.

@@ -195,7 +195,7 @@ describe('MCP approval card', () => {
 		expect(frame.attributes('sandbox')).toBe('');
 		expect(frame.attributes('referrerpolicy')).toBe('no-referrer');
 		const srcdoc = frame.attributes('srcdoc')!;
-		// The reader's no-network policy and its sanitizer: no script survives.
+		// The reader's no-network policy and the allowlist for sent mail: no script survives.
 		expect(srcdoc).toContain(
 			`content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; form-action 'none';"`
 		);
@@ -276,6 +276,26 @@ describe('MCP approval card', () => {
 		expect(anchors.map((a) => a.textContent)).toEqual(['Pay here', 'Billing']);
 		expect(anchors[0]!.getAttribute('style')).toBe('color:#008800');
 		expect(srcdoc).toContain('a[data-owlat-link]{text-decoration:underline;');
+	});
+
+	it('previews the styling the mail is sent with, and none it is sent without', () => {
+		const sent =
+			'<div dir="rtl" style="border-left:4px solid #f59e0b;letter-spacing:2px;text-transform:uppercase">Note</div>' +
+			'<p><s>49 EUR</s> <font color="#b91c1c">39 EUR</font></p>' +
+			'<table><tbody><tr><td style="border-top:2px dashed #c4785a;white-space:nowrap">x</td></tr></tbody></table>';
+		pending.value = [sendSummary()];
+		review.value = sendReview('Note', {
+			html:
+				'<!DOCTYPE html><html><head><title>Subject line</title><style>p{color:red}</style></head>' +
+				`<body>${sent}<p id="app" class="fixed" onclick="x()" style="position:fixed;color:#111111">y</p>` +
+				'<iframe src="https://attacker.example/i"></iframe><a href="javascript:x()">z</a></body></html>',
+			links: [],
+		});
+		const srcdoc = mountPrompt().get('iframe[data-test="html-preview"]').attributes('srcdoc')!;
+		const doc = new DOMParser().parseFromString(srcdoc, 'text/html');
+		expect(doc.body.innerHTML).toBe(
+			`${sent}<p style="color:#111111">y</p><a data-owlat-link="">z</a>`
+		);
 	});
 
 	it('says why when the server refuses a changed draft', async () => {
