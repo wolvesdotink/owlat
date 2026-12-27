@@ -8,6 +8,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import type * as Undici from 'undici';
 import { convexTest as baseConvexTest } from 'convex-test';
 import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -29,6 +30,12 @@ function convexTest(...args: [typeof schema, Record<string, () => Promise<unknow
 vi.mock('node:dns/promises', () => {
 	const lookup = async () => [{ address: '93.184.216.34', family: 4 }];
 	return { default: { lookup }, lookup };
+});
+
+// The guard fetches through undici; this sends it to the stubbed global `fetch`.
+vi.mock('undici', async (importOriginal) => {
+	const { undiciWithGlobalFetch } = await import('../../__tests__/helpers/undiciGlobalFetch');
+	return undiciWithGlobalFetch(await importOriginal<typeof Undici>());
 });
 
 type T = ReturnType<typeof convexTest>;

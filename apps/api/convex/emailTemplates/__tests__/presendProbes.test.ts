@@ -6,6 +6,8 @@
  * the Review step words them, images get measured, and the run budget and the
  * per-URL cache hold.
  */
+// The class the guard's fetch answers with, which is not the global `Response`.
+import { Response } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validatePublicUrl = vi.hoisted(() => vi.fn());
