@@ -25,6 +25,7 @@ import { v } from 'convex/values';
 import { internalQuery } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { isContactScopeVisible } from '../lib/contactScope';
+import { fileKnowledgeConversationGate } from '../lib/semanticFileAccess';
 import { isInboxDerivedKnowledge } from '../inbox/access';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { RELATION_WEIGHTS, type RelationType } from '../lib/graphRank';
@@ -105,6 +106,8 @@ export const expandNeighbors = internalQuery({
 		// Same scope contract as semanticSearch: 'org-wide' is the only value that
 		// skips the per-hop visibility re-check.
 		scope: v.union(v.id('contacts'), v.literal('org-general-only'), v.literal('org-wide')),
+		// Same contract as semanticSearch: the conversation a reply is written in.
+		threadId: v.optional(v.id('conversationThreads')),
 		// Same contract as semanticSearch: Team Inbox-derived neighbours are
 		// reached only when the caller passes `true`.
 		includeInboxDerived: v.boolean(),
@@ -118,6 +121,7 @@ export const expandNeighbors = internalQuery({
 		const neighborBudget = Math.max(1, Math.min(32, Math.trunc(args.neighborBudget)));
 		const perNodeEdgeCap = Math.max(1, Math.min(64, Math.trunc(args.perNodeEdgeCap ?? 32)));
 		const scope = args.scope;
+		const isUsableInConversation = fileKnowledgeConversationGate(ctx, args.threadId);
 		const entryType = args.entryType;
 		const now = Date.now();
 
@@ -194,7 +198,11 @@ export const expandNeighbors = internalQuery({
 						(entry.expiresAt !== undefined && entry.expiresAt <= now) ||
 						(entryType !== undefined && entry.entryType !== entryType) ||
 						(!args.includeInboxDerived && isInboxDerivedKnowledge(entry)) ||
-						!(scope === 'org-wide' || isContactScopeVisible(entry.contactIds, scope))
+						!(
+							scope === 'org-wide' ||
+							(isContactScopeVisible(entry.contactIds, scope) &&
+								(await isUsableInConversation(entry)))
+						)
 					) {
 						rejected.add(neighborId);
 						continue;

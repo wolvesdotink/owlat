@@ -123,6 +123,8 @@ export type CaptureAttachmentsInput = {
 	from: string;
 	/** Which inbound route is capturing; decides retention reach. */
 	captureSource: CaptureSource;
+	/** The Team Inbox conversation the message landed in; absent for a Postbox. */
+	threadId?: Id<'conversationThreads'> | undefined;
 	/**
 	 * What the MTA established about the `From:` header. Decides whether
 	 * anything here is indexed at all — see {@link isFromVerified}.
@@ -324,20 +326,23 @@ export function selectIngestible(
  * From header) is resolved to an EXISTING contact by email. When a contact
  * matches, the file is linked to it (`contactIds`), so it surfaces under that
  * contact's Files tab and is scoped to that contact in retrieval. The lookup
- * here is find-only, and an unresolvable sender leaves the file ORG-GENERAL —
- * but note that on the team-inbox route `receiveMessage` has already upserted a
- * contact for the sender before this runs, so scoping there is effectively
- * always to the sender's own contact; org-general is the mailbox-route case and
- * the GDPR-erased-contact case. Thread-linking and agent-output capture are
- * intentionally out of scope here.
+ * here is find-only, and an unresolvable sender leaves the file WITHOUT a
+ * contact — but note that on the team-inbox route `receiveMessage` has already
+ * upserted a contact for the sender before this runs, so scoping there is
+ * effectively always to the sender's own contact; no contact is the
+ * mailbox-route case and the GDPR-erased-contact case. A team-inbox file also
+ * records its conversation (`input.threadId`), the only place the agent may use
+ * it while it has no contact (lib/semanticFileAccess.ts
+ * `isUsableInConversation`). Agent-output capture is intentionally out of scope
+ * here.
  *
  * NOTHING IS INDEXED FOR A `From:` DMARC COULD NOT VERIFY. A `From:` header is
  * free text: anyone can send as `ceo@customer.example`, and DMARC is the check
  * that binds it to a domain that authorized the message. Filing a spoofed
  * sender's document under the contact they claimed to be puts it in that
- * contact's retrieval scope; filing it org-general puts it in EVERY contact's,
- * because an org-general file matches every contact scope the retrieval seam
- * has. Neither is a mitigation, so an unverifiable From is not indexed at all.
+ * contact's retrieval scope; filing it without a contact still puts it in front
+ * of the agent in the conversation it was sent to. Neither is a mitigation, so
+ * an unverifiable From is not indexed at all.
  * The bytes still arrive, still list and still download — the row says
  * `skipped_unverified` so the reader can say why. Which verdicts count as
  * verified is {@link isFromVerified}.
@@ -385,6 +390,7 @@ export async function captureAttachments(
 					messageId: input.messageId,
 					captureSource: input.captureSource,
 					contactIds: scope.contactIds,
+					threadId: input.threadId,
 				}
 			)
 		);

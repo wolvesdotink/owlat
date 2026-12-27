@@ -163,6 +163,7 @@ export const inferRelations = internalAction({
 					embedding,
 					embeddingSpaceId: activeSpace.spaceId,
 					scopeToContact: scopeForAnchor(anchor),
+					threadId: anchor.threadId,
 					// The linker writes edges, not reads for a person; every read of an
 					// edge re-applies the reader rule to both ends.
 					includeInboxDerived: true,

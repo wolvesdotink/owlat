@@ -56,6 +56,15 @@ export async function resolveMemberAccess(
 	return file && !isMailCapture(file) ? 'members' : 'restricted';
 }
 
+/** Knowledge the agent may use only in one conversation: from a capture without a contact. */
+function isScopedByThread(
+	entry: Pick<Doc<'knowledgeEntries'>, 'sourceType' | 'contactIds' | 'memberAccess'>
+): boolean {
+	return (
+		entry.sourceType === 'file' && !entry.contactIds?.length && entry.memberAccess !== 'members'
+	);
+}
+
 /**
  * The existing entry a write of `candidate` would return instead of inserting,
  * or null. `memberAccess` is the resolved one (see {@link resolveMemberAccess}).
@@ -69,13 +78,18 @@ export async function resolveMemberAccess(
  *   2. Same normalized content (`contentHash`) under the SAME contact scope and
  *      the same Team-Inbox-derived standing: one fact restated in another
  *      message. A different scope keeps its own row, because folding it would
- *      widen or narrow who can see the fact (`inbox/access.ts`).
+ *      widen or narrow who can see the fact (`inbox/access.ts`). Knowledge from
+ *      a captured file without a contact is scoped by its conversation
+ *      (lib/semanticFileAccess.ts), so it only folds with its own kind from
+ *      the same thread. Folding anything else into it would hide that fact in
+ *      every other conversation.
  */
 export async function findDuplicateEntry(
 	ctx: Pick<QueryCtx, 'db'>,
 	candidate: DedupeCandidate & Pick<Doc<'knowledgeEntries'>, 'memberAccess'>
 ): Promise<{ id: Id<'knowledgeEntries'>; needsRestriction: boolean } | null> {
 	const inboxDerived = isInboxDerivedKnowledge(candidate);
+	const scopedByThread = isScopedByThread(candidate);
 	if (candidate.sourceId) {
 		const fromSource = await ctx.db
 			.query('knowledgeEntries')
@@ -95,7 +109,9 @@ export async function findDuplicateEntry(
 		const dup = byHash.find(
 			(e) =>
 				sameContactScope(e.contactIds, candidate.contactIds) &&
-				isInboxDerivedKnowledge(e) === inboxDerived
+				isInboxDerivedKnowledge(e) === inboxDerived &&
+				isScopedByThread(e) === scopedByThread &&
+				(!scopedByThread || e.threadId === candidate.threadId)
 		);
 		if (dup) return { id: dup._id, needsRestriction: false };
 	}

@@ -169,7 +169,7 @@ export const ingestFromWebhook = internalAction({
 			await dropStagedBlob(ctx, staged?.rawStorageId, args.mail.messageId);
 			throw err;
 		}
-		const { inboundMessageId, isDuplicate } = received;
+		const { inboundMessageId, isDuplicate, threadId } = received;
 
 		// Lost the race with a concurrent retry: the transactional check inside
 		// `receiveMessage` found the row this attempt was about to duplicate. Drop
@@ -260,6 +260,7 @@ export const ingestFromWebhook = internalAction({
 				// Only team-inbox captures are in range of the inbound retention
 				// sweep — the personal mailbox keeps its files permanently.
 				captureSource: 'team_inbox',
+				threadId,
 				// A `From:` DMARC could not verify is not evidence of who sent
 				// this, so none of its files are indexed at all. The MTA sends no
 				// alignment domains on this wire below its raw-route version; an

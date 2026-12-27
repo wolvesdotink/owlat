@@ -235,6 +235,7 @@ export async function detectAttachmentClarification(
 		const suggestions = await computeAttachmentSuggestions(watched, {
 			context: input.context,
 			contactId: message?.contactId,
+			threadId: message?.threadId,
 			root: boundedRoot(ctx, teamRoot(input.inboundMessageId)),
 		});
 		if (searchFailed) return null;

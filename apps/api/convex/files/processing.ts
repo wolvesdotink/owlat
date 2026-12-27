@@ -33,7 +33,7 @@ import { rootRequest } from '../lib/llm/requestMeter';
 import { llmRootContextValidator } from '../lib/llmUsageTags';
 import { extractText as extractPdfText, getDocumentProxy } from 'unpdf';
 import { isContactScopeVisible } from '../lib/contactScope';
-import { mailCaptureScopeValidator } from '../lib/semanticFileAccess';
+import { isUsableInConversation, mailCaptureScopeValidator } from '../lib/semanticFileAccess';
 import { reciprocalRankFusion } from '../lib/rrf';
 import { injectionRisk } from '../knowledge/extraction';
 import { classifyExtraction, extractionPlaceholder } from '../lib/fileExtraction';
@@ -270,6 +270,8 @@ export const semanticSearchArgs = {
 	limit: v.optional(v.number()),
 	// Required: 'org-wide' is the explicit member-path opt-out.
 	scopeToContact: v.union(v.id('contacts'), v.literal('org-general-only'), v.literal('org-wide')),
+	// The conversation a reply is written in (see the contact scoping below).
+	threadId: v.optional(v.id('conversationThreads')),
 	mailCaptures: v.optional(mailCaptureScopeValidator), // absent ⇒ none (getByIds)
 	/** The caller's root request, so the query embedding's ledger row groups under it. */
 	root: v.optional(llmRootContextValidator),
@@ -309,6 +311,9 @@ type ScoredFile = Doc<'semanticFiles'> & { url: string | null; _score: number };
  *                          contact B's uploaded contract/invoice.
  *   - 'org-general-only' → only org-general files (inbound has no resolved
  *                          contact → fail closed).
+ * Under both contact scopes, a file captured from mail without a contact is not
+ * org-general: it is returned only when `threadId` names the conversation it
+ * came from (lib/semanticFileAccess.ts `isUsableInConversation`).
  */
 export const semanticSearch = internalAction({
 	args: semanticSearchArgs,
@@ -408,7 +413,11 @@ export async function searchSemanticFiles(
 	const visible =
 		scope === 'org-wide'
 			? scored
-			: scored.filter((file) => isContactScopeVisible(file.contactIds, scope));
+			: scored.filter(
+					(file) =>
+						isContactScopeVisible(file.contactIds, scope) &&
+						isUsableInConversation(file, args.threadId)
+				);
 	return visible.slice(0, limit);
 }
 
