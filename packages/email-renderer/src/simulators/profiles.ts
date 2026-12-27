@@ -76,6 +76,17 @@ const mediaWithout =
 const everySelector = (): boolean => true;
 const everyMedia = (conditions: string): string => conditions;
 
+/** What Outlook on Windows, Yahoo, GMX and Orange all drop. */
+const COMMON_DROPS = `align-items animation aspect-ratio backdrop-filter background-blend-mode
+	background-clip background-origin block-size border-image box-shadow clip-path filter
+	flex-direction flex-wrap gap grid-template inline-size justify-content mix-blend-mode
+	object-fit object-position resize transform writing-mode`;
+
+/** The names that follow the writing direction, which Outlook, Yahoo and GMX do not know. */
+const LOGICAL_PROPERTIES = `border-block border-end border-inline border-start margin-block margin-inline
+	max-block-size max-inline-size min-block-size min-inline-size padding-block
+	padding-inline`;
+
 const FORM_TAGS = 'form input select textarea';
 const MEDIA_TAGS = 'video audio';
 
@@ -166,14 +177,16 @@ const keepWithoutGoogleAccount = without(
 );
 
 const keepInWord = without(
-	`align-items animation aspect-ratio background-blend-mode background-clip background-image background-origin
-	background-position background-repeat background-size border-image border-radius border-spacing
-	box-shadow box-sizing clear clip-path columns column-count filter flex float gap grid
-	justify-content left list-style-image max-height min-height min-width mix-blend-mode
-	object-fit object-position opacity outline overflow position right table-layout text-emphasis text-overflow
-	text-shadow top transform transition visibility white-space word-spacing word-wrap
-	writing-mode z-index`,
-	/\b(?:var|calc|clamp|max|min|rgba|hsla|url|(?:linear|radial|conic)-gradient)\(|\d(?:rem|vh|vw|ch)\b/i,
+	`${COMMON_DROPS} ${LOGICAL_PROPERTIES} background-image background-position
+	background-repeat background-size border-radius border-spacing box-sizing caption-side
+	clear column columns flex float font-stretch grid hyphens inset left list-style-image
+	list-style-position mask-image max-height min-height min-width opacity outline
+	overflow position right shape-outside tab-size table-layout text-align-last
+	text-decoration-color text-decoration-line text-decoration-style
+	text-decoration-thickness text-emphasis text-overflow text-shadow
+	text-underline-offset text-wrap top transition visibility white-space word-spacing
+	word-wrap z-index`,
+	/\b(?:fit|max|min)-content\b|\b(?:var|light-dark|calc|clamp|max|min|rgba|hsla|url|(?:linear|radial|conic)-gradient)\(|\d(?:rem|vh|vw|ch)\b/i,
 	null
 );
 
@@ -222,10 +235,11 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 	},
 	// Outlook.com, the new Outlook for Windows and Mac, and the mobile apps.
 	outlookNew: browserClient({
-		drops: `animation aspect-ratio border-image clip-path color-scheme cursor filter grid-template inset
-			list-style-image outline-offset resize text-align-last text-shadow transform transition
-			user-select`,
-		dropsValues: /\b(?:var|calc|clamp|max|min|(?:linear|radial|conic)-gradient)\(/i,
+		drops: `${LOGICAL_PROPERTIES} block-size inline-size animation aspect-ratio border-image clip-path color-scheme cursor
+			filter grid-template hyphens inset list-style-image outline-offset overflow-wrap resize
+			text-align-last text-decoration-thickness text-shadow text-underline-offset text-wrap
+			transform transition user-select`,
+		dropsValues: /\b(?:var|light-dark|calc|clamp|max|min|(?:linear|radial|conic)-gradient)\(/i,
 		position: /^sticky/i,
 		keepSelector: (selector) =>
 			!/:(?:has|not|nth-)/i.test(selector) && !PSEUDO_ON_CLASS.test(selector),
@@ -238,13 +252,13 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 	}),
 	// Yahoo turns `height` into `min-height`, which shows the same here.
 	yahooMail: browserClient({
-		drops: `align-items animation aspect-ratio background-blend-mode background-clip background-origin
-			border-image box-shadow box-sizing clip-path color-scheme column-count columns filter
-			flex-direction flex-wrap font-kerning gap grid-template justify-content list-style-image
-			mix-blend-mode object-fit object-position outline-offset resize tab-size text-align-last
-			text-emphasis text-overflow transform user-select word-break writing-mode`,
+		drops: `${COMMON_DROPS} ${LOGICAL_PROPERTIES} bottom box-sizing color-scheme column columns
+			font-kerning font-stretch hyphens inset left list-style-image mask-image
+			outline-offset overflow-wrap right shape-outside tab-size text-align-last
+			text-decoration-thickness text-emphasis text-overflow text-underline-offset text-wrap
+			top user-select word-break`,
 		dropsValues:
-			/\b(?:var|calc|clamp|max|min|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vmin|vmax)\b/i,
+			/\b(?:fit|max|min)-content\b|\b(?:var|light-dark|calc|clamp|max|min|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vmin|vmax)\b/i,
 		position: /^relative/i,
 		keepSelector: (selector) => !/:(?:has|lang|not|nth-|:?before|:?after)/i.test(selector),
 		media: (conditions) =>
@@ -261,7 +275,9 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		clipsOverflow: true,
 	}),
 	samsungMail: browserClient({
-		drops: 'aspect-ratio font-stretch inset text-emphasis text-justify text-overflow white-space',
+		drops: `aspect-ratio border-end border-start font-stretch inset text-emphasis text-justify
+			text-overflow white-space`,
+		dropsValues: /\b(?:fit|max|min)-content\b/i,
 		atRules: 'media supports keyframes font-face',
 	}),
 	thunderbird: browserClient({
@@ -285,17 +301,11 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 	// GMX and WEB.DE on the web, which are one webmail under two names.
 	gmxWeb: {
 		...browserClient({
-			drops: `align-items animation aspect-ratio backdrop-filter background-blend-mode
-				background-clip background-origin background-size block-size border-block border-image
-				border-inline border-radius box-shadow clip-path color-scheme column-count filter
-				flex-direction flex-wrap font-kerning gap grid-template hyphenate-character
-				hyphenate-limit-chars inline-size inset justify-content margin-block margin-inline
-				mask-image max-inline-size min-block-size mix-blend-mode object-fit object-position
-				opacity orphans outline-offset padding-block padding-inline resize tab-size
-				text-decoration-color text-decoration-line text-decoration-skip-ink
-				text-decoration-style text-decoration-thickness text-emphasis text-orientation
-				text-overflow text-underline text-wrap transform user-select widows word-break
-				writing-mode`,
+			drops: `${COMMON_DROPS} ${LOGICAL_PROPERTIES} background-size border-radius color-scheme
+				column columns font-kerning hyphenate-character hyphenate-limit-chars inset mask-image
+				opacity orphans outline-offset tab-size text-decoration-color text-decoration-line
+				text-decoration-skip-ink text-decoration-style text-decoration-thickness text-emphasis
+				text-orientation text-overflow text-underline text-wrap user-select widows word-break`,
 			dropsValues:
 				/!\s*important|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|radial|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
 			position: /^sticky/i,
@@ -322,12 +332,8 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 	// The webmail and both apps, which differ in a few properties: what one of them
 	// supports stays. `inline-size` goes, because the newer of its two tests says so.
 	orange: browserClient({
-		drops: `accent-color align-items animation aspect-ratio backdrop-filter
-			background-blend-mode background-clip background-origin background-size block-size
-			border-image border-radius box-shadow box-sizing clip-path filter flex-direction
-			flex-wrap gap grid-template inline-size justify-content mix-blend-mode object-fit
-			object-position opacity outline resize scroll-snap text-decoration-skip-ink transform
-			transition visibility writing-mode`,
+		drops: `${COMMON_DROPS} accent-color background-size border-radius box-sizing opacity outline
+			scroll-snap text-decoration-skip-ink transition visibility`,
 		// `!important` counts only after a space; without one the declaration goes.
 		dropsValues:
 			/\S!important|\b(?:fit|max|min)-content\b|\b(?:var|light-dark|calc|clamp|max|min|rgba|(?:linear|conic)-gradient)\(|\d(?:rem|ch|vh|vw|vmin|vmax)\b|^(?:(?:inline-)?(?:flex|grid)|initial)$/i,
@@ -354,7 +360,7 @@ export const clientProfiles: Record<TargetClient, ClientProfile> = {
 		srcset: false,
 	}),
 	fastmail: browserClient({
-		drops: `accent-color aspect-ratio color-scheme filter grid-template inline-size
+		drops: `accent-color aspect-ratio color-scheme filter grid-template
 			mix-blend-mode writing-mode`,
 		dropsValues: /\b(?:var|clamp|max|min)\(|\d(?:vh|vw)\b/i,
 		media: mediaWithout(/prefers-reduced-motion/i),

@@ -62,23 +62,13 @@
 				"empty": "No health score data available."
 			},
 			"size": {
-				"breakdown": {
-					"styles": "Styles",
-					"vml": "VML",
-					"images": "Images",
-					"text": "Text",
-					"whitespace": "Whitespace",
-					"markup": "Markup"
-				},
 				"total": "Total Size",
 				"gmailClip": "Gmail will clip this email.",
 				"cssLimit": "CSS exceeds 16 KB (16,384 characters). Gmail drops the style block that crosses the limit and every one after it.",
-				"breakdownTitle": "Size Breakdown",
 				"images": "Images",
 				"links": "Links",
 				"textToImage": "Text:Image",
 				"tableDepth": "Table Depth",
-				"optimizations": "Optimization Suggestions",
 				"empty": "No size analysis data available."
 			},
 			"validation": {

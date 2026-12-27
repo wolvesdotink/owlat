@@ -42,9 +42,6 @@ const german = flatten(de as Catalog);
  */
 const IDENTICAL_BY_DESIGN = new Set([
 	'builder.analysis.health.outlook',
-	'builder.analysis.size.breakdown.vml',
-	'builder.analysis.size.breakdown.text',
-	'builder.analysis.size.breakdown.markup',
 	'builder.analysis.size.links',
 	'builder.preview.devices.desktop',
 	'builder.preview.devices.tablet',

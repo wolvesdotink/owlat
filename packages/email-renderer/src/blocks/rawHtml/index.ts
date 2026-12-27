@@ -14,6 +14,23 @@ import { stripHtml } from '../../helpers/text';
 import { checkShape, isString } from '../../helpers/validation';
 import { describeRemovedMarkup } from './removedMarkup';
 
+const TABLE_STYLES = /<(?:table|t[dh])\b[^>]*?\sstyle\s*=\s*(["'])(.*?)\1/gis;
+const BORDER_WIDTH =
+	/(?:^|;)\s*border(?:-(?:top|right|bottom|left|width))?\s*:[^;]*[1-9]\d*(?:p[xt]|r?em)/i;
+const RADIUS = /(?:^|;)\s*border-radius\s*:[^;]*[1-9]/i;
+const KEEPS_CORNERS = /border-collapse\s*:\s*separate\s*!\s*important/i;
+
+/**
+ * Whether a table or cell has rounded borders that show square: the head style
+ * collapses the borders of every table, and only an inline `!important` outranks
+ * it. One table that keeps them is taken to mean the author knows.
+ */
+const hasSquaredCorners = (html: string): boolean =>
+	!KEEPS_CORNERS.test(html) &&
+	[...html.matchAll(TABLE_STYLES)].some(
+		([, , style]) => BORDER_WIDTH.test(style!) && RADIUS.test(style!)
+	);
+
 export const rawHtmlModule: BlockModule<'rawHtml'> = {
 	type: 'rawHtml',
 	placements: ['root'] as readonly Placement[],
@@ -104,6 +121,12 @@ export const rawHtmlModule: BlockModule<'rawHtml'> = {
 			warn(
 				'RAWHTML_CONDITIONAL_COMMENT',
 				'HTML contains Outlook conditional comments, which are removed when the email renders. Markup inside <!--[if mso]> is not sent, and markup meant for other clients shows in Outlook too'
+			);
+		}
+		if (hasSquaredCorners(html)) {
+			warn(
+				'RAWHTML_SQUARE_CORNERS',
+				'Rounded borders on a table show with square corners. Add border-collapse:separate!important to the style of the <table>'
 			);
 		}
 		const removed = describeRemovedMarkup(html);

@@ -309,6 +309,33 @@ describe('Gmail Promotions annotations leave out what Gmail does not accept', ()
 		expect(warnings).toHaveLength(2);
 	});
 
+	it('names the card a warning is about when there are several', () => {
+		const broken = card(2, { price: -1, priceCurrency: 'USD' });
+		expect(annotate({ promotionCards: [card(1), broken] }).warnings).toEqual([
+			'Gmail annotation: promotion card 2: price left out, it must be a positive number.',
+			'Gmail annotation: promotion card 2: price left out, it needs both price and priceCurrency.',
+		]);
+		expect(annotate({ promotionCards: [broken] }).warnings).toEqual([
+			'Gmail annotation: price left out, it must be a positive number.',
+			'Gmail annotation: price left out, it needs both price and priceCurrency.',
+		]);
+		// Numbered as the caller lists them, also after a card that was left out.
+		expect(
+			annotate({
+				promotionCards: [
+					card(1, { url: '' }),
+					card(2, { headline: 'Two' }),
+					card(3),
+					card(4, { image: card(2).image, headline: 'Four' }),
+				],
+			}).warnings
+		).toEqual([
+			'Gmail annotation: promotion card 1: card left out, it needs an image and a url.',
+			'Gmail annotation: promotion card 4: card left out, its image is on another card.',
+			'Gmail annotation: headline left out, every card of a carousel needs one. Missing on promotion card 3.',
+		]);
+	});
+
 	it('writes no script when nothing is set', () => {
 		expect(annotate({}).objects).toBeUndefined();
 		expect(annotate({ promotionCards: [] }).objects).toBeUndefined();

@@ -102,11 +102,10 @@ describe('analyzeEmail: style checks', () => {
 				},
 			},
 		]);
-		const result = analyzeEmail(html, { includeBreakdown: true });
+		const result = analyzeEmail(html);
 		expect(cssWarnings(html)).toEqual([]);
 		expect(result.exceedsGmailCssLimit).toBe(false);
 		expect(result.cssValidationIssues).toBeUndefined();
-		expect(result.optimizations!.filter((o) => o.category === 'css')).toEqual([]);
 	});
 
 	it('counts the characters of every <style> together against the Gmail limit', () => {

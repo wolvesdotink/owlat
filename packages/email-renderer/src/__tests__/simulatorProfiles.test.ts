@@ -23,6 +23,7 @@ const DECLARATIONS: Record<string, string> = {
 	'border-spacing': '0',
 	'box-shadow': '0 0 1px red',
 	'box-sizing': 'border-box',
+	'caption-side': 'bottom',
 	clear: 'both',
 	'clip-path': 'circle(50%)',
 	color: 'red',
@@ -34,13 +35,17 @@ const DECLARATIONS: Record<string, string> = {
 	float: 'left',
 	'font-family': 'Arial',
 	'font-size': '12px',
+	'font-stretch': 'condensed',
 	'font-weight': 'bold',
 	gap: '4px',
 	'grid-template': 'none',
 	height: '10px',
+	hyphens: 'auto',
+	inset: '0',
 	'justify-content': 'center',
 	'letter-spacing': '1px',
 	'line-height': '1.5',
+	'list-style-position': 'inside',
 	'list-style-type': 'square',
 	margin: '4px',
 	'max-height': '10px',
@@ -52,14 +57,19 @@ const DECLARATIONS: Record<string, string> = {
 	opacity: '0.5',
 	outline: 'none',
 	overflow: 'hidden',
+	'overflow-wrap': 'break-word',
 	padding: '4px',
+	'shape-outside': 'circle()',
+	'tab-size': '2',
 	'table-layout': 'fixed',
 	'text-align': 'center',
+	'text-align-last': 'right',
 	'text-decoration': 'underline',
 	'text-emphasis': 'dot',
 	'text-overflow': 'ellipsis',
 	'text-shadow': '0 0 1px red',
 	'text-transform': 'uppercase',
+	'text-wrap': 'balance',
 	transform: 'none',
 	transition: 'none',
 	'vertical-align': 'top',
@@ -82,23 +92,29 @@ const VALUES: Record<string, readonly [string, string]> = {
 	'css-rgba': ['color', 'rgba(0,0,0,0.5)'],
 	'css-display-flex': ['display', 'flex'],
 	'css-important': ['color', 'red!important'],
-};
-
-/** Rarely used in email. Profiles that are not in `STRICT` keep some of these against the data. */
-const RARE: Record<string, readonly [string, string]> = {
 	'css-backdrop-filter': ['backdrop-filter', 'blur(1px)'],
 	'css-block-inline-size': ['inline-size', '10px'],
+	'css-border-inline-block': ['border-inline', '1px solid red'],
+	'css-border-radius-logical': ['border-start-start-radius', '4px'],
+	'css-column-layout-properties': ['column-width', '100px'],
 	'css-function-light-dark': ['color', 'light-dark(red,blue)'],
 	'css-intrinsic-size': ['width', 'fit-content'],
+	'css-left-right-top-bottom': ['top', '4px'],
 	'css-margin-inline-block': ['margin-inline', '4px'],
 	'css-mask-image': ['mask-image', 'none'],
-	'css-orphans': ['orphans', '2'],
 	'css-padding-inline-block': ['padding-block', '4px'],
-	'css-scroll-snap': ['scroll-snap-type', 'x'],
 	'css-text-decoration-color': ['text-decoration-color', 'red'],
-	'css-text-decoration-skip-ink': ['text-decoration-skip-ink', 'none'],
+	'css-text-decoration-line': ['text-decoration-line', 'underline'],
+	'css-text-decoration-style': ['text-decoration-style', 'dotted'],
 	'css-text-decoration-thickness': ['text-decoration-thickness', '1px'],
 	'css-text-underline-offset': ['text-underline-offset', '1px'],
+};
+
+/** Nothing a reader sees. Profiles that are not in `STRICT` keep some of these against the data. */
+const UNSEEN: Record<string, readonly [string, string]> = {
+	'css-orphans': ['orphans', '2'],
+	'css-scroll-snap': ['scroll-snap-type', 'x'],
+	'css-text-decoration-skip-ink': ['text-decoration-skip-ink', 'none'],
 	'css-widows': ['widows', '2'],
 };
 const STRICT: ReadonlySet<TargetClient> = new Set([
@@ -110,9 +126,19 @@ const STRICT: ReadonlySet<TargetClient> = new Set([
 ]);
 
 /** Where a profile leaves the data on purpose. */
+const LONGHANDS_WORK = 'a dropped property takes along its longhands, which work';
 const DIFFERENCES: Partial<Record<TargetClient, Record<string, string>>> = {
+	gmailOtherAccount: {
+		'css-text-decoration-line': LONGHANDS_WORK,
+		'css-text-decoration-style': LONGHANDS_WORK,
+	},
 	yahooMail: {
 		'css-height': 'Yahoo rewrites it to min-height, which looks the same',
+	},
+	samsungMail: {
+		'css-border-inline-block': LONGHANDS_WORK,
+		'css-margin-inline-block': LONGHANDS_WORK,
+		'css-padding-inline-block': LONGHANDS_WORK,
 	},
 };
 
@@ -154,7 +180,7 @@ describe.each(Object.keys(clientProfiles) as TargetClient[])('%s follows Can I E
 		...Object.entries(DECLARATIONS).map(
 			([property, value]) => [`css-${property}`, property, value] as const
 		),
-		...Object.entries({ ...VALUES, ...(STRICT.has(client) ? RARE : {}) }).map(
+		...Object.entries({ ...VALUES, ...(STRICT.has(client) ? UNSEEN : {}) }).map(
 			([slug, [property, value]]) => [slug, property, value] as const
 		),
 	].filter(([slug]) => features.has(slug));
