@@ -57,6 +57,17 @@ describe('token grammar', () => {
 	});
 });
 
+describe('address length', () => {
+	it('reads nothing longer than an SMTP address, signed or not', () => {
+		const longest = 'm'.repeat(200);
+		expect(parseVerpAddress(buildVerpAddress(longest, 'b.example', KEY, NOW), KEY, NOW)).toBe(
+			longest
+		);
+		const tooLong = buildVerpAddress('m'.repeat(300), 'b.example', KEY, NOW);
+		expect(parseVerpAddress(tooLong, KEY, NOW)).toBeNull();
+	});
+});
+
 describe('acceptance window', () => {
 	it('verifies across the whole tolerance range', () => {
 		const address = buildVerpAddress(ID, DOMAIN, KEY, NOW);
