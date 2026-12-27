@@ -17,17 +17,23 @@
  * language-suffix `(${lang})` indicator alongside.
  */
 
-import { personalize, personalizeBody, withUnsubscribeLink } from '../personalization';
+import {
+	personalize,
+	personalizeBody,
+	withContactProperties,
+	withUnsubscribeLink,
+} from '../personalization';
 import type { TransformConfig } from '../transform';
 import type { ComposerOutput, TestComposeInput } from '../types';
 
 export function composeTest(input: TestComposeInput): ComposerOutput {
-	const subject = personalize(input.template.subject, input.sampleContact, {
+	const variables = withContactProperties(input.sampleContact, input.propertyPlaceholders);
+	const subject = personalize(input.template.subject, variables, {
 		escape: 'header',
 	});
 	const html = personalizeBody(
 		input.template.htmlContent,
-		withUnsubscribeLink(input.sampleContact, input.footer?.unsubscribeUrl),
+		withUnsubscribeLink(variables, input.footer?.unsubscribeUrl),
 		{ escape: 'html' },
 		input.sampleContact
 	);

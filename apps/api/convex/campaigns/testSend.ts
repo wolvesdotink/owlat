@@ -6,6 +6,7 @@ import type { ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import type { FunctionArgs } from 'convex/server';
 import type { TestSendCommit } from './testSendCommit';
+import { loadPropertyPlaceholders } from '../contacts/personalizationValues';
 import { composeForSend, type TestComposeInput } from '../delivery/sendComposition';
 import { transformHtml } from '../delivery/sendComposition/transform';
 import {
@@ -167,14 +168,16 @@ export const sendTestEmail = authedAction({
 
 		// Compose subject + body for the test kind: the footer and one-click
 		// pair a real send carries, with preview links, and no tracking.
+		const template = {
+			subject,
+			htmlContent: langContent.htmlContent,
+			plainTextContent: langContent.plainTextContent,
+		};
 		const composed = composeForSend({
 			kind: 'test',
-			template: {
-				subject,
-				htmlContent: langContent.htmlContent,
-				plainTextContent: langContent.plainTextContent,
-			},
+			template,
 			sampleContact: testContact,
+			propertyPlaceholders: await loadPropertyPlaceholders(ctx, template),
 			...(await marketingPreview(ctx, langContent.resolvedLanguage)),
 			gmailPromotionMarkup: await loadPromotionMarkup(ctx, campaign),
 		});
@@ -305,6 +308,7 @@ export const sendTestEmailFromTemplate = authedAction({
 				kind: 'test',
 				template,
 				sampleContact,
+				propertyPlaceholders: await loadPropertyPlaceholders(ctx, template),
 				...(content.isMarketing ? await marketingPreview(ctx, content.language) : {}),
 			});
 		}

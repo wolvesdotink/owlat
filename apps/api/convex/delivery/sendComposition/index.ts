@@ -31,8 +31,10 @@ import { composeTransactional } from './transactional';
 import {
 	automationVariables,
 	contactConditionValues,
+	contactVariables,
 	personalize,
 	personalizeBody,
+	withContactProperties,
 	withUnsubscribeLink,
 } from './personalization';
 import type {
@@ -197,18 +199,20 @@ function textBody(stored: string, input: ComposeInput): string {
 const conditionValuesFor = (input: ComposeInput): Record<string, unknown> =>
 	input.kind === 'campaign' || input.kind === 'automation'
 		? contactConditionValues(input.contactInfo)
-		: variablesFor(input);
+		: input.kind === 'test'
+			? input.sampleContact
+			: variablesFor(input);
 
 /** The personalization variables this send kind substitutes into its subject. */
 function variablesFor(input: ComposeInput): Record<string, unknown> {
 	switch (input.kind) {
 		case 'campaign':
 		case 'automation':
-			return input.contactInfo;
+			return contactVariables(input.contactInfo);
 		case 'transactional':
 			return input.dataVariables ?? {};
 		case 'test':
-			return input.sampleContact;
+			return withContactProperties(input.sampleContact, input.propertyPlaceholders);
 		case 'archive_snapshot':
 			return { email: '', firstName: '', lastName: '' };
 	}
@@ -225,7 +229,7 @@ function bodyVariablesFor(input: ComposeInput): Record<string, unknown> {
 		case 'transactional':
 			return withUnsubscribeLink(variablesFor(input), input.unsubscribeUrl);
 		case 'test':
-			return withUnsubscribeLink(input.sampleContact, input.footer?.unsubscribeUrl);
+			return withUnsubscribeLink(variablesFor(input), input.footer?.unsubscribeUrl);
 		case 'automation':
 			return automationVariables(input.contactInfo);
 		case 'archive_snapshot':

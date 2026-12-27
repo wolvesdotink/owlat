@@ -8,6 +8,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../schema';
+import { CONDITION_REGION_END, conditionRegionStart } from '@owlat/shared/sendRegions';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import {
@@ -184,6 +185,47 @@ describe('sendTestEmail', () => {
 				template: { subject: '[TEST] Hello Test', htmlContent: expect.stringContaining('Hi Test') },
 			},
 		});
+	});
+
+	it('shows the label of a custom property without a fallback, and decides no condition by it', async () => {
+		const { t, campaignId } = await setup();
+		await t.run(async (ctx) => {
+			const campaign = (await ctx.db.get(campaignId))!;
+			const condition = conditionRegionStart({ variable: 'company', operator: 'exists' });
+			await ctx.db.patch(campaign.emailTemplateId!, {
+				subject: 'News for {{company}}',
+				htmlContent: `<p>{{company}}, {{plan|'your plan'}}</p>${condition}<p>shown</p>${CONDITION_REGION_END}`,
+			});
+			for (const [key, label] of [
+				['company', 'Company name'],
+				['plan', 'Plan tier'],
+			] as const) {
+				await ctx.db.insert('contactProperties', {
+					key,
+					label,
+					type: 'string',
+					createdAt: Date.now(),
+				});
+			}
+		});
+		const { transactionalEmailPool } = await import('../delivery/workpool');
+		const enqueueAction = vi.mocked(transactionalEmailPool.enqueueAction);
+		enqueueAction.mockClear();
+
+		await t.action(api.campaigns.testSend.sendTestEmail, {
+			campaignId,
+			testEmail: 'ann@example.com',
+		});
+
+		expect(enqueueAction.mock.calls[0]?.[2]).toMatchObject({
+			envelopeInput: {
+				template: {
+					subject: '[TEST] News for Company name',
+					htmlContent: expect.stringContaining('<p>Company name, your plan</p>'),
+				},
+			},
+		});
+		expect(JSON.stringify(enqueueAction.mock.calls[0]?.[2])).not.toContain('shown');
 	});
 
 	it('carries the Gmail promotion a recipient gets', async () => {

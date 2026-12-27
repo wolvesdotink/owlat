@@ -1,6 +1,7 @@
 import type { ActionCtx } from '../../../_generated/server';
 import { internal } from '../../../_generated/api';
 import type { Doc, Id } from '../../../_generated/dataModel';
+import { loadPropertyValues } from '../../../contacts/personalizationValues';
 import { composeForSend } from '../../../delivery/sendComposition';
 import type {
 	NonCampaignIntakeOutcome,
@@ -165,20 +166,25 @@ export const emailStepModule: StepModule<'email', EmailStepConfig> = {
 		const subject = config.subjectOverride || content.subject;
 
 		// Personalize subject + body for the automation kind. The composer
-		// substitutes the contact's variables (firstName/lastName); the result is
+		// substitutes the contact's variables (name and custom properties); the result is
 		// passed straight to the Send producer below, and the worker adds the
 		// unsubscribe header pair and footer at dispatch.
+		const stepTemplate = {
+			subject,
+			htmlContent: content.htmlContent,
+			plainTextContent: content.plainTextContent,
+		};
+		const properties = (await loadPropertyValues(ctx, stepTemplate, [contact._id])).get(
+			contact._id
+		);
 		const composed = composeForSend({
 			kind: 'automation',
-			template: {
-				subject,
-				htmlContent: content.htmlContent,
-				plainTextContent: content.plainTextContent,
-			},
+			template: stepTemplate,
 			contactInfo: {
 				email: contactEmail,
 				firstName: contact.firstName,
 				lastName: contact.lastName,
+				...(properties ? { properties } : {}),
 			},
 		});
 		const personalizedSubject = composed.subject;

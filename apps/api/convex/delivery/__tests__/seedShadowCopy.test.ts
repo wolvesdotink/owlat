@@ -88,6 +88,20 @@ const shadow = buildSeedShadowEnvelope(realSend, {
 });
 
 describe('buildSeedShadowEnvelope — identical transport', () => {
+	it('fills the custom properties of the email without the values of the subscriber', () => {
+		const copy = buildSeedShadowEnvelope(
+			{
+				...realSend,
+				contactInfo: {
+					...realSend.contactInfo,
+					properties: [{ key: 'company', value: 'Example GmbH' }],
+				},
+			},
+			{ address: SEED_ADDRESS, probeId: PROBE_ID, probeRef: PROBE_REF }
+		);
+		expect(copy.contactInfo.properties).toEqual([{ key: 'company', value: 'Seed' }]);
+	});
+
 	it('keeps the same kind, so it goes through the same worker and composer', () => {
 		expect(shadow.kind).toBe('campaign');
 	});

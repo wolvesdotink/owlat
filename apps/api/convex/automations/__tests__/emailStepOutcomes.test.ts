@@ -370,3 +370,49 @@ describe('automation email step — content in the language of the contact', () 
 		}
 	);
 });
+
+describe('automation email step — custom contact properties', () => {
+	it('fills their values in the subject, the html and the text', async () => {
+		const t = convexTest(schema, modules);
+		await seedSettings(t);
+		const ids = await seedActiveEmailAutomation(t, 'reader@example.com', {
+			template: {
+				subject: 'For {{company}}',
+				htmlContent: '<p>{{company}}, {{unsubscribe_link}}</p>',
+				plainTextContent: '{{company}}',
+			},
+		});
+		await t.run(async (ctx) => {
+			const contact = await ctx.db.query('contacts').first();
+			for (const key of ['company', 'unsubscribe_link']) {
+				const propertyId = await ctx.db.insert('contactProperties', {
+					key,
+					label: key,
+					type: 'string',
+					createdAt: Date.now(),
+				});
+				await ctx.db.insert('contactPropertyValues', {
+					contactId: contact!._id,
+					propertyId,
+					value: 'Fern & Co',
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+				});
+			}
+		});
+
+		const result = await t.action(internal.automations.stepWalker.executeStep, ids);
+
+		expect(result.success).toBe(true);
+		const [call] = vi.mocked(transactionalEmailPool.enqueueAction).mock.calls;
+		expect(call![2]).toMatchObject({
+			envelopeInput: {
+				template: {
+					subject: 'For Fern & Co',
+					htmlContent: '<p>Fern &amp; Co, {{unsubscribe_link}}</p>',
+					plainTextContent: 'Fern & Co',
+				},
+			},
+		});
+	});
+});

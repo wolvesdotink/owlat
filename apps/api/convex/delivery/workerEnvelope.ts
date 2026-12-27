@@ -1,5 +1,6 @@
 import { type Infer, v } from 'convex/values';
 import { dataVariablesRecord } from '../lib/convexValidators';
+import { contactPropertyValuesValidator } from '../lib/validators/contacts';
 
 export const attachmentRefValidator = v.object({
 	filename: v.string(),
@@ -31,6 +32,8 @@ export const envelopeInputValidator = v.union(
 			email: v.string(),
 			firstName: v.optional(v.string()),
 			lastName: v.optional(v.string()),
+			// Only the custom properties the email uses, and only those with a value.
+			properties: v.optional(contactPropertyValuesValidator),
 		}),
 		audienceType: v.optional(v.union(v.literal('topic'), v.literal('segment'))),
 		emailSendId: v.optional(v.id('emailSends')),

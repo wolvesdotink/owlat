@@ -9,6 +9,8 @@ import {
 	type SendRegionFill,
 } from '@owlat/shared/sendRegions';
 import { urlValueEncoder } from '@owlat/shared/urlVariables';
+import type { ContactPropertyValue } from '../../lib/validators/contacts';
+import type { ContactInfo } from './types';
 
 /**
  * Send composition (module) — personalization leaf.
@@ -197,6 +199,21 @@ export function personalizeBody(
 }
 
 /**
+ * `fields` with the contact's own properties next to them. A field wins over a
+ * property of the same name, also when the contact has no value for the field.
+ */
+export function withContactProperties(
+	fields: Record<string, unknown>,
+	properties: readonly ContactPropertyValue[] = []
+): Record<string, unknown> {
+	return { ...Object.fromEntries(properties.map(({ key, value }) => [key, value])), ...fields };
+}
+
+/** The variables a campaign or an automation fills for its recipient. */
+export const contactVariables = ({ properties, ...fields }: ContactInfo): Record<string, unknown> =>
+	withContactProperties(fields, properties);
+
+/**
  * What a condition in a campaign or an automation can ask about. The contact
  * info of some sends holds more, such as the contact's id, and a condition on
  * that would come out differently in a test or the archive.
@@ -259,6 +276,9 @@ export function withUnsubscribeLink(
  * `{{unsubscribe_link}}` token as written, and the worker's composition
  * resolves it next to the footer.
  */
-export function automationVariables(contactInfo: Record<string, unknown>): Record<string, unknown> {
-	return { ...contactInfo, [UNSUBSCRIBE_LINK_VARIABLE]: DEFERRED_UNSUBSCRIBE_LINK };
+export function automationVariables(contactInfo: ContactInfo): Record<string, unknown> {
+	return {
+		...contactVariables(contactInfo),
+		[UNSUBSCRIBE_LINK_VARIABLE]: DEFERRED_UNSUBSCRIBE_LINK,
+	};
 }

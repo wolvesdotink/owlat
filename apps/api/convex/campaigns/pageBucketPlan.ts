@@ -8,6 +8,7 @@
 import type { CampaignRecipient } from './audienceCandidates';
 import { resolveNextSendTime, isValidTimeZone } from '../lib/emailHelpers';
 import { personalizeSubject } from '../delivery/sendComposition';
+import type { ContactPropertyValue } from '../lib/validators/contacts';
 import type { PlannedSendTime } from './sendTimeOptimization';
 import type { HopSendContext, LanguageContent } from './pageDecision';
 import type { PageBucket, UnsendableReason, UnsendableRecipient } from './walkerCommit';
@@ -27,6 +28,8 @@ type PlanBucketArgs = HopSendContext & {
 	// contact id. Set only for an optimized campaign; replaces both the
 	// timezone grouping and the immediate send.
 	plannedSendTimes?: ReadonlyMap<string, PlannedSendTime>;
+	/** The custom properties the email uses, per contact that has any. */
+	propertyValues?: ReadonlyMap<string, ContactPropertyValue[]>;
 	now: number;
 };
 
@@ -77,11 +80,14 @@ export function planBucket(args: PlanBucketArgs): PageBucket {
 
 	const groups = new Map<string, PageBucket['groups'][number]>();
 	for (const r of args.recipients) {
+		const propertyValues = args.propertyValues?.get(r._id);
+		const properties = propertyValues ? { properties: propertyValues } : {};
 		const recipient = {
 			contactId: r._id,
 			email: r.email,
 			firstName: r.firstName,
 			lastName: r.lastName,
+			...properties,
 			// Projected by audience resolution from the already-loaded contact:
 			// the engagement score rides the envelope to the MTA's priority
 			// bands. Undefined for an unscored contact and simply omitted.
@@ -89,7 +95,12 @@ export function planBucket(args: PlanBucketArgs): PageBucket {
 			personalizedSubject: personalizeSubject({
 				kind: 'campaign',
 				template: { subject: args.subject, htmlContent: '' },
-				contactInfo: { email: r.email, firstName: r.firstName, lastName: r.lastName },
+				contactInfo: {
+					email: r.email,
+					firstName: r.firstName,
+					lastName: r.lastName,
+					...properties,
+				},
 			}),
 			...(plannedSendTimes?.has(r._id)
 				? { sendTimeGroup: plannedSendTimes.get(r._id)!.group }
@@ -135,6 +146,7 @@ export interface ContentBucket {
 	variant: 'A' | 'B' | undefined;
 	recipients: ReadonlyArray<CampaignRecipient>;
 	content: LanguageContent | null;
+	propertyValues?: ReadonlyMap<string, ContactPropertyValue[]>;
 }
 
 /**
@@ -157,7 +169,7 @@ export function planPageBuckets(args: {
 } {
 	const buckets: PageBucket[] = [];
 	const unsendable: UnsendableRecipient[] = [];
-	for (const { variant, recipients, content } of args.contentBuckets) {
+	for (const { variant, recipients, content, propertyValues } of args.contentBuckets) {
 		if (content && args.hasSenderDomain) {
 			buckets.push(
 				planBucket({
@@ -166,6 +178,7 @@ export function planPageBuckets(args: {
 					recipients,
 					abVariant: variant,
 					plannedSendTimes: args.plannedSendTimes,
+					propertyValues,
 					now: args.now,
 				})
 			);

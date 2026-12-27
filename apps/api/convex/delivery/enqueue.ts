@@ -31,6 +31,7 @@ import { normalizeEngagementScore } from './workerEnvelope';
 import { enqueueSeedShadowCopies, type CampaignEnvelopeInput } from './seedShadowCopy';
 import { logError } from '../lib/runtimeLog';
 import { abVariantValidator } from '../lib/literalValidators';
+import { contactPropertyValuesValidator } from '../lib/validators/contacts';
 
 /**
  * One element of `enqueueCampaignEmails.emails` — the per-recipient slice of a
@@ -45,6 +46,8 @@ const campaignEnqueueEmailValidator = v.object({
 	email: v.string(),
 	firstName: v.optional(v.string()),
 	lastName: v.optional(v.string()),
+	// The custom properties the email uses (`contacts/personalizationValues.ts`).
+	properties: v.optional(contactPropertyValuesValidator),
 	// `contacts.engagementScore` (0-100) as projected by audience
 	// resolution. Absent for an unscored contact; carried on the
 	// envelope so dispatch never re-reads the contact row.
@@ -179,6 +182,7 @@ export const enqueueCampaignEmails = internalMutation({
 					email: recipient.email,
 					firstName: recipient.firstName,
 					lastName: recipient.lastName,
+					...(recipient.properties ? { properties: recipient.properties } : {}),
 				},
 				audienceType: args.audienceType,
 				emailSendId: recipient.emailSendId,

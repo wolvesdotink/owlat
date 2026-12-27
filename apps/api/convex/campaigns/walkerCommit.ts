@@ -28,6 +28,7 @@ import { internal } from '../_generated/api';
 import type { MutationCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internalMutation } from '../lib/writeFence';
+import { contactPropertyValuesValidator } from '../lib/validators/contacts';
 import { sendTimeGroupValidator } from '../lib/validators/sendTime';
 import { campaignEnqueueEnvelopeFields, type CampaignEnqueueEmail } from '../delivery/enqueue';
 import { insertCampaignSends } from '../delivery/sends';
@@ -77,6 +78,7 @@ const pageRecipientValidator = v.object({
 	email: v.string(),
 	firstName: v.optional(v.string()),
 	lastName: v.optional(v.string()),
+	properties: v.optional(contactPropertyValuesValidator),
 	engagementScore: v.optional(v.number()),
 	personalizedSubject: v.string(),
 	// Send-time optimization's arm, set only for an optimized campaign.
@@ -268,6 +270,7 @@ async function enqueueBucket(
 				email: recipient.email,
 				firstName: recipient.firstName,
 				lastName: recipient.lastName,
+				...(recipient.properties ? { properties: recipient.properties } : {}),
 				engagementScore: recipient.engagementScore,
 			});
 		}

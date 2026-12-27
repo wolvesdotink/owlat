@@ -78,6 +78,7 @@ export type CampaignEnvelopeInput = Extract<WorkerEnvelopeInput, { kind: 'campai
  */
 const SEED_PLACEHOLDER_FIRST_NAME = 'Seed';
 const SEED_PLACEHOLDER_LAST_NAME = 'Mailbox';
+const SEED_PLACEHOLDER_PROPERTY = 'Seed';
 
 /**
  * Build the shadow-copy envelope from the REAL send's envelope.
@@ -101,6 +102,14 @@ export function buildSeedShadowEnvelope(
 			email: seed.address,
 			firstName: SEED_PLACEHOLDER_FIRST_NAME,
 			lastName: SEED_PLACEHOLDER_LAST_NAME,
+			...(base.contactInfo.properties
+				? {
+						properties: base.contactInfo.properties.map(({ key }) => ({
+							key,
+							value: SEED_PLACEHOLDER_PROPERTY,
+						})),
+					}
+				: {}),
 		},
 		seedProbeId: seed.probeId,
 		seedProbeRef: seed.probeRef,
