@@ -15566,7 +15566,6 @@
 			"errorTitle": "Fehler bei der Einladung",
 			"errors": {
 				"acceptFailed": "Die Einladung konnte nicht angenommen werden",
-				"unexpected": "Ein unerwarteter Fehler ist aufgetreten",
 				"incompleteLink": "Dieser Einladungslink ist unvollständig. Öffne ihn noch einmal aus der Einladungs-E-Mail."
 			},
 			"getStarted": "Loslegen",

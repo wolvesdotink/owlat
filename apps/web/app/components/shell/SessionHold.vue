@@ -3,7 +3,8 @@
  * In place of the page while the server does not say whether the visitor is
  * signed in (see utils/sessionHold.ts). It asks again with a growing delay and
  * repeats the held navigation once there is an answer, so the guards decide on
- * it: on to the page, or to sign-in.
+ * it: on to the page, or to sign-in. A page whose own request got no answer
+ * renders it too and passes that request as `repeat`.
  *
  * Going back online or showing the tab again needs no listener here: the
  * better-auth session store asks on both by itself, and `status` follows.
@@ -12,6 +13,11 @@ import { CircleWarningIcon } from '@coolicons/vue';
 import { nextDelay, type RetryPolicy } from '@owlat/shared/retryPolicy';
 import { authClient } from '~/lib/auth-client';
 import { isDesktopRuntime } from '~/lib/desktop/activeWorkspace';
+
+const props = defineProps<{
+	/** What to do again instead of the held navigation. */
+	repeat?: () => Promise<void>;
+}>();
 
 // Up to half the delay again on top: tabs that lost the server together do not
 // all come back to it in the same instant.
@@ -54,26 +60,33 @@ function retry() {
 		void recheckSession();
 		schedule();
 	} else {
-		void repeatNavigation();
+		void repeatHeld();
 	}
 }
 
-async function repeatNavigation() {
+async function repeatHeld() {
 	const own = ++latestRepeat;
 	clearTimeout(timer);
-	// Convex may have given up on its token during the outage. The signal
-	// installs its auth again, before the page opens its first query.
-	if (status.value === 'authenticated') authClient.$store.notify('$sessionSignal');
-	const { path, query, hash } = router.currentRoute.value;
 	try {
-		await router.replace({ path, query, hash, force: true });
+		if (props.repeat) {
+			await props.repeat();
+		} else {
+			// Convex may have given up on its token during the outage. The signal
+			// installs its auth again, before the page opens its first query. It
+			// also turns `status` pending and back, which starts another repeat, so
+			// it is not for a `repeat` that can fail while the session is known.
+			if (status.value === 'authenticated') authClient.$store.notify('$sessionSignal');
+			const { path, query, hash } = router.currentRoute.value;
+			await router.replace({ path, query, hash, force: true });
+		}
 	} catch {
 		// Reported by the router's own error hooks; still held, so tried again.
 	}
-	if (own === latestRepeat && router.currentRoute.value.meta.awaitingSession) stayHeld();
+	if (own !== latestRepeat) return;
+	if (props.repeat || router.currentRoute.value.meta.awaitingSession) stayHeld();
 }
 
-/** A navigation ended here. No page renders, so nothing else ends its progress bar. */
+/** The repeat ended here. No page renders, so nothing else ends its progress bar. */
 function stayHeld() {
 	isTrying.value = false;
 	void nuxtApp.callHook('page:loading:end');
@@ -89,7 +102,7 @@ function tryNow() {
 watch(
 	status,
 	() => {
-		if (!isUnknown()) return void repeatNavigation();
+		if (!isUnknown()) return void repeatHeld();
 		if (status.value === 'error') isTrying.value = false;
 		schedule();
 	},

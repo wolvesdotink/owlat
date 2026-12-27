@@ -7,19 +7,23 @@
  * nothing). A brand-new account is unverified, so the page has to say what is
  * missing and offer the email again, not end on "Invitation error".
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { ref } from 'vue';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import UiButton from '@owlat/ui/components/ui/Button.vue';
+import ShellSessionHold from '~/components/shell/SessionHold.vue';
 
 type SessionUser = { email: string; emailVerified: boolean };
 
 let sessionUser: SessionUser | null = null;
 let activeOrganizationId: string | null = null;
-const getSession = vi.fn(async (_options?: unknown) => ({
-	data: sessionUser ? { user: sessionUser, session: { activeOrganizationId } } : null,
-}));
+const getSession = vi.fn(
+	async (_options?: unknown): Promise<{ data: unknown; error?: { status: number } }> => ({
+		data: sessionUser ? { user: sessionUser, session: { activeOrganizationId } } : null,
+	})
+);
 const acceptInvitation = vi.fn(
 	async (_args: unknown): Promise<{ data: unknown; error: unknown }> => ({
 		data: {},
@@ -33,7 +37,20 @@ const sendVerificationEmail = vi.fn(
 	})
 );
 
+type PageMiddleware = (to: { meta: { awaitingSession?: boolean } }) => Promise<void>;
+const definePageMeta = vi.fn((_meta: { middleware: PageMiddleware }) => {});
+
+const authStatus = ref('unauthenticated');
+/** Like the real store: a signed-in session reads as pending while it is asked for again. */
+const signalSession = vi.fn(async () => {
+	const answered = authStatus.value;
+	authStatus.value = 'pending';
+	await Promise.resolve();
+	authStatus.value = answered;
+});
+
 vi.mock('~/lib/auth-client', () => ({
+	authClient: { $store: { notify: () => signalSession() } },
 	getSession: (options?: unknown) => getSession(options),
 	acceptInvitation: (args: unknown) => acceptInvitation(args),
 	sendVerificationEmail: (args: unknown) => sendVerificationEmail(args),
@@ -53,6 +70,7 @@ const claim = vi.fn(async (_args?: unknown) => {
 });
 
 function mountPage() {
+	authStatus.value = sessionUser ? 'authenticated' : 'unauthenticated';
 	installNuxtStubs({
 		...i18nStubs,
 		useRoute: () => ({
@@ -65,14 +83,22 @@ function mountPage() {
 		}),
 		useRouter: () => ({ push: routerPush, replace: vi.fn() }),
 		useRecipientSender: () => ({ logo: { value: null } }),
-		useAuth: () => ({ signOut, refetch }),
+		useAuth: () => ({
+			signOut,
+			refetch,
+			status: authStatus,
+			recheckSession: vi.fn(),
+			waitUntilReady: async () => authStatus.value,
+		}),
+		useNuxtApp: () => ({ callHook: vi.fn() }),
+		definePageMeta,
 		useBackendOperation: () => ({ run: claim }),
 	});
 	return mount(AcceptPage, {
 		global: {
 			plugins: [createTestI18n()],
-			components: { UiButton },
-			stubs: { WorkspaceLogo: true, UiIconBox: true },
+			components: { UiButton, ShellSessionHold },
+			stubs: { WorkspaceLogo: true, UiIconBox: true, LazyDesktopTitlebar: true },
 		},
 	});
 }
@@ -107,8 +133,12 @@ describe('accepting an invitation with a new account', () => {
 		mountPage();
 		await flushPromises();
 
-		expect(getSession).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
-		expect(acceptInvitation).toHaveBeenCalledWith({ invitationId: 'inv-1' });
+		expect(getSession).toHaveBeenCalledWith(
+			expect.objectContaining({ query: { disableCookieCache: true } })
+		);
+		expect(acceptInvitation).toHaveBeenCalledWith(
+			expect.objectContaining({ invitationId: 'inv-1' })
+		);
 	});
 
 	it('sends the confirmation again with a link back to this invitation', async () => {
@@ -151,7 +181,9 @@ describe('accepting an invitation with a new account', () => {
 		await check!.trigger('click');
 		await flushPromises();
 
-		expect(acceptInvitation).toHaveBeenCalledWith({ invitationId: 'inv-1' });
+		expect(acceptInvitation).toHaveBeenCalledWith(
+			expect.objectContaining({ invitationId: 'inv-1' })
+		);
 		expect(wrapper.text()).toContain('Welcome to the team!');
 	});
 
@@ -244,5 +276,112 @@ describe('accepting an invitation with a new account', () => {
 		expect(
 			wrapper.findAll('button').some((b) => b.text().includes('Use a different account'))
 		).toBe(true);
+	});
+});
+
+describe('an invitation while the server does not answer', () => {
+	const NOT_ANSWERING = "The server isn't answering";
+	const notFound = {
+		data: null,
+		error: { code: 'INVITATION_NOT_FOUND', message: 'Invitation not found', status: 400 },
+	};
+	const joined = {
+		data: { member: { organizationId: 'org-1' }, invitation: { organizationId: 'org-1' } },
+		error: null,
+	};
+	const networkError = () => Promise.reject(new TypeError('Failed to fetch'));
+	const badGateway = async () => ({ data: null, error: { status: 502 } });
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		// No jitter: the first repeat runs after exactly 2 s.
+		vi.spyOn(Math, 'random').mockReturnValue(0);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.useRealTimers();
+	});
+
+	async function passes(ms: number) {
+		await vi.advanceTimersByTimeAsync(ms);
+		await flushPromises();
+	}
+
+	it.each([
+		['error', true],
+		['unauthenticated', undefined],
+		['authenticated', undefined],
+	])('holds the route only while the session is unknown: %s', async (session, held) => {
+		mountPage();
+		authStatus.value = session;
+		const to: Parameters<PageMiddleware>[0] = { meta: {} };
+		await definePageMeta.mock.lastCall![0].middleware(to);
+		expect(to.meta.awaitingSession).toBe(held);
+	});
+
+	it.each([
+		['fails', networkError],
+		['answers 502', badGateway],
+		['is a maintenance page', async () => ({ data: '<h1>Back soon</h1>' })],
+	])('does not ask for sign-in when the session request %s', async (_case, answer) => {
+		getSession.mockImplementationOnce(answer);
+		const wrapper = mountPage();
+		await passes(0);
+		expect(wrapper.text()).toContain(NOT_ANSWERING);
+		expect(wrapper.text()).not.toContain('Sign in to accept');
+
+		// The server is back and there is no session: now sign-in is the answer.
+		await passes(2_000);
+		expect(wrapper.text()).toContain('Sign in to accept');
+		expect(wrapper.text()).not.toContain(NOT_ANSWERING);
+	});
+
+	it.each([
+		['fails', networkError],
+		['answers 502', badGateway],
+	])('keeps trying, more and more slowly, when the accept request %s', async (_case, answer) => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		acceptInvitation.mockImplementationOnce(answer).mockImplementationOnce(answer);
+		const wrapper = mountPage();
+		await passes(0);
+		expect(wrapper.text()).toContain(NOT_ANSWERING);
+		expect(wrapper.text()).not.toContain('Invitation error');
+
+		await passes(2_000);
+		expect(acceptInvitation).toHaveBeenCalledTimes(2);
+		await passes(3_999);
+		expect(acceptInvitation).toHaveBeenCalledTimes(2);
+
+		acceptInvitation.mockResolvedValueOnce(joined);
+		await passes(1);
+		expect(wrapper.text()).toContain('Welcome to the team!');
+	});
+
+	it('finishes joining when the server accepted and only its answer was lost', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		acceptInvitation.mockImplementationOnce(networkError);
+		const wrapper = mountPage();
+		await passes(0);
+
+		// The invitation is used up, and the session names the workspace.
+		activeOrganizationId = 'org-1';
+		acceptInvitation.mockResolvedValueOnce(notFound);
+		await passes(2_000);
+
+		expect(wrapper.text()).toContain('Welcome to the team!');
+		expect(refetch).toHaveBeenCalledWith(
+			expect.objectContaining({ activeOrganizationId: 'org-1' })
+		);
+		expect(claim).toHaveBeenCalledWith({ invitationId: 'inv-1' });
+	});
+
+	it('still reports an invitation that is really gone after an unanswered request', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		acceptInvitation.mockImplementationOnce(networkError).mockResolvedValueOnce(notFound);
+		const wrapper = mountPage();
+		await passes(0);
+		await passes(2_000);
+
+		expect(wrapper.text()).toContain('This invitation has expired or was already used.');
 	});
 });
