@@ -19,4 +19,20 @@ describe('balancedShards', () => {
 	it('gives the same shards whatever order the files are found in', () => {
 		expect(balancedShards([...files].reverse(), 3)).toEqual(balancedShards(files, 3));
 	});
+
+	it('balances each project group independently across shards', () => {
+		const mixed = [
+			{ path: 'int1', size: 100, group: 'integration' },
+			{ path: 'int2', size: 100, group: 'integration' },
+			{ path: 'int3', size: 100, group: 'integration' },
+			{ path: 'unit1', size: 500, group: 'unit' },
+			{ path: 'unit2', size: 500, group: 'unit' },
+			{ path: 'unit3', size: 500, group: 'unit' },
+		];
+		const shards = balancedShards(mixed, 3);
+		for (const shard of shards) {
+			expect(shard.filter((f) => f.group === 'integration')).toHaveLength(1);
+			expect(shard.filter((f) => f.group === 'unit')).toHaveLength(1);
+		}
+	});
 });
