@@ -181,6 +181,11 @@ jobs:
       - name: Build and push (by digest)
         id: bake
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          # The next step gets this report as one variable, and Linux allows
+          # 128 KB for one. Each image's provenance takes 12 KB of it. This only
+          # shortens the report: the pushed images keep their attestations.
+          BUILDX_METADATA_PROVENANCE: disabled
         with:
           source: .
           files: .ci-release-bake.json
