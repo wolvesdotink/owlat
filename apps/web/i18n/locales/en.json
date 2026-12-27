@@ -15566,7 +15566,6 @@
 			"errorTitle": "Invitation error",
 			"errors": {
 				"acceptFailed": "Failed to accept invitation",
-				"unexpected": "An unexpected error occurred",
 				"incompleteLink": "This invitation link is incomplete. Open it again from the invitation email."
 			},
 			"getStarted": "Get started",

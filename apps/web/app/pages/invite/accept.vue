@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import { acceptInvitation, getSession, sendVerificationEmail } from '~/lib/auth-client';
-import { CheckIcon, CircleWarningIcon, MailIcon, UsersIcon } from '@coolicons/vue';
+import { CircleWarningIcon, MailIcon, UsersIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import { authErrorCopy, type AuthClientError } from '~/utils/authErrorCopy';
+import { isSessionKnown, isSessionRefusal } from '~/utils/sessionHold';
 
 const { t } = useI18n();
 
@@ -11,6 +12,11 @@ useHead({ title: () => t('invite.accept.pageTitle') });
 
 definePageMeta({
 	// No layout - standalone page
+	// Signed in or not, the page has something to show, so it only waits for the
+	// answer. While there is none, the route is held like a guarded one.
+	middleware: async (to) => {
+		await isSessionKnown(to);
+	},
 });
 
 const route = useRoute();
@@ -34,7 +40,7 @@ const VERIFICATION_REQUIRED_CODE =
 
 // State
 const status = ref<
-	'loading' | 'accepting' | 'success' | 'error' | 'login-required' | 'verify-email'
+	'loading' | 'accepting' | 'unanswered' | 'success' | 'error' | 'login-required' | 'verify-email'
 >('loading');
 const errorMessage = ref('');
 const sessionEmail = ref('');
@@ -47,6 +53,25 @@ const claimedMailboxAddress = ref('');
 // mailbox is held for them and activates automatically once the domain verifies.
 const reservedAwaitingAddress = ref('');
 const claimedInboxAddresses = ref<string[]>([]);
+
+/** A request that has no answer by then counts as unanswered. */
+const ANSWER_TIMEOUT_MS = 15_000;
+/** The person was asked to confirm their address, which another tab may finish. */
+let waitedForConfirmation = false;
+/** A newcomer's accept request got no answer: it may have worked. */
+let mayHaveAccepted = false;
+/** The check that is running; asking for another one joins it. */
+let runningCheck: Promise<void> | undefined;
+/** The page was left: its requests may still answer, but it no longer navigates. */
+let hasLeft = false;
+
+/**
+ * Whether an error is not the auth server's own. Its refusals carry a code; a
+ * proxy's, a rate limit's and those of a backend still being deployed do not.
+ */
+function isUnanswered(error: AuthClientError): boolean {
+	return (error.status ?? 500) >= 500 || (!error.code && !isSessionRefusal(error));
+}
 
 const { run: claimPendingMailbox } = useBackendOperation(
 	api.mail.pendingMailbox.claimForInvitation,
@@ -76,18 +101,36 @@ function onVisibilityChange() {
 	}
 }
 onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+onBeforeUnmount(() => {
+	hasLeft = true;
+	document.removeEventListener('visibilitychange', onVisibilityChange);
+});
 
-async function checkSessionAndAccept() {
-	if (checkingVerification.value) return;
+function checkSessionAndAccept(): Promise<void> {
+	runningCheck ??= runCheck().finally(() => {
+		runningCheck = undefined;
+	});
+	return runningCheck;
+}
+
+async function runCheck() {
 	checkingVerification.value = true;
-	const waitedForConfirmation = status.value === 'verify-email';
 	try {
 		// Past the cookie cache: it holds the user as it was at sign-in for a
 		// few minutes, so a just-confirmed address would still read unconfirmed
 		// here and on the server. This read also rewrites that cache.
-		const session = await getSession({ query: { disableCookieCache: true } });
+		const session = await getSession({
+			query: { disableCookieCache: true },
+			fetchOptions: { timeout: ANSWER_TIMEOUT_MS },
+		});
+		if (hasLeft) return;
 		const user = session.data?.user;
+
+		// An error, or a body that is no session (a proxy's maintenance page).
+		if (session.error ? isUnanswered(session.error) : session.data && !user) {
+			status.value = 'unanswered';
+			return;
+		}
 
 		if (!user) {
 			status.value = 'login-required';
@@ -96,19 +139,38 @@ async function checkSessionAndAccept() {
 
 		sessionEmail.value = user.email;
 		if (!user.emailVerified) {
-			status.value = 'verify-email';
+			askToConfirm();
 			return;
 		}
 
 		// The confirmation link opens this invitation in another tab, which
 		// accepts it and makes the workspace active on the shared session. A
 		// newcomer had no workspace before, so an active one means they joined.
-		await handleAcceptInvitation({
-			joinedElsewhere: waitedForConfirmation && !!session.data?.session?.activeOrganizationId,
-		});
+		await handleAcceptInvitation(session.data?.session?.activeOrganizationId ?? null);
+	} catch {
+		// better-auth rejects on a network failure instead of returning an error.
+		status.value = 'unanswered';
 	} finally {
 		checkingVerification.value = false;
 	}
+}
+
+/**
+ * The accept request got no answer. Whoever had a workspace before it cannot
+ * tell from their session later whether this request let them in.
+ */
+function holdAccept(activeOrganizationId: string | null) {
+	if (!activeOrganizationId) mayHaveAccepted = true;
+	status.value = 'unanswered';
+}
+
+async function goToWelcome() {
+	if (!hasLeft) await router.push('/welcome');
+}
+
+function askToConfirm() {
+	waitedForConfirmation = true;
+	status.value = 'verify-email';
 }
 
 async function resendVerification() {
@@ -127,25 +189,38 @@ async function switchAccount() {
 	await signOut({ redirectTo: `/auth/login?redirect=${encodeURIComponent(acceptPath.value)}` });
 }
 
-async function handleAcceptInvitation({ joinedElsewhere = false } = {}) {
-	status.value = 'accepting';
+async function handleAcceptInvitation(activeOrganizationId: string | null) {
+	// A repeat keeps the hold screen up until there is an answer.
+	if (status.value !== 'unanswered') status.value = 'accepting';
 
 	try {
 		const result = await acceptInvitation({
 			invitationId: invitationId.value,
+			fetchOptions: { timeout: ANSWER_TIMEOUT_MS },
 		});
 
+		if (result.error ? isUnanswered(result.error) : !result.data?.member) {
+			holdAccept(activeOrganizationId);
+			return;
+		}
+		status.value = 'accepting';
+
 		if (result.error?.code === VERIFICATION_REQUIRED_CODE) {
-			status.value = 'verify-email';
+			askToConfirm();
 			return;
 		}
 
-		if (result.error && joinedElsewhere) {
-			await router.push('/welcome');
+		// This page's own earlier request used the invitation up; only the rest
+		// is left to do. Otherwise the confirmation tab did all of it.
+		const joinedEarlier =
+			mayHaveAccepted && result.error?.code === 'INVITATION_NOT_FOUND' && !!activeOrganizationId;
+
+		if (result.error && !joinedEarlier && waitedForConfirmation && activeOrganizationId) {
+			await goToWelcome();
 			return;
 		}
 
-		if (result.error) {
+		if (result.error && !joinedEarlier) {
 			status.value = 'error';
 			errorMessage.value = acceptErrorCopy(result.error);
 			return;
@@ -158,7 +233,9 @@ async function handleAcceptInvitation({ joinedElsewhere = false } = {}) {
 		// Accepting makes the workspace the session's active one, but the Convex
 		// token still names none: the claims below would be refused with "No
 		// active organization". Wait for a session and token that carry it.
-		const organizationId = result.data?.member?.organizationId;
+		const organizationId = joinedEarlier
+			? activeOrganizationId
+			: result.data?.member?.organizationId;
 		if (organizationId) {
 			await refetch({
 				force: true,
@@ -198,15 +275,11 @@ async function handleAcceptInvitation({ joinedElsewhere = false } = {}) {
 		// (a claimed mailbox, a team inbox) two seconds is too short to read it, so
 		// the person moves on with "Get started" instead.
 		if (!hasClaims.value) {
-			setTimeout(() => {
-				router.push('/welcome');
-			}, 2000);
+			setTimeout(goToWelcome, 2000);
 		}
-	} catch (err) {
-		// Raw client errors are English and technical; they go to the console.
-		console.error('[invite] accept failed', err);
-		status.value = 'error';
-		errorMessage.value = t('invite.accept.errors.unexpected');
+	} catch {
+		// The accept request or the session read after it got no answer.
+		holdAccept(activeOrganizationId);
 	}
 }
 
@@ -239,7 +312,8 @@ function redirectToRegister() {
 </script>
 
 <template>
-	<div class="min-h-dvh bg-bg-deep flex items-center justify-center p-6">
+	<ShellSessionHold v-if="status === 'unanswered'" :repeat="checkSessionAndAccept" />
+	<div v-else class="min-h-dvh bg-bg-deep flex items-center justify-center p-6">
 		<div class="w-full max-w-md">
 			<WorkspaceLogo v-if="logo" :url="logo.url" :dark-url="logo.darkUrl" class="mb-6" />
 			<!-- Card -->
@@ -342,65 +416,14 @@ function redirectToRegister() {
 				</template>
 
 				<!-- Success State -->
-				<template v-else-if="status === 'success'">
-					<UiIconBox
-						:icon="CheckIcon"
-						size="xl"
-						variant="success"
-						rounded="2xl"
-						class="mx-auto mb-6"
-						aria-hidden="true"
-					/>
-					<h1 class="text-xl font-semibold text-text-primary mb-2">
-						{{ t('invite.accept.successTitle') }}
-					</h1>
-					<p class="text-text-secondary mb-2">
-						{{
-							t('invite.accept.successBody', {
-								organization: organizationName || t('invite.accept.defaultWorkspace'),
-							})
-						}}
-					</p>
-					<I18nT
-						v-if="claimedMailboxAddress"
-						keypath="invite.accept.mailboxReady"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ claimedMailboxAddress }}</code>
-						</template>
-					</I18nT>
-					<I18nT
-						v-else-if="reservedAwaitingAddress"
-						keypath="invite.accept.mailboxReserved"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ reservedAwaitingAddress }}</code>
-						</template>
-					</I18nT>
-					<I18nT
-						v-for="addr in claimedInboxAddresses"
-						:key="addr"
-						keypath="invite.accept.teamInboxAdded"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ addr }}</code>
-						</template>
-					</I18nT>
-					<p v-if="!hasClaims" class="text-text-tertiary text-sm mb-6">
-						{{ t('invite.accept.redirecting') }}
-					</p>
-					<div v-else class="mb-6" />
-					<UiButton full-width to="/welcome">{{ t('invite.accept.getStarted') }}</UiButton>
-				</template>
+				<InviteJoined
+					v-else-if="status === 'success'"
+					:organization-name="organizationName"
+					:claimed-mailbox-address="claimedMailboxAddress"
+					:reserved-awaiting-address="reservedAwaitingAddress"
+					:claimed-inbox-addresses="claimedInboxAddresses"
+					:has-claims="hasClaims"
+				/>
 
 				<!-- Error State -->
 				<template v-else-if="status === 'error'">
