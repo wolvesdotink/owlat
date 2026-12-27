@@ -16,12 +16,14 @@ import { join } from 'node:path';
 import { errorMessage } from '@owlat/shared';
 import { parseConfiguredVersionFromEnv } from '@owlat/shared/containerHealth';
 import { writeOwnerOnlyFile } from '@owlat/shared/ownerOnlyFile';
+import { gib } from '@owlat/shared/updateDiskSpace';
 import { exec, OWLAT_DIR } from './http.js';
 import { oneLine } from './rollout.js';
 import { freeBytes } from './storage.js';
 import {
 	COPY_TIMEOUT_MS,
 	discardSnapshot,
+	dropCopies,
 	helperPlumbing,
 	helperRun,
 	markSnapshot,
@@ -52,41 +54,39 @@ function snapshotsDisabled(envText: string): boolean {
 	return value !== undefined && ['off', '0', 'false', 'no'].includes(value.toLowerCase());
 }
 
-/** Bytes each source holds, measured by a helper (the updater cannot see into volumes). */
+/**
+ * Prints the bytes an archive of the paths it is given will hold. busybox tar
+ * writes the holes of a sparse file as zeros, so what counts is each file's full
+ * size, not the blocks `du` counts, plus tar's padding and its headers (up to
+ * three blocks for a long name). A file the running backend removes meanwhile
+ * is left out, not an error; nothing found at all prints nothing.
+ */
+const ARCHIVE_SIZE =
+	'find "$@" -exec stat -c %s {} + | ' +
+	`awk '{ s += 1536 + int(($1 + 511) / 512) * 512 } END { if (NR) printf "%.0f\\n", s }'`;
+
+/** Bytes the copies will take, measured by a helper (the updater cannot see into volumes). */
 async function measure(
 	plumbing: Plumbing,
 	mounts: SnapshotMount[]
 ): Promise<number | { error: string }> {
 	if (mounts.length === 0) return 0;
 	const binds = mounts.map((mount, i) => `${mount.source}:/m${i}:ro`);
-	// Entry by entry, because busybox `du` cannot leave one out.
-	const skipped = mounts.flatMap(({ skip }, i) => (skip ? ['!', '-path', `/m${i}/${skip}`] : []));
-	const du = await exec(
+	const paths = mounts.map((_, i) => `/m${i}`);
+	const skipped = mounts.flatMap(({ skip }, i) =>
+		skip ? ['-path', `/m${i}/${skip}`, '-prune', '-o'] : []
+	);
+	const sizes = await exec(
 		'docker',
-		helperRun(plumbing, binds, 'find', [
-			...mounts.map((_, i) => `/m${i}`),
-			'-mindepth',
-			'1',
-			'-maxdepth',
-			'1',
-			...skipped,
-			'-exec',
-			'du',
-			'-sk',
-			'{}',
-			'+',
-		]),
+		helperRun(plumbing, binds, 'sh', ['-c', ARCHIVE_SIZE, 'sh', ...paths, ...skipped]),
 		OWLAT_DIR
 	);
-	if (!du.ok) return { error: `cannot measure the data to copy: ${oneLine(du.stderr)}` };
-	return du.stdout
-		.split('\n')
-		.map((line) => Number.parseInt(line.trim().split(/\s+/)[0] ?? '', 10))
-		.filter(Number.isFinite)
-		.reduce((sum, kib) => sum + kib * 1024, 0);
+	const bytes = Number.parseInt(sizes.stdout, 10);
+	if (!sizes.ok || !Number.isFinite(bytes)) {
+		return { error: `cannot measure the data to copy: ${oneLine(sizes.stderr)}` };
+	}
+	return bytes;
 }
-
-const gib = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 interface CaptureOptions {
 	targetVersion: string | null;
@@ -288,7 +288,8 @@ async function readConfiguration(): Promise<
 /**
  * Stop the running stateful containers, copy every mount, and start them
  * again. The restart takes no signal, and runs however the copy ended
- * (`exec` never throws): a shutdown must not leave them stopped.
+ * (`exec` never throws): a shutdown must not leave them stopped. A failed copy
+ * goes first, because the stores cannot start on the disk it filled.
  */
 async function copyPaused(
 	plumbing: Plumbing,
@@ -297,6 +298,7 @@ async function copyPaused(
 ): Promise<{ ok: true; paused: boolean } | { ok: false; reason: string }> {
 	const paused = snapshot.paused;
 	const copied = await copyMounts(plumbing, snapshot, signal);
+	if (!copied.ok) await dropCopies();
 	if (paused.length === 0) return copied.ok ? { ok: true, paused: false } : copied;
 
 	const started = await exec('docker', ['start', ...paused], OWLAT_DIR);
@@ -348,12 +350,13 @@ async function copyMounts(
 }
 
 /**
- * Settle a capture the previous process never finished: start what it paused
- * and drop the partial copy. Run once at startup.
+ * Settle a capture the previous process never finished: drop the partial copy
+ * and start what it paused. Run once at startup.
  */
 export async function recoverInterruptedCapture(): Promise<void> {
 	const snapshot = readSnapshot();
 	if (snapshot?.state !== 'capturing') return;
+	await dropCopies();
 	if (snapshot.paused.length > 0) {
 		const started = await exec('docker', ['start', ...snapshot.paused], OWLAT_DIR);
 		if (!started.ok) {

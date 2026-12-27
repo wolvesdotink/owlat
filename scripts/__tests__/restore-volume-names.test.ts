@@ -12,7 +12,7 @@
  * from before are matched by every reading of the payload name and refused
  * when the readings disagree or leave a mounted volume without its data.
  */
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, truncate, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -187,6 +187,59 @@ describe('backup.sh → restore.sh with an explicitly named volume', () => {
 			'./storage/tmp/file',
 		]);
 		expect(await files('convex-data')).toEqual(['./', './tmp/', './tmp/file']);
+	});
+
+	describe('backup.sh on a full disk', () => {
+		/** An install whose convex-data holds a sparse file, on a host with this much free space. */
+		async function hostWithFreeSpace(freeKiB: number) {
+			const host = await makeHost();
+			await writeFile(join(host.dir, '.env'), 'SOURCE=1\n');
+			const convex = await host.composeVolume(`${PROJECT}_convex-data`, 'convex-data', PROJECT);
+			await writeFile(join(convex, 'sparse'), '');
+			await truncate(join(convex, 'sparse'), 20 * 1024 ** 2);
+			await writeFile(
+				join(host.root, 'bin', 'df'),
+				'#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\n' +
+					`echo "/dev/sda1 99999999 1 ${freeKiB} 1% /"\n`,
+				{ mode: 0o755 }
+			);
+			return host;
+		}
+
+		it('refuses before it pauses anything when the copy does not fit', async () => {
+			// More than the blocks the sparse file uses, less than the copy takes.
+			const host = await hostWithFreeSpace(10 * 1024);
+			const result = await host.script(BACKUP, [join(host.root, 'backups')], {
+				FAKE_DOCKER_SERVICES: 'convex redis',
+			});
+			expect(result.code).toBe(1);
+			expect(result.out).toMatch(/needs 8[45] MB .* 10 MB is free/);
+			expect(result.out).toContain('Nothing was stopped');
+			expect(result.calls.filter((call) => /^compose (stop|start)/.test(call))).toEqual([]);
+			expect((await readdir(host.root)).filter((name) => name.startsWith('owlat-backup'))).toEqual(
+				[]
+			);
+		});
+
+		it('removes a partial copy before it starts convex and redis again', async () => {
+			const host = await hostWithFreeSpace(1024 ** 2);
+			// `docker compose start` notes whether the copy is still on the disk.
+			const docker = join(host.root, 'bin', 'docker');
+			await writeFile(
+				docker,
+				(await readFile(docker, 'utf8')).replace(
+					'\n',
+					'\n[[ "$1 $2" == "compose start" ]] && ls -d "$TMPDIR"/owlat-backup-* >"$FAKE_DOCKER_ROOT/at-start" 2>/dev/null\n'
+				)
+			);
+			const result = await host.script(BACKUP, [join(host.root, 'backups')], {
+				FAKE_DOCKER_SERVICES: 'convex redis',
+				FAKE_DOCKER_FAIL_AFTER: 'tar .*-cf',
+			});
+			expect(result.code).toBe(1);
+			expect(result.calls).toContain('compose start convex redis');
+			expect(await readFile(join(host.root, 'at-start'), 'utf8')).toBe('');
+		});
 	});
 
 	it('refuses to back up two volumes that would share a payload name', async () => {
