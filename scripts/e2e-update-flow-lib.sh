@@ -121,3 +121,40 @@ update_verdict() {
 		;;
 	esac
 }
+
+# The `owlat` command's scripts of a release whose updater did not renew them,
+# as an install made with it still has them: what an update has to replace.
+OLD_SCRIPTS_RELEASE=0.6.10
+
+# Puts that release's scripts into ./scripts, one of them changed by hand.
+install_old_scripts() {
+	local name url
+	mkdir -p scripts
+	for name in owlat backup.sh restore.sh setup.sh; do
+		url="https://raw.githubusercontent.com/${REPO:?}/v$OLD_SCRIPTS_RELEASE/scripts/$name"
+		curl -fsSL "$url" -o "scripts/$name" || fail "cannot download $url"
+		chmod 755 "scripts/$name"
+	done
+	echo '# changed on this server' >>scripts/backup.sh
+	cp -p scripts/backup.sh "$BASE/backup.sh.changed"
+}
+
+# After an update to $1: the scripts are the ones the running updater's image
+# carries, the missing one included, and the changed one is as it was.
+check_scripts_renewed() {
+	local name shipped
+	shipped="$(docker exec owlat-updater-1 ls /app/owlat-scripts 2>/dev/null)" || {
+		echo "  (this updater carries no owlat scripts; the ones on the host stay as they were)"
+		return 0
+	}
+	for name in $shipped; do
+		[[ "$name" != backup.sh ]] || continue
+		docker exec owlat-updater-1 cat "/app/owlat-scripts/$name" | cmp -s - "scripts/$name" ||
+			fail "scripts/$name is not the one of $1: $(docker logs owlat-updater-1 2>&1 | grep -m3 'scripts/' || true)"
+	done
+	[[ -x scripts/owlat ]] || fail "scripts/owlat lost its executable bit"
+	cmp -s "$BASE/backup.sh.changed" scripts/backup.sh || fail "the update overwrote a script changed on the server"
+	docker logs owlat-updater-1 2>&1 | grep -q 'scripts/backup.sh was changed on this server' ||
+		fail "the updater did not say that it kept the changed script"
+	pass "the owlat command and its scripts are the ones of $1, and the changed one was kept"
+}

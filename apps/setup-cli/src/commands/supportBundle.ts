@@ -25,6 +25,7 @@ import { existsSync } from 'node:fs';
 import { link, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseComposePs } from '@owlat/shared/containerHealth';
+import { freeBytesAt } from '@owlat/shared/updateDiskSpace';
 import { readEnv, type EnvMap } from '../lib/env';
 import { parseArgv } from '../lib/argv';
 import { createTarGz, type TarEntry } from '../lib/tarball';
@@ -155,6 +156,7 @@ export async function collectSupportBundle(
 					if (result.code !== 0 || result.truncated) throw new Error(`convex run ${fn} failed`);
 					return result.output;
 				},
+				freeBytes: freeBytesAt,
 				now: () => now,
 				print: () => {},
 			},

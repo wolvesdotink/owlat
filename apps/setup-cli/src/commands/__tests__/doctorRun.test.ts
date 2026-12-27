@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HOST_SCRIPTS_RECORD_FILE, scriptHash } from '@owlat/shared/hostScripts';
 import { runDoctor, type DoctorIo } from '../doctorRun';
 import {
 	DOCTOR_CHECK_IDS,
@@ -72,6 +73,10 @@ interface Fixture {
 	checkout?: { head: string; packedRefs?: string; looseTags?: Record<string, string> };
 	/** The install directory's VERSION file. */
 	versionRecord?: string;
+	/** Bytes free on the host's disk; absent: plenty. */
+	freeBytes?: number;
+	/** The scripts on the host, and the copies the updater recorded for 0.6.15. */
+	scripts?: { host: Record<string, string>; shipped: Record<string, string> };
 }
 
 const healthyMta = {
@@ -585,6 +590,15 @@ FIXTURES['staleCheckout'] = {
 	// Left by a manual update from 0.6.14.
 	versionRecord: 'version=0.6.14\ntag=v0.6.14\n',
 };
+/** A nearly full disk, and a backup script somebody changed on the server. */
+FIXTURES['fullDiskAndChangedScript'] = {
+	...FIXTURES['healthy']!,
+	freeBytes: 1.5 * 1024 ** 3,
+	scripts: {
+		host: { owlat: 'owlat 0.6.15', 'backup.sh': 'my own backup' },
+		shipped: { owlat: 'owlat 0.6.15', 'backup.sh': 'backup 0.6.15' },
+	},
+};
 
 const SECRETS = [MTA_KEY, URL_PASSWORD, RESEND_KEY];
 const TEXT_PREFIXES = ['', 'SEND PATH: ', 'CONTAINERS: ', 'VERSION: '];
@@ -616,6 +630,22 @@ function install(fixture: Fixture): void {
 			writeFileSync(join(dir, '.git', 'refs', 'tags', tag), `${sha}\n`);
 		}
 	}
+	if (fixture.scripts) {
+		mkdirSync(join(dir, 'scripts'), { recursive: true });
+		for (const [name, content] of Object.entries(fixture.scripts.host)) {
+			writeFileSync(join(dir, 'scripts', name), content);
+		}
+		const scripts = Object.fromEntries(
+			Object.entries(fixture.scripts.shipped).map(([name, content]) => [
+				name,
+				[scriptHash(Buffer.from(content))],
+			])
+		);
+		writeFileSync(
+			join(dir, HOST_SCRIPTS_RECORD_FILE),
+			JSON.stringify({ version: '0.6.15', scripts })
+		);
+	}
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (input: string | URL, init?: RequestInit) => {
@@ -638,6 +668,7 @@ async function run(fixture: Fixture, json: boolean): Promise<{ code: number; std
 			if (fixture.systemSenderDns === undefined) throw new Error('docker is not available');
 			return fixture.systemSenderDns;
 		},
+		freeBytes: () => fixture.freeBytes ?? 50 * 1024 ** 3,
 		now: () => NOW,
 		print: (line) => lines.push(line),
 	};
@@ -741,6 +772,7 @@ describe('doctor --json — report contents', () => {
 			  "fail mta.ip_audit 192.0.2.10 replace_or_delist_ip",
 			  "fail mta.system_sender_dns DKIM publish_dns_records",
 			  "fail compose.override run_setup",
+			  "pass host.disk_space",
 			  "pass compose.services",
 			  "fail containers.health web inspect_container",
 			  "fail version.drift web recreate_containers",
@@ -848,6 +880,34 @@ describe('doctor --json — report contents', () => {
 				'(Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?). ' +
 				'Check that Docker is running, and run this check as `owlat doctor`, which gives it the Docker socket.'
 		);
+	});
+
+	it('warns below the free space an update needs, without failing the run', async () => {
+		const { text, report } = await runBoth(FIXTURES['fullDiskAndChangedScript']!);
+		const disk = report.checks.find((check) => check.id === 'host.disk_space');
+		expect(text.code).toBe(0);
+		expect(disk).toMatchObject({ status: 'fail', severity: 'warning', component: 'host' });
+		expect(disk?.message).toContain('Only 1.5 GB free');
+		expect(disk?.message).toContain('refused below 4.0 GB');
+	});
+
+	it('names a script that is not the one of the running release', async () => {
+		const { report } = await runBoth(FIXTURES['fullDiskAndChangedScript']!);
+		expect(report.checks.filter((check) => check.id === 'version.scripts')).toEqual([
+			expect.objectContaining({ subject: 'backup.sh', status: 'fail', severity: 'warning' }),
+		]);
+	});
+
+	it('passes scripts that are the release’s own, and says nothing about another release’s record', async () => {
+		const scripts = { host: { owlat: 'a' }, shipped: { owlat: 'a' } };
+		const current = await runBoth({ ...FIXTURES['healthy']!, scripts });
+		expect(current.report.checks.find((check) => check.id === 'version.scripts')).toMatchObject({
+			status: 'pass',
+		});
+
+		const env = FIXTURES['healthy']!.env.replace('0.6.15', '0.6.14');
+		const rolledBack = await runBoth({ ...FIXTURES['healthy']!, env, scripts });
+		expect(rolledBack.report.checks.map((check) => check.id)).not.toContain('version.scripts');
 	});
 
 	describe('the checkout in the install directory', () => {

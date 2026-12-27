@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { installCrashHandlers, installShutdown } from '@owlat/shared/nodeShutdown';
 import { startNodeMetrics } from '@owlat/shared/nodeMetrics';
+import { renewHostScripts } from './hostScripts.js';
 import { buildRequestListener } from './server.js';
 import { readListenPort } from './config.js';
 import {
@@ -37,6 +38,12 @@ await reconcileInterruptedUpdate();
 const versionRecord = await syncVersionRecord();
 if (versionRecord?.ok) log(versionRecord.stdout);
 else if (versionRecord) log('could not write VERSION:', versionRecord.stderr);
+
+// Before the listener, so no rollout or rollback can run beside it.
+const scripts = await renewHostScripts();
+if (scripts.renewed.length > 0)
+	log(`renewed on the host: scripts/${scripts.renewed.join(', scripts/')}`);
+for (const warning of scripts.warnings) console.warn(`[updater] warning: ${warning}`);
 
 const server = createServer(buildRequestListener({ metrics: metrics.registry }));
 

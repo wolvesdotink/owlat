@@ -206,6 +206,14 @@
 			"types": "./src/installVersionRecord.ts",
 			"import": "./src/installVersionRecord.ts"
 		},
+		"./hostScripts": {
+			"types": "./src/hostScripts.ts",
+			"import": "./src/hostScripts.ts"
+		},
+		"./updateDiskSpace": {
+			"types": "./src/updateDiskSpace.ts",
+			"import": "./src/updateDiskSpace.ts"
+		},
 		"./containerHealth": {
 			"types": "./src/containerHealth.ts",
 			"import": "./src/containerHealth.ts"
