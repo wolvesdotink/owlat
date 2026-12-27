@@ -41,6 +41,7 @@ import {
 } from '../seedDemo/pipeline';
 import { permanentlyDeleteContactWithRelations } from '../lib/contactMutations';
 import { recordTableRowCounters } from '../lib/rowCounters';
+import { startTopicDeletion } from '../topics/deletion';
 
 /** Rows scanned per page. Well under the per-transaction read budget. */
 export const SCAN_PAGE_SIZE = 512;
@@ -117,7 +118,9 @@ export const deleteTaggedRows = internalMutation({
  * The contact cascade is owned by `permanentlyDeleteContactWithRelations`
  * (`lib/contactMutations.ts`) — the same helper the retention cron uses, and
  * per `schema/contacts.ts` the only sanctioned place that cascade lives. The
- * topic cascade deletes the memberships, then the topic.
+ * topic cascade is `startTopicDeletion` (`topics/deletion.ts`): an operator can
+ * import any number of their own contacts into a demo topic, so the memberships
+ * may outlast this transaction.
  *
  * `decrementCount: false` because the seed loaders never incremented
  * the cached contact count in the first place; decrementing here would
@@ -142,13 +145,8 @@ async function deleteSeededRow(
 	}
 
 	if (table === 'topics') {
-		const memberships = await ctx.db
-			.query('contactTopics')
-			.withIndex('by_topic', (q) => q.eq('topicId', id as Id<'topics'>))
-			.collect(); // bounded: one topic's memberships (cascade)
-		for (const membership of memberships) {
-			await ctx.db.delete(membership._id);
-		}
+		await startTopicDeletion(ctx, id as Id<'topics'>);
+		return;
 	}
 
 	const row = await ctx.db.get(id);
