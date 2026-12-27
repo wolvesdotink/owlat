@@ -393,6 +393,29 @@ describe('diffEmails', () => {
 
 	// ----- Integration with renderer (real rendered emails) ----------------
 
+	describe('markup nobody closes', () => {
+		it.each(['<p ', '<p>', '<img src="', '<img src="x" ', '<a href="', '<a href="x" '])(
+			'takes time in proportion to the number of %s',
+			(unit) => {
+				expect(diffEmails(unit.repeat(40_000), '<p>a</p>').stats.textChanges).toBe(1);
+			}
+		);
+
+		it('reads the last address of a tag, up to its quote', () => {
+			const { changes } = diffEmails(
+				'',
+				'<img src="a" data-src="b"><img src="c><a href=d>e</a><a href="f" >g</a>'
+			);
+			expect(changes.map((c) => c.description).slice(0, 5)).toEqual([
+				'Added text: "e"',
+				'Added text: "g"',
+				'Added image: b',
+				'Added image: c><a href=d>e</a><a href=',
+				'Added link: f',
+			]);
+		});
+	});
+
 	describe('integration with renderEmailHtml', () => {
 		it('detects block reordering with different structural output', () => {
 			const htmlA = renderEmailHtml([textBlockV1, imageBlock, buttonBlock]);

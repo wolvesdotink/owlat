@@ -3,7 +3,7 @@
  * convert HTML fragments into the multipart text/plain body.
  */
 
-import { dropHiddenContent, escapeHtml, htmlToPlainText } from '@owlat/shared/html';
+import { dropHiddenContent, escapeHtml, findAnchors, htmlToPlainText } from '@owlat/shared/html';
 
 const LIST_TAG = /<(\/?)(ol|ul|li)(?=[\s/>])([^<>]*)>/gi;
 
@@ -35,15 +35,9 @@ const withListMarkers = (html: string): string => {
  */
 export const stripHtml = (html: string): string =>
 	htmlToPlainText(withListMarkers(dropHiddenContent(html, '')), { preserveBreaks: true })
-		.replace(/[ \t]+\n/g, '\n')
+		// Only from the start of a run: from inside one, a long run costs its square.
+		.replace(/(?<![ \t])[ \t]+\n/g, '\n')
 		.replace(/\n{3,}/g, '\n\n');
-
-/**
- * Anchor with a double-quoted, single-quoted, or unquoted href. The label is
- * matched lazily across markup so `<a href="x"><strong>Buy</strong></a>` keeps
- * its visible text.
- */
-const ANCHOR_RE = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/gi;
 
 /**
  * Expand `<a href="X">Y</a>` to `Y (X)` so links survive plaintext output.
@@ -53,20 +47,25 @@ const ANCHOR_RE = /<a\b[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*
  * The result is HTML for {@link stripHtml} to decode, so the label goes back
  * escaped. A `<b>` its text spells out would be dropped as a tag otherwise.
  */
-export const extractLinks = (html: string): string =>
-	html.replace(ANCHOR_RE, (_full, dq?: string, sq?: string, bare?: string, label?: string) => {
-		const url = (dq ?? sq ?? bare ?? '').trim();
-		const cleanLabel = stripHtml(label ?? '');
-		if (!url) return escapeHtml(cleanLabel);
-		// The label is decoded, so the address it is compared with has to be too.
-		const address = stripHtml(url);
-		if (!cleanLabel || cleanLabel === address) return url;
-		// `mailto:hi@example.com` labelled "hi@example.com" reads as a duplicate.
-		if (address === `mailto:${cleanLabel}` || address === `tel:${cleanLabel}`) {
-			return escapeHtml(cleanLabel);
-		}
-		return `${escapeHtml(cleanLabel)} (${url})`;
-	});
+export const extractLinks = (html: string): string => {
+	const pieces: string[] = [];
+	let kept = 0;
+	for (const { start, end, href, label } of findAnchors(html)) {
+		pieces.push(html.slice(kept, start), linkText(href.trim(), stripHtml(label)));
+		kept = end;
+	}
+	return pieces.join('') + html.slice(kept);
+};
+
+const linkText = (url: string, label: string): string => {
+	if (!url) return escapeHtml(label);
+	// The label is decoded, so the address it is compared with has to be too.
+	const address = stripHtml(url);
+	if (!label || label === address) return url;
+	// `mailto:hi@example.com` labelled "hi@example.com" reads as a duplicate.
+	if (address === `mailto:${label}` || address === `tel:${label}`) return escapeHtml(label);
+	return `${escapeHtml(label)} (${url})`;
+};
 
 /** Underline characters per heading level; `h3` and paragraphs get none. */
 const HEADING_RULES: Record<string, string> = { h1: '=', h2: '-' };

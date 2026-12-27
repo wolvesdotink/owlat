@@ -40,6 +40,11 @@ describe('extractSignInCode', () => {
 		).toEqual({ kind: 'code', value: '482913' });
 	});
 
+	it('reads the start of an overlong subject', () => {
+		const subject = `Your Northwind verification code${' '.repeat(400_000)}`;
+		expect(extractSignInCode({ ...from, subject, text: CODE_TEXT })?.value).toBe('482913');
+	});
+
 	it('reads a code after its keyword and in the subject', () => {
 		expect(
 			extractSignInCode({ ...from, subject: 'Sign in', text: 'Your login code: 482 913' })

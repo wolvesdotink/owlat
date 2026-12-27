@@ -14,9 +14,11 @@ import { stripHtml } from '../../helpers/text';
 import { checkShape, isString } from '../../helpers/validation';
 import { describeRemovedMarkup } from './removedMarkup';
 
-const TABLE_STYLES = /<(?:table|t[dh])\b[^>]*?\sstyle\s*=\s*(["'])(.*?)\1/gis;
+// A tag is read up to the next `<` and a number from its first digit: starting
+// again inside a long one would cost the square of its length.
+const TABLE_STYLES = /<(?:table|t[dh])\b[^<>]*?\sstyle\s*=\s*(["'])(.*?)\1/gis;
 const BORDER_WIDTH =
-	/(?:^|;)\s*border(?:-(?:top|right|bottom|left|width))?\s*:[^;]*[1-9]\d*(?:p[xt]|r?em)/i;
+	/(?:^|;)\s*border(?:-(?:top|right|bottom|left|width))?\s*:[^;]*(?<!\d)0*[1-9]\d*(?:p[xt]|r?em)/i;
 const RADIUS = /(?:^|;)\s*border-radius\s*:[^;]*[1-9]/i;
 const KEEPS_CORNERS = /border-collapse\s*:\s*separate\s*!\s*important/i;
 

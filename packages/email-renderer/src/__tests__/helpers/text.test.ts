@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { EditorBlock, ListBlockContent } from '@owlat/shared';
-import { longWordStyles, stripHtml } from '../../helpers/text';
+import { extractLinks, longWordStyles, stripHtml } from '../../helpers/text';
 import { diffEmails } from '../../diff';
 import { renderPlainText } from '../../plaintext';
 
@@ -55,6 +55,26 @@ describe('stripHtml (renderer text part)', () => {
 
 	it('leaves no trailing blanks and no run of blank lines', () => {
 		expect(stripHtml('<p>One &nbsp;</p>\n\n<p>Two \t</p>')).toBe('One\n\nTwo');
+	});
+});
+
+describe('extractLinks', () => {
+	it('writes each link as its text and address, once when they are the same', () => {
+		expect(
+			extractLinks(
+				'<p>See <a href="https://a.example/"><b>our site</b></a>, <a href=/c>/c</a>, ' +
+					'<a href="mailto:hi@example.com">hi@example.com</a>, <a href="">none</a>, ' +
+					'<a href=\'https://b.example/\'><img src="x"></a>.</p>'
+			)
+		).toBe(
+			'<p>See our site (https://a.example/), /c, hi@example.com, none, https://b.example/.</p>'
+		);
+	});
+
+	it('takes time in proportion to the text, like the pass that follows it', () => {
+		const open = '<a href=x '.repeat(40_000);
+		expect(extractLinks(open)).toBe(open);
+		expect(stripHtml(`a${' '.repeat(400_000)}b`)).toHaveLength(400_002);
 	});
 });
 

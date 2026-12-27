@@ -23,6 +23,7 @@
 
 import { findDraftGaps, findLinkGaps } from '@owlat/shared/answerMode';
 import { clipForDisplay, draftPlainText, draftTextParts } from '~/utils/postboxDraftText';
+import { findAnchors } from '@owlat/shared/html';
 
 export type PreflightCheckId =
 	| 'draftGap'
@@ -59,8 +60,6 @@ const PLACEHOLDER_PATTERNS = [
 
 /** `{{firstName}}` — a snippet variable that was inserted and never filled. */
 const UNFILLED_VARIABLE = /\{\{\s*([A-Za-z_][\w.]*)\s*\}\}/;
-
-const ANCHOR = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi;
 
 /** A bare hostname with at least one dot and an alphabetic TLD. */
 const HOSTNAME = /(?:https?:\/\/)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})/i;
@@ -105,13 +104,10 @@ function sameSite(a: string, b: string): boolean {
 
 /** The first anchor whose visible text names a different site than its href. */
 function findLinkMismatch(freshHtml: string): PreflightFinding | null {
-	ANCHOR.lastIndex = 0;
-	let match: RegExpExecArray | null;
-	while ((match = ANCHOR.exec(freshHtml)) !== null) {
-		const href = match[1] ?? match[2] ?? match[3] ?? '';
+	for (const { href, label } of findAnchors(freshHtml)) {
 		const host = hrefHost(href);
 		if (!host) continue;
-		const text = claimedHost(draftPlainText(match[4] ?? ''));
+		const text = claimedHost(draftPlainText(label));
 		if (!text || sameSite(text, host)) continue;
 		return {
 			id: 'linkMismatch',

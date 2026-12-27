@@ -56,7 +56,10 @@ import { isSharedInboxReader } from '../inbox/access';
 export function messageIdCandidates(raw: string): string[] {
 	const trimmed = raw.trim();
 	if (!trimmed) return [];
-	const bare = trimmed.replace(/^<+/, '').replace(/>+$/, '').trim();
+	const bare = trimmed
+		.replace(/^<+/, '')
+		.replace(/(?<!>)>+$/, '')
+		.trim();
 	if (!bare) return [];
 	const candidates = [bare, `<${bare}>`];
 	// The stored value might be neither (a stray quoted or padded form) — keep it

@@ -172,7 +172,10 @@ const FREEMAIL_BRAND = /^(?:aol|gmx|hotmail|outlook|yahoo|yandex)\.(?:com?\.)?[a
 
 /** Trim, lowercase and drop a trailing dot. */
 function normalizeDomain(domain: string): string {
-	return domain.trim().toLowerCase().replace(/\.+$/, '');
+	return domain
+		.trim()
+		.toLowerCase()
+		.replace(/(?<!\.)\.+$/, '');
 }
 
 /** True when `domain` is a known freemail / public-mailbox domain. */
