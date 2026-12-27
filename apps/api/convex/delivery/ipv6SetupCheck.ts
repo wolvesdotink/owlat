@@ -72,7 +72,7 @@ export interface Ipv6SetupDnsDeps {
 
 const MISSING_RECORD_CODES = new Set(['ENOTFOUND', 'ENODATA', 'NXDOMAIN']);
 
-function isMissingRecord(error: unknown): boolean {
+export function isMissingRecord(error: unknown): boolean {
 	const code = (error as { code?: unknown } | null)?.code;
 	return typeof code === 'string' && MISSING_RECORD_CODES.has(code);
 }

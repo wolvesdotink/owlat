@@ -54,11 +54,12 @@ describe('POST /api/system/server-settings', () => {
 		expect(mocks.applyServerEnv).not.toHaveBeenCalled();
 	});
 
-	it('needs a platform admin for a variable that restarts the mail server', async () => {
+	it.each([
+		{ EHLO_HOSTNAMES: '{"203.0.113.11":"mail2.example.com"}' },
+		{ IP_POOLS_TRANSACTIONAL: '203.0.113.10', IP_POOLS_CAMPAIGN: '203.0.113.11' },
+	])('needs a platform admin for %o, which restarts the mail server', async (values) => {
 		mocks.requirePlatformAdmin.mockRejectedValue(forbidden);
-		await expect(
-			saveSettings({ EHLO_HOSTNAMES: '{"203.0.113.11":"mail2.example.com"}' })
-		).rejects.toBe(forbidden);
+		await expect(saveSettings(values)).rejects.toBe(forbidden);
 		expect(mocks.applyServerEnv).not.toHaveBeenCalled();
 	});
 
@@ -68,6 +69,7 @@ describe('POST /api/system/server-settings', () => {
 		['the default provider, which has its own route', { EMAIL_PROVIDER: 'mta' }],
 		['a line break', { MANDRILL_API_KEY: 'md-1\nINSTANCE_SECRET=x' }],
 		['blanking a relay’s credentials', { MANDRILL_API_KEY: '' }],
+		['an empty sending pool', { IP_POOLS_CAMPAIGN: ' ' }],
 		['EHLO names the mail server would not start with', { EHLO_HOSTNAMES: '{"nope":1}' }],
 	])('answers 400 to %s', async (_name, values) => {
 		await expect(saveSettings(values)).rejects.toMatchObject({ statusCode: 400 });

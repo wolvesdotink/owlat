@@ -53,7 +53,9 @@ export async function handleApplyEnv(req: IncomingMessage, res: ServerResponse) 
 		changes,
 		fetchImpl: fetchBounded,
 	});
-	if (!result.ok) return json(res, 500, { error: result.reason });
+	if (!result.ok) {
+		return json(res, result.stage === 'refused' ? 400 : 500, { error: result.reason });
+	}
 
 	const answer = { success: true, live: result.live, notSaved: result.notSaved };
 	if (!result.mtaChanged) return json(res, 200, answer);

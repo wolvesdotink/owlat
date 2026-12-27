@@ -107,6 +107,7 @@ describe('the admin rail', () => {
 			expect.arrayContaining([
 				'/dashboard/admin',
 				'/dashboard/admin/delivery/transport',
+				'/dashboard/admin/delivery/ip-pools',
 				// The ramp pages are in the rail, not only behind a collapsed
 				// disclosure on one hub.
 				'/dashboard/admin/delivery/advanced',
@@ -151,6 +152,7 @@ describe('the admin rail', () => {
 			'/dashboard/admin/delivery',
 			'/dashboard/admin/delivery/domains',
 			'/dashboard/admin/delivery/transport',
+			'/dashboard/admin/delivery/ip-pools',
 			'/dashboard/admin/delivery/deliverability',
 			'/dashboard/admin/delivery/dmarc',
 			'/dashboard/admin/delivery/webhooks',

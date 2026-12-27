@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 import { isPluginSecretEnvVar } from '@owlat/plugin-kit';
 import { parseCanonicalEhloHostnames } from '@owlat/shared/outboundIdentity';
+import { OUTBOUND_IP_POOL_ENV_KEYS } from '@owlat/shared/outboundIpPools';
 import {
 	disconnectsRelayWhenBlank,
 	isMtaContainerKey,
@@ -52,6 +53,12 @@ export default defineEventHandler(async (event): Promise<ServerEnvOutcome> => {
 			parseCanonicalEhloHostnames(ehloHostnames);
 		} catch (err) {
 			throw createError({ statusCode: 400, message: (err as Error).message });
+		}
+	}
+	// Blank would remove the variable, and compose would then send from its placeholder.
+	for (const key of Object.values(OUTBOUND_IP_POOL_ENV_KEYS)) {
+		if (values[key]?.trim() === '') {
+			throw createError({ statusCode: 400, message: `${key} must contain at least one IP` });
 		}
 	}
 	if (keys.some(isMtaContainerKey)) await requirePlatformAdmin(event);

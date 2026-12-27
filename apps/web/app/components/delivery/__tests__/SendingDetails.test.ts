@@ -11,6 +11,17 @@ Object.assign(globalThis, { useI18n: i18nStubs.useI18n });
 config.global.plugins = [...(config.global.plugins ?? []), createTestI18n()];
 
 describe('SendingDetails', () => {
+	it.each([
+		[false, true],
+		[true, false],
+	])('with hideManageLink %s, links to the page that changes the IPs: %s', (hide, isShown) => {
+		const wrapper = mount(SendingDetails, {
+			props: { warming: null, volume: { dailySendCount: 0 }, hideManageLink: hide } as never,
+			global: { stubs: { UiCard: { template: '<div><slot /></div>' }, NuxtLink: true } },
+		});
+		expect(wrapper.find('[data-testid="sending-details-manage"]').exists()).toBe(isShown);
+	});
+
 	it('shows the exact quarantine reason operators need to remediate', () => {
 		const wrapper = mount(SendingDetails, {
 			props: {
@@ -107,7 +118,7 @@ describe('SendingDetails', () => {
 				},
 			},
 		});
-		const links = wrapper.findAll('a');
+		const links = wrapper.findAll('a[target="_blank"]');
 		expect(links.map((link) => link.text())).toEqual([
 			'Barracuda recovery steps',
 			'Abusix recovery steps',

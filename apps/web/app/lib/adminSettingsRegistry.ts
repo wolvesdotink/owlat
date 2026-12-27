@@ -43,6 +43,7 @@ import {
 	LockIcon,
 	MailsIcon,
 	MonitorDownloadIcon,
+	NetworkIcon,
 	PaletteIcon,
 	PaperPlaneIcon,
 	PlugIcon,
@@ -178,6 +179,13 @@ export const ADMIN_REGISTRY: readonly AdminEntry[] = [
 		path: `${ADMIN_ROOT}/delivery/transport`,
 		titleKey: label('deliveryProvider'),
 		icon: TruckIcon,
+		area: 'delivery',
+	},
+	{
+		id: 'sendingIps',
+		path: `${ADMIN_ROOT}/delivery/ip-pools`,
+		titleKey: label('sendingIps'),
+		icon: NetworkIcon,
 		area: 'delivery',
 	},
 	{

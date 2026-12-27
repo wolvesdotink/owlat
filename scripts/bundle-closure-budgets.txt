@@ -55,6 +55,7 @@ route 154 pages/dashboard/admin/delivery/dmarc.vue
 route 192 pages/dashboard/admin/delivery/domains.vue
 route 13 pages/dashboard/admin/delivery/failed.vue
 route 180 pages/dashboard/admin/delivery/index.vue
+route 44 pages/dashboard/admin/delivery/ip-pools.vue
 route 27 pages/dashboard/admin/delivery/migrate.vue
 route 25 pages/dashboard/admin/delivery/outgoing.vue
 # The page opens with the picture of how mail goes out, so the picture loads with

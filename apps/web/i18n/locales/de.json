@@ -3736,6 +3736,7 @@
 				},
 				"ehloHostname": "EHLO-Hostname",
 				"empty": "Von der MTA wurde noch kein Status ausgehender IPs synchronisiert.",
+				"manage": "IPs verwalten",
 				"ipMeta": "Pool {pool} · Aufwärmtag {day} · {sent} / {cap} heute",
 				"notFound": "Nicht gefunden",
 				"notReported": "Nicht gemeldet",
@@ -3747,6 +3748,137 @@
 				"synced": "Synchronisiert {relativeTime}",
 				"title": "Ausgehende IPs",
 				"totalSentToday": "Heute insgesamt gesendete E-Mails (alle Arten)"
+			},
+			"ipPools": {
+				"refreshOperation": "Status des Mailservers lesen",
+				"sends": "Versendet",
+				"today": "Heute gesendet",
+				"ofLimit": "von {cap}, die heute erlaubt sind",
+				"noLimit": "Kein Tageslimit",
+				"notSending": "Noch nichts. Diese Adresse ist nicht in Betrieb.",
+				"removeFor": "{ip} entfernen",
+				"undoFor": "Änderung an {ip} rückgängig machen",
+				"switchLabel": "{ip} versendet: {stream}",
+				"removedNote": "Versendet nichts mehr, sobald du die Änderungen anwendest. Owlat behält den Aufwärmstand, du kannst sie später wieder hinzufügen.",
+				"placeholder": "Das ist der Platzhalter eines neuen Servers und keine echte Versandadresse. Füge die öffentliche IP-Adresse deines Servers hinzu und entferne dann diese hier.",
+				"stream": {
+					"transactional": {
+						"name": "Transaktional",
+						"short": "Einzelne Nachrichten und Antworten",
+						"detail": "Passwort-Mails, Belege, Antworten und andere einzelne Nachrichten."
+					},
+					"campaign": {
+						"name": "Kampagnen",
+						"short": "Kampagnen und Automationen",
+						"detail": "Newsletter und Automationen an viele Personen."
+					}
+				},
+				"change": {
+					"added": "Neu, nicht angewendet",
+					"moved": "Geändert, nicht angewendet",
+					"removed": "Wird entfernt"
+				},
+				"note": {
+					"sent": "{count} heute gesendet",
+					"added": "Neu, noch nicht angewendet",
+					"removed": "Wird entfernt",
+					"waiting": "Wartet auf den Mailserver"
+				},
+				"link": {
+					"sending": "Versendet",
+					"held": "Zurückgehalten, bis die Prüfungen bestehen",
+					"planned": "Noch nicht angewendet",
+					"borrowed": "Vertretung, solange keine Kampagnenadresse versenden kann"
+				},
+				"problem": {
+					"empty": {
+						"transactional": "Transaktionale E-Mails brauchen mindestens eine Adresse.",
+						"campaign": "Kampagnen brauchen mindestens eine Adresse."
+					},
+					"ipv4": {
+						"transactional": "Transaktionale E-Mails haben nur IPv6. Füge eine IPv4-Adresse hinzu.",
+						"campaign": "Kampagnen haben nur IPv6. Füge eine IPv4-Adresse hinzu."
+					}
+				},
+				"warmup": {
+					"title": "Aufwärmen",
+					"today": "Tag {day} von {days}, heute bis zu {cap}",
+					"done": "Aufgewärmt",
+					"planned": "Beginnt mit {cap} pro Tag, volle Menge nach {days} Tagen",
+					"onDay": "Tag {day}: bis zu {cap}",
+					"lastDay": "Tag {day}: das Limit entfällt"
+				},
+				"checkFailed": "Lässt sich gerade nicht prüfen. Versuche es gleich noch einmal.",
+				"checkStatus": {
+					"pass": "Bereit",
+					"fail": "Zu erledigen",
+					"unknown": "Nicht geprüft"
+				},
+				"check": {
+					"ptr": {
+						"title": "Reverse-DNS-Name",
+						"pass": "{ip} trägt den Namen {ptr}.",
+						"fail": "{ip} hat keinen Reverse-DNS-Namen (PTR). Lege bei deinem Server-Anbieter einen fest, zum Beispiel {ehlo}.",
+						"unknown": "Lässt sich gerade nicht prüfen. Versuche es gleich noch einmal."
+					},
+					"forward": {
+						"title": "Name zeigt zurück",
+						"pass": "{ptr} zeigt auf {ip}.",
+						"fail": "{ptr} zeigt nicht auf {ip}. Lege dafür einen A- oder AAAA-Eintrag an.",
+						"unknown": "Lässt sich prüfen, sobald die Adresse einen Reverse-DNS-Namen hat."
+					},
+					"greeting": {
+						"title": "Name des Mailservers",
+						"pass": "Der Mailserver stellt sich als {ehlo} vor, das passt.",
+						"fail": "Der Mailserver stellt sich als {ehlo} vor, diese Adresse heißt aber {ptr}. Gib der Adresse einen eigenen Namen, damit beides passt.",
+						"unset": "Der Name des Mailservers ist noch nicht bekannt. Setze EHLO_HOSTNAME in der .env-Datei oder warte, bis der Mailserver ihn gemeldet hat.",
+						"unknown": "Lässt sich prüfen, sobald die Adresse einen Reverse-DNS-Namen hat.",
+						"link": "Namen pro Adresse festlegen"
+					},
+					"spf": {
+						"title": "SPF-Eintrag",
+						"pass": "Der Eintrag bei {domain} erlaubt diese Adresse.",
+						"fail": "Der Eintrag bei {domain} nennt diese Adresse nicht. Den fertigen Eintrag bekommst du, wenn du deine Änderungen prüfst.",
+						"unknown": "Der Eintrag deiner Bounce-Domain konnte nicht gelesen werden."
+					}
+				},
+				"add": {
+					"title": "Versand-IP hinzufügen",
+					"operation": "Adresse prüfen",
+					"address": "IP-Adresse",
+					"addressHelp": "Eine öffentliche Adresse, die diesem Server bereits zugewiesen ist.",
+					"check": "Adresse prüfen",
+					"sends": "Was soll sie versenden?",
+					"exists": "Diese Adresse steht schon in der Liste.",
+					"refusal": {
+						"invalid-address": "Gib eine einzelne IP-Adresse ein, zum Beispiel 203.0.113.12.",
+						"not-public": "Andere Mailserver erreichen diese Adresse nicht. Gib die öffentliche ein.",
+						"ipv6-off": "Der Versand über IPv6 ist aus. Richte ihn einmal ein, danach kannst du hier IPv6-Adressen hinzufügen."
+					},
+					"ipv6Link": "IPv6 einrichten",
+					"allClear": "DNS ist für diese Adresse bereit",
+					"someOpen": "Du kannst sie jetzt hinzufügen. Der Mailserver nutzt sie, sobald ihr Reverse-DNS-Name stimmt.",
+					"natTitle": "Dein Server wählt die ausgehende Adresse selbst",
+					"natBody": "Der Mailserver läuft hinter dem Docker-Netzwerk, deshalb geht jede E-Mail über die Hauptadresse des Servers hinaus. {ip} wird nur genutzt, wenn sie diese Hauptadresse ist oder der Mailserver im Host-Netzwerk läuft.",
+					"confirm": "Zu den Änderungen"
+				},
+				"review": {
+					"title": "Änderungen an Versand-IPs anwenden",
+					"stops": "Versendet nichts mehr",
+					"sends": {
+						"transactional": "Versendet transaktionale E-Mails",
+						"campaign": "Versendet Kampagnen",
+						"transactional-campaign": "Versendet transaktionale E-Mails und Kampagnen"
+					},
+					"spfOperation": "SPF-Eintrag prüfen",
+					"spfTitle": "Aktualisiere zuerst deinen SPF-Eintrag",
+					"spfReplace": "Ersetze den SPF-Eintrag bei {domain} durch diesen, damit Empfänger E-Mails von jeder Adresse annehmen.",
+					"spfCreate": "Lege diesen TXT-Eintrag bei {domain} an, damit Empfänger E-Mails von jeder Adresse annehmen.",
+					"spfCopy": "SPF-Eintrag kopieren",
+					"restart": "Der Mailserver startet neu, um die Adressen zu laden. E-Mails warten so lange in der Warteschlange. Eine neue Adresse versendet, sobald ihre DNS- und Sperrlistenprüfungen bestehen.",
+					"byHand": "Die Desktop-App kann keine Servereinstellungen ändern. Setze diese Werte auf deinem Server oder öffne diese Seite im Browser.",
+					"apply": "Anwenden und Mailserver neu starten"
+				}
 			},
 			"signedWebhookCard": {
 				"copyWebhookUrl": "Webhook-URL kopieren",
@@ -9783,6 +9915,41 @@
 						"title": "SES-Bounce- & Beschwerde-Rückmeldungen"
 					},
 					"title": "Zustellungsanbieter"
+				},
+				"ipPools": {
+					"pageTitle": "Versand-IPs",
+					"title": "Versand-IPs",
+					"lede": "Die Adressen, von denen dein eigener Mailserver versendet. Gib Kampagnen eine eigene Adresse, damit eine schlechte Kampagne keine Passwort-Mails aufhält.",
+					"add": "IP hinzufügen",
+					"recheck": "Erneut prüfen",
+					"errorTitle": "Deine Versand-IPs konnten nicht geladen werden",
+					"mapTitle": "Welche E-Mail von wo versendet wird",
+					"mapSubtitle": "Können mehrere Adressen dieselben E-Mails versenden, teilt der Mailserver sie auf.",
+					"addressesTitle": "Adressen",
+					"changes": "{count} Änderung nicht angewendet | {count} Änderungen nicht angewendet",
+					"changesHint": "Es ändert sich nichts, bis du prüfst und anwendest.",
+					"review": "Prüfen und anwenden",
+					"tooOld": "Dein Mailserver ist zu alt, um seine Pools zu melden. Aktualisiere Owlat, um sie hier zu verwalten.",
+					"platformAdminOnly": "Änderungen hier starten den Mailserver neu, deshalb kann sie nur der Plattform-Admin dieses Servers vornehmen.",
+					"empty": {
+						"title": "Noch keine Versand-IPs",
+						"description": "Dein eigener Mailserver hat noch keine Adressen gemeldet. Sie erscheinen ein paar Minuten nach seinem Start. Versendest du über einen Anbieter, nutzt er seine eigenen Adressen.",
+						"action": "Zustellungsanbieter öffnen"
+					},
+					"settling": {
+						"waiting": {
+							"title": "Gespeichert. Der Mailserver startet neu.",
+							"body": "Diese Seite aktualisiert sich, sobald er mit den neuen Adressen läuft, meist innerhalb einer Minute."
+						},
+						"late": {
+							"title": "Gespeichert, aber der Mailserver hat sich nicht gemeldet",
+							"body": "Er sollte inzwischen laufen. Prüfe, ob der Container mta läuft, und wähle dann Erneut prüfen."
+						},
+						"manual": {
+							"title": "Gespeichert, aber noch nicht in Betrieb",
+							"body": "Führe owlat apply auf dem Server aus."
+						}
+					}
 				},
 				"webhooks": {
 					"activeCount": "{count} aktiver Webhook | {count} aktive Webhooks",
@@ -16750,6 +16917,7 @@
 				"controls": "Zustellungssteuerung",
 				"deliverability": "Zustellbarkeit",
 				"deliveryProvider": "Zustellungsanbieter",
+				"sendingIps": "Versand-IPs",
 				"desktopUpdates": "Desktop-App-Updates",
 				"dmarcReports": "DMARC-Berichte",
 				"features": "Funktionen",

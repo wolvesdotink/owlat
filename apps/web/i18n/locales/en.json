@@ -3736,6 +3736,7 @@
 				},
 				"ehloHostname": "EHLO hostname",
 				"empty": "No outbound IP status has synced from the MTA yet.",
+				"manage": "Manage IPs",
 				"ipMeta": "{pool} pool · warm-up day {day} · {sent} / {cap} today",
 				"notFound": "Not found",
 				"notReported": "Not reported",
@@ -3747,6 +3748,137 @@
 				"synced": "Synced {relativeTime}",
 				"title": "Outbound IPs",
 				"totalSentToday": "Total emails sent today (all types)"
+			},
+			"ipPools": {
+				"refreshOperation": "Read the mail server's state",
+				"sends": "Sends",
+				"today": "Sent today",
+				"ofLimit": "of {cap} allowed today",
+				"noLimit": "No daily limit",
+				"notSending": "Nothing yet. This address is not in use.",
+				"removeFor": "Remove {ip}",
+				"undoFor": "Undo the change to {ip}",
+				"switchLabel": "{ip} sends: {stream}",
+				"removedNote": "Stops sending when you apply the changes. Owlat keeps its warm-up progress, so you can add it back later.",
+				"placeholder": "This is the placeholder a new server starts with, not a real sending address. Add your server's public IP address, then remove this one.",
+				"stream": {
+					"transactional": {
+						"name": "Transactional",
+						"short": "Single messages and replies",
+						"detail": "Password resets, receipts, replies and other single messages."
+					},
+					"campaign": {
+						"name": "Campaigns",
+						"short": "Campaigns and automations",
+						"detail": "Newsletters and automations sent to many people."
+					}
+				},
+				"change": {
+					"added": "New, not applied",
+					"moved": "Changed, not applied",
+					"removed": "Will be removed"
+				},
+				"note": {
+					"sent": "{count} sent today",
+					"added": "New, not applied yet",
+					"removed": "Will be removed",
+					"waiting": "Waiting for the mail server"
+				},
+				"link": {
+					"sending": "Sending",
+					"held": "Held back until its checks pass",
+					"planned": "Not applied yet",
+					"borrowed": "Stand-in while no campaign address can send"
+				},
+				"problem": {
+					"empty": {
+						"transactional": "Transactional mail needs at least one address.",
+						"campaign": "Campaigns need at least one address."
+					},
+					"ipv4": {
+						"transactional": "Transactional mail has only IPv6. Add an IPv4 address to it.",
+						"campaign": "Campaigns have only IPv6. Add an IPv4 address to them."
+					}
+				},
+				"warmup": {
+					"title": "Warm-up",
+					"today": "Day {day} of {days}, up to {cap} today",
+					"done": "Warmed up",
+					"planned": "Starts at {cap} a day, full volume after {days} days",
+					"onDay": "Day {day}: up to {cap}",
+					"lastDay": "Day {day}: the limit goes away"
+				},
+				"checkFailed": "Could not be checked right now. Try again in a moment.",
+				"checkStatus": {
+					"pass": "Ready",
+					"fail": "Needs attention",
+					"unknown": "Not checked"
+				},
+				"check": {
+					"ptr": {
+						"title": "Reverse DNS",
+						"pass": "{ip} is named {ptr}.",
+						"fail": "{ip} has no reverse DNS name (PTR). Set one with your server host, for example {ehlo}.",
+						"unknown": "Could not be checked right now. Try again in a moment."
+					},
+					"forward": {
+						"title": "Name points back",
+						"pass": "{ptr} points to {ip}.",
+						"fail": "{ptr} does not point to {ip}. Add an A or AAAA record for it.",
+						"unknown": "Can be checked once the address has a reverse DNS name."
+					},
+					"greeting": {
+						"title": "Mail server name",
+						"pass": "The mail server introduces itself as {ehlo}, which matches.",
+						"fail": "The mail server introduces itself as {ehlo}, but this address is named {ptr}. Give the address its own name so both match.",
+						"unset": "The mail server's own name is not known yet. Set EHLO_HOSTNAME in .env, or wait until the mail server has reported it.",
+						"unknown": "Can be checked once the address has a reverse DNS name.",
+						"link": "Set a name per address"
+					},
+					"spf": {
+						"title": "SPF record",
+						"pass": "The record at {domain} allows this address.",
+						"fail": "The record at {domain} does not list this address. You get the finished record when you review your changes.",
+						"unknown": "The record for your bounce domain could not be read."
+					}
+				},
+				"add": {
+					"title": "Add a sending IP",
+					"operation": "Check the address",
+					"address": "IP address",
+					"addressHelp": "A public address that is already assigned to this server.",
+					"check": "Check address",
+					"sends": "What should it send?",
+					"exists": "This address is already on the list.",
+					"refusal": {
+						"invalid-address": "Enter one IP address, such as 203.0.113.12.",
+						"not-public": "Other mail servers cannot reach this address. Enter the public one.",
+						"ipv6-off": "Sending over IPv6 is off. Set it up once, then you can add IPv6 addresses here."
+					},
+					"ipv6Link": "Set up IPv6",
+					"allClear": "DNS is ready for this address",
+					"someOpen": "You can add it now. The mail server uses it once its reverse DNS name is right.",
+					"natTitle": "Your server picks the outgoing address itself",
+					"natBody": "The mail server runs behind Docker's network, so all mail leaves from the server's main address. {ip} is only used if it is that main address, or if the mail server runs with host networking.",
+					"confirm": "Add to changes"
+				},
+				"review": {
+					"title": "Apply changes to sending IPs",
+					"stops": "Stops sending",
+					"sends": {
+						"transactional": "Sends transactional mail",
+						"campaign": "Sends campaigns",
+						"transactional-campaign": "Sends transactional mail and campaigns"
+					},
+					"spfOperation": "Check the SPF record",
+					"spfTitle": "Update your SPF record first",
+					"spfReplace": "Replace the SPF record at {domain} with this one, so receivers accept mail from every address.",
+					"spfCreate": "Add this TXT record at {domain}, so receivers accept mail from every address.",
+					"spfCopy": "Copy the SPF record",
+					"restart": "The mail server restarts to load the new addresses. Mail waits in the queue meanwhile. A new address starts sending once its DNS and blocklist checks pass.",
+					"byHand": "The desktop app cannot change server settings. Set these values on your server, or open this page in the browser.",
+					"apply": "Apply and restart mail server"
+				}
 			},
 			"signedWebhookCard": {
 				"copyWebhookUrl": "Copy webhook URL",
@@ -9783,6 +9915,41 @@
 						"title": "SES bounce & complaint feedback"
 					},
 					"title": "Delivery provider"
+				},
+				"ipPools": {
+					"pageTitle": "Sending IPs",
+					"title": "Sending IPs",
+					"lede": "The addresses your own mail server sends from. Keep campaigns on their own address, so a bad campaign does not hold up password resets.",
+					"add": "Add IP",
+					"recheck": "Check again",
+					"errorTitle": "Could not load your sending IPs",
+					"mapTitle": "Which mail leaves from where",
+					"mapSubtitle": "When several addresses can send the same mail, the mail server shares it between them.",
+					"addressesTitle": "Addresses",
+					"changes": "{count} change not applied | {count} changes not applied",
+					"changesHint": "Nothing changes until you review and apply.",
+					"review": "Review and apply",
+					"tooOld": "Your mail server is too old to report its pools. Update Owlat to manage them here.",
+					"platformAdminOnly": "Changes here restart the mail server, so only this server's platform admin can make them.",
+					"empty": {
+						"title": "No sending IPs yet",
+						"description": "Your own mail server has not reported any addresses. They show up here a few minutes after it starts. If you send through a provider, it uses its own addresses.",
+						"action": "Open delivery provider"
+					},
+					"settling": {
+						"waiting": {
+							"title": "Saved. The mail server is restarting.",
+							"body": "This page updates once it runs with the new addresses, usually within a minute."
+						},
+						"late": {
+							"title": "Saved, but the mail server has not reported back",
+							"body": "It should have started by now. Check that the mta container is running, then choose Check again."
+						},
+						"manual": {
+							"title": "Saved, but not in use yet",
+							"body": "Run owlat apply on the server."
+						}
+					}
 				},
 				"webhooks": {
 					"activeCount": "{count} active webhook | {count} active webhooks",
@@ -16750,6 +16917,7 @@
 				"controls": "Delivery controls",
 				"deliverability": "Deliverability",
 				"deliveryProvider": "Delivery provider",
+				"sendingIps": "Sending IPs",
 				"desktopUpdates": "Desktop app updates",
 				"dmarcReports": "DMARC reports",
 				"features": "Features",
