@@ -589,6 +589,146 @@ describe('what a purge takes with the mailbox: draft files', () => {
 	});
 });
 
+/**
+ * One share link of `mailboxId`. Its file's upload receipt names the share, or
+ * `resourceKey`; `null` stands for a file without a receipt.
+ */
+async function insertShare(
+	t: TestConvex<typeof schema>,
+	share: { mailboxId: Id<'mailboxes'>; userId: string; token: string; resourceKey?: string | null }
+) {
+	return await t.run(async (ctx) => {
+		const now = Date.now();
+		const storageId = await ctx.storage.store(new Blob([share.token]));
+		const shareId = await ctx.db.insert('mailAttachmentShares', {
+			mailboxId: share.mailboxId,
+			userId: share.userId,
+			storageId,
+			filename: 'plan.txt',
+			contentType: 'text/plain',
+			size: share.token.length,
+			token: share.token,
+			scope: 'anyone',
+			expiresAt: now + 14 * 24 * 60 * 60 * 1000,
+			scanVerdict: 'clean',
+			downloadCount: 0,
+			createdAt: now,
+			updatedAt: now,
+		});
+		if (share.resourceKey !== null) {
+			await ctx.db.insert('storageUploads', {
+				userId: share.userId,
+				organizationId: 'org-1',
+				status: 'bound',
+				storageId,
+				resourceKey: share.resourceKey ?? `mailAttachmentShares:${shareId}`,
+			});
+		}
+		return { shareId, storageId, token: share.token };
+	});
+}
+
+type ShareFixture = Awaited<ReturnType<typeof insertShare>>;
+
+/** What is left of a share: the row, the file, and what its public link answers. */
+async function shareState(t: TestConvex<typeof schema>, share: ShareFixture) {
+	const served = await t.mutation(internal.mail.attachmentShares.consumeShareToken, {
+		token: share.token,
+	});
+	return await t.run(async (ctx) => ({
+		row: (await ctx.db.get(share.shareId)) !== null,
+		file: (await ctx.db.system.get(share.storageId)) !== null,
+		served: served !== null,
+	}));
+}
+
+const GONE = { row: false, file: false, served: false };
+const KEPT = { row: true, file: true, served: true };
+
+describe('what a purge takes with the mailbox: share links', () => {
+	it('ends every link of a connected mailbox and deletes the files only they hold', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		const own = { mailboxId, userId: 'user-A' };
+		const link = await insertShare(t, { ...own, token: 'A'.repeat(32) });
+		const heldElsewhere = await insertShare(t, {
+			...own,
+			token: 'B'.repeat(32),
+			resourceKey: 'mailDrafts:another-draft',
+		});
+		const unowned = await insertShare(t, {
+			...own,
+			token: 'D'.repeat(32),
+			resourceKey: null,
+		});
+		const otherMailbox = await insertShare(t, {
+			mailboxId: bystander.mailboxId,
+			userId: 'user-B',
+			token: 'C'.repeat(32),
+		});
+		expect(await shareState(t, link)).toEqual(KEPT);
+
+		await drainPurge(t);
+
+		expect(await shareState(t, link)).toEqual(GONE);
+		expect(await shareState(t, heldElsewhere)).toEqual({ ...GONE, file: true });
+		expect(await shareState(t, unowned)).toEqual({ ...GONE, file: true });
+		expect(await shareState(t, otherMailbox)).toEqual(KEPT);
+		const receipts = await t.run(async (ctx) =>
+			(await ctx.db.query('storageUploads').collect()).map((row) => row.storageId)
+		);
+		expect(receipts).toEqual([heldElsewhere.storageId, otherMailbox.storageId]);
+	});
+
+	it('ends the links every member made from a team inbox', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		await t.run(async (ctx) => await ctx.db.patch(mailboxId, { scope: 'shared' }));
+		const links = [
+			await insertShare(t, { mailboxId, userId: 'user-A', token: 'A'.repeat(32) }),
+			await insertShare(t, { mailboxId, userId: 'user-B', token: 'B'.repeat(32) }),
+		];
+
+		vi.useFakeTimers();
+		try {
+			await t.mutation(api.mail.external.sharedInbox.purgeShared, { mailboxId });
+			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
+		} finally {
+			vi.useRealTimers();
+		}
+
+		for (const link of links) expect(await shareState(t, link)).toEqual(GONE);
+	});
+
+	it('ends more links than one step deletes', async () => {
+		const t = convexTest({ schema, modules, transactionLimits: { documentsWritten: 1000 } });
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		for (let i = 0; i < 450; i++) {
+			await insertShare(t, {
+				mailboxId,
+				userId: 'user-A',
+				token: String(i).padStart(32, '0'),
+			});
+		}
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			share: await ctx.db.query('mailAttachmentShares').first(),
+			receipt: await ctx.db.query('storageUploads').first(),
+		}));
+		expect(left).toEqual({ mailbox: null, share: null, receipt: null });
+	});
+});
+
 describe('what a purge takes with the mailbox: read on arrival', () => {
 	it('deletes every arrival table’s rows of the mailbox and no other mailbox’s', async () => {
 		const t = convexTest(schema, modules);

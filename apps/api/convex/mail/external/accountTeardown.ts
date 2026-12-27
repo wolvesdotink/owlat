@@ -29,6 +29,7 @@ import type { MutationCtx } from '../../_generated/server';
 import { internalMutation } from '../../lib/writeFence';
 import { internal } from '../../_generated/api';
 import { removeMessageAttachments } from '../attachmentIndex';
+import { releaseShareBytes } from '../attachmentShares';
 import { deleteMessageRowAndBlobs } from '../messagePurge';
 import { deleteArrivalMailboxPage } from '../arrival/mailboxRows';
 import { deleteMailboxUsage } from '../mailboxUsage';
@@ -179,9 +180,10 @@ export async function prepareAccountPurge(
 }
 
 /**
- * One purge step: delete up to PURGE_CHUNK messages (and their storage blobs),
- * re-scheduling itself while messages remain. Once messages are drained, delete
- * the remaining per-mailbox rows and the account/mailbox themselves.
+ * One purge step: end up to PURGE_CHUNK share links, or delete up to PURGE_CHUNK
+ * messages (each with their storage blobs), re-scheduling itself while either
+ * remain. Once both are drained, delete the remaining per-mailbox rows and the
+ * account/mailbox themselves.
  *
  * The last step also clears what would otherwise outlive the mailbox: the app
  * passwords that authenticate a mail client INTO it (a credential for a mailbox
@@ -194,6 +196,22 @@ export const _purgeChunk = internalMutation({
 		mailboxId: v.id('mailboxes'),
 	},
 	handler: async (ctx, args) => {
+		// Share links go first: anyone who holds one can fetch the file, and the
+		// rest of a large mailbox takes many steps. They get steps of their own,
+		// so that a page of links never adds to a page of messages.
+		const shares = await ctx.db
+			.query('mailAttachmentShares')
+			.withIndex('by_mailbox_user', (q) => q.eq('mailboxId', args.mailboxId))
+			.take(PURGE_CHUNK);
+		for (const share of shares) {
+			await releaseShareBytes(ctx, share, {});
+			await ctx.db.delete(share._id);
+		}
+		if (shares.length > 0) {
+			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
+			return;
+		}
+
 		const messages = await ctx.db
 			.query('mailMessages')
 			.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', args.mailboxId))
