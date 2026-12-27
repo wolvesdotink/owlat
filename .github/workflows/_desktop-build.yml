@@ -52,13 +52,25 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Linux system deps required by Tauri's webview + tray.
-      - name: Install Linux dependencies
+      # Linux system deps required by Tauri's webview + tray and the AppImage
+      # launch smoke (xvfb, dbus). Start in the background with stripped APT
+      # indexes so slow mirrors overlap with bun, Rust, and cache setup.
+      - name: Start installing Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
-            librsvg2-dev patchelf libssl-dev
+          (
+            set +e
+            update() {
+              sudo apt-get update -o Acquire::Languages=none \
+                -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+                -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+            }
+            { update || { sleep 5 && update; } || { sleep 10 && update; }; } &&
+              sudo apt-get install -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev libappindicator3-dev \
+                librsvg2-dev patchelf libssl-dev xvfb dbus
+            echo "$?" > "$RUNNER_TEMP/apt-status"
+          ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       # The ssh2 crate builds vendored OpenSSL/libssh2, which needs NASM on
       # Windows (Strawberry Perl is preinstalled on windows-latest). Mirrors the
@@ -251,6 +263,16 @@ jobs:
       - name: Build workspace libraries for the web bundle
         run: bunx turbo build --filter='@owlat/web^...'
 
+      - name: Finish installing Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          for _ in $(seq 280); do test -s "$RUNNER_TEMP/apt-status" && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test -s "$RUNNER_TEMP/apt-status" || { echo "::error::apt did not finish in 280s"; exit 1; }
+          exit "$(cat "$RUNNER_TEMP/apt-status")"
+
       - name: Build, sign & upload desktop app
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
@@ -280,7 +302,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get install -y xvfb dbus
           appimage="$(find apps/desktop/src-tauri/target/release/bundle/appimage \
             -maxdepth 1 -name '*.AppImage' -print -quit)"
           if [ -z "$appimage" ]; then
@@ -326,6 +347,12 @@ jobs:
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: |
+            package.json
+            scripts/json.ts
+            scripts/ci
+          sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
