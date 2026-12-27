@@ -6,7 +6,6 @@ import { api, internal } from '../_generated/api';
 import { createTestTransactionalEmail } from './factories';
 import { assertEditableForPublishableChange } from '../lib/publishableEmail';
 import type { Id, Doc } from '../_generated/dataModel';
-import type { OperationError } from '@owlat/shared/operationError';
 import type * as EmailScannerModule from '@owlat/email-scanner';
 
 const modules = import.meta.glob('../**/*.*s');
@@ -847,7 +846,8 @@ describe('Transactional email — assertEditableForPublishableChange guard', () 
 		} catch (error) {
 			refusal = error;
 		}
-		expect((refusal as ConvexError<OperationError>).data).toEqual({
+		expect(refusal).toBeInstanceOf(ConvexError);
+		expect((refusal as { data: unknown }).data).toEqual({
 			category: 'invalid_state',
 			message: 'Transactional email is published. Unpublish it before you change it.',
 			data: {
