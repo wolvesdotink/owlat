@@ -51,6 +51,7 @@ import {
 	mailThreadUploadKey,
 } from '../../storage/uploads';
 import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
+import { forgetCardDavAccount, purgeMailboxRecords } from './purgeRecords';
 
 /** Messages deleted per purge step; the step re-schedules itself while more remain. */
 const PURGE_CHUNK = 200;
@@ -180,9 +181,10 @@ export async function prepareAccountPurge(
 }
 
 /**
- * One purge step: end up to PURGE_CHUNK share links, or delete up to PURGE_CHUNK
- * messages (each with their storage blobs), re-scheduling itself while either
- * remain. Once both are drained, delete the remaining per-mailbox rows and the
+ * One purge step: end up to PURGE_CHUNK share links, or delete a transaction's
+ * worth of the mailbox's records (`purgeRecords.ts`), or up to PURGE_CHUNK
+ * messages (each with their storage blobs), re-scheduling itself while any
+ * remain. Once they are drained, delete the remaining per-mailbox rows and the
  * account/mailbox themselves.
  *
  * The last step also clears what would otherwise outlive the mailbox: the app
@@ -196,6 +198,8 @@ export const _purgeChunk = internalMutation({
 		mailboxId: v.id('mailboxes'),
 	},
 	handler: async (ctx, args) => {
+		await forgetCardDavAccount(ctx, args.mailboxId);
+
 		// Share links go first: anyone who holds one can fetch the file, and the
 		// rest of a large mailbox takes many steps. They get steps of their own,
 		// so that a page of links never adds to a page of messages.
@@ -208,6 +212,11 @@ export const _purgeChunk = internalMutation({
 			await ctx.db.delete(share._id);
 		}
 		if (shares.length > 0) {
+			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
+			return;
+		}
+
+		if (!(await purgeMailboxRecords(ctx, args.mailboxId))) {
 			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
 			return;
 		}

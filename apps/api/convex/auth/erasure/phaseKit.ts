@@ -25,6 +25,9 @@ export interface MemberPhaseContext {
 	cursor: string | undefined;
 }
 
+/** What deleting one mailbox's rows needs, for a member's erasure and for a mailbox purge. */
+export type MailboxPhaseContext = Pick<MemberPhaseContext, 'ctx' | 'budget'>;
+
 export interface MemberPhaseOutcome {
 	isDone: boolean;
 	/** Where to resume a paginated phase that is not done. */

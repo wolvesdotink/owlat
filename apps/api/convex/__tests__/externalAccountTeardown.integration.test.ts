@@ -729,6 +729,81 @@ describe('what a purge takes with the mailbox: share links', () => {
 	});
 });
 
+/** A CardDAV account and two address-book rows of `mailboxId`, one with a picture. */
+async function insertAddressBook(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+	return await t.run(async (ctx) => {
+		const now = Date.now();
+		const accountId = await ctx.db.insert('mailCardDavAccounts', {
+			mailboxId,
+			serverUrl: 'https://dav.example.com',
+			addressBookUrl: 'https://dav.example.com/books/me/',
+			username: 'me',
+			secretCiphertext: 'c2VhbGVk',
+			secretIv: 'aXY=',
+			secretAuthTag: 'dGFn',
+			secretEnvelopeVersion: 1,
+			status: 'ok',
+			nextSyncAt: now,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const photoStorageId = await ctx.storage.store(new Blob(['photo']));
+		const contact = { mailboxId, useCount: 1, lastUsedAt: now, createdAt: now };
+		await ctx.db.insert('mailContacts', { ...contact, email: 'ada@example.com', photoStorageId });
+		const lostPhotoId = await ctx.storage.store(new Blob(['lost']));
+		await ctx.db.insert('mailContacts', {
+			...contact,
+			email: 'grace@example.com',
+			photoStorageId: lostPhotoId,
+		});
+		await ctx.storage.delete(lostPhotoId);
+		return { accountId, photoStorageId };
+	});
+}
+
+describe('what a purge takes with the mailbox: address book', () => {
+	it('deletes the CardDAV account in its first step, then the contacts and their pictures', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, externalAccountId, messageId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		const own = await insertAddressBook(t, mailboxId);
+		const other = await insertAddressBook(t, bystander.mailboxId);
+
+		vi.useFakeTimers();
+		try {
+			await t.mutation(internal.mail.external.accountTeardown._purgeChunk, {
+				accountId: externalAccountId,
+				mailboxId,
+			});
+			const afterOneStep = await t.run(async (ctx) => ({
+				account: await ctx.db.get(own.accountId),
+				isMailLeft: (await ctx.db.get(messageId)) !== null,
+			}));
+			expect(afterOneStep).toEqual({ account: null, isMailLeft: true });
+			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
+		} finally {
+			vi.useRealTimers();
+		}
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			accounts: (await ctx.db.query('mailCardDavAccounts').collect()).map((row) => row._id),
+			contactsOf: (await ctx.db.query('mailContacts').collect()).map((row) => row.mailboxId),
+			photo: await ctx.db.system.get(own.photoStorageId),
+			isOtherPhotoLeft: (await ctx.db.system.get(other.photoStorageId)) !== null,
+		}));
+		expect(left).toEqual({
+			mailbox: null,
+			accounts: [other.accountId],
+			contactsOf: [bystander.mailboxId, bystander.mailboxId],
+			photo: null,
+			isOtherPhotoLeft: true,
+		});
+	});
+});
+
 describe('what a purge takes with the mailbox: read on arrival', () => {
 	it('deletes every arrival table’s rows of the mailbox and no other mailbox’s', async () => {
 		const t = convexTest(schema, modules);

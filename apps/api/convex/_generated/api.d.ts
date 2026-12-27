@@ -1503,6 +1503,7 @@ import type * as mail_external_oauthConnect from "../mail/external/oauthConnect.
 import type * as mail_external_oauthState from "../mail/external/oauthState.js";
 import type * as mail_external_oauthTokenShared from "../mail/external/oauthTokenShared.js";
 import type * as mail_external_personalAccount from "../mail/external/personalAccount.js";
+import type * as mail_external_purgeRecords from "../mail/external/purgeRecords.js";
 import type * as mail_external_rawUploadHttp from "../mail/external/rawUploadHttp.js";
 import type * as mail_external_remoteAccount from "../mail/external/remoteAccount.js";
 import type * as mail_external_remoteAppend from "../mail/external/remoteAppend.js";
@@ -3812,6 +3813,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/external/oauthState": typeof mail_external_oauthState;
 	"mail/external/oauthTokenShared": typeof mail_external_oauthTokenShared;
 	"mail/external/personalAccount": typeof mail_external_personalAccount;
+	"mail/external/purgeRecords": typeof mail_external_purgeRecords;
 	"mail/external/rawUploadHttp": typeof mail_external_rawUploadHttp;
 	"mail/external/remoteAccount": typeof mail_external_remoteAccount;
 	"mail/external/remoteAppend": typeof mail_external_remoteAppend;

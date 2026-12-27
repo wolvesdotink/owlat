@@ -34,18 +34,13 @@ import { internal } from '../../_generated/api';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { isTransactionLimitError } from '../../lib/convexLimitErrors';
 import { logError } from '../../lib/runtimeLog';
-import { ErasureBudget } from './budget';
+import {
+	ERASURE_BYTES_PER_TRANSACTION,
+	ERASURE_ROWS_PER_TRANSACTION,
+	ErasureBudget,
+} from './budget';
 import { advanceErasure, finishErasure, FIRST_ERASURE_PHASE } from './phases';
 
-/** Rows one erasure transaction may read and write. */
-export const ERASURE_ROWS_PER_TRANSACTION = 400;
-/**
- * Document bytes one erasure transaction may read, counted before each read
- * at the maximum document size (see `budget.ts`). A quarter of the 16 MiB
- * platform ceiling: the rest covers reads the budget does not see (the job
- * and contact rows, counters) and deployments on the older 8 MiB ceiling.
- */
-export const ERASURE_BYTES_PER_TRANSACTION = 4 * 1024 * 1024;
 /** Ticks one `drive` invocation chains before it reschedules itself. */
 const TICKS_PER_DRIVE = 20;
 /** Backoff before retry N (1-based) of a failed transaction. */

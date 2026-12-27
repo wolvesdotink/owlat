@@ -544,6 +544,66 @@ describe('CardDAV address-book sync', () => {
 		expect((await accountOf(t, mailboxId))!.syncToken).toBe(`tok-${server.version}`);
 	});
 
+	it('writes nothing for a mailbox that is gone, whether the sync runs already or is due', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, mailboxId);
+		putCard('linus', ['FN:Linus', 'EMAIL:linus@example.org']);
+		const held = holdNextMultiget();
+		const running = sync(t, mailboxId);
+		await held.reached;
+		await t.run(async (ctx) => await ctx.db.delete(mailboxId));
+
+		held.release();
+		await running;
+		expect([...(await contactsOf(t, mailboxId)).keys()]).toEqual(['ada@example.com']);
+
+		// Past the stalled run's claim, a scheduled sync asks the server nothing.
+		vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+		const requestsBefore = server.requests.length;
+		await sync(t, mailboxId);
+		expect(server.requests.length).toBe(requestsBefore);
+	});
+
+	it('deletes the account and the address book of a mailbox that is gone instead of syncing', async () => {
+		const t = convexTest(schema, modules);
+		const gone = await seedMailbox(t, { userId: 'owner-user' });
+		const live = await seedMailbox(t, { userId: 'owner-user', address: 'live@example.com' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, gone);
+		await connect(t, live);
+		const photoId = await t.run(async (ctx) => {
+			const photoStorageId = await ctx.storage.store(new Blob(['photo']));
+			// More rows than one step deletes, not all of them from the book.
+			for (let i = 0; i < 450; i++) {
+				await ctx.db.insert('mailContacts', {
+					mailboxId: gone,
+					email: `person-${i}@example.com`,
+					useCount: 1,
+					lastUsedAt: 1,
+					...(i === 0 ? { photoStorageId } : {}),
+					createdAt: 1,
+				});
+			}
+			await ctx.db.delete(gone);
+			return photoStorageId;
+		});
+		vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+		server.requests.length = 0;
+
+		await t.mutation(internal.mail.contactsCardDav._scheduleDueSyncs, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await accountOf(t, gone)).toBeNull();
+		expect((await contactsOf(t, gone)).size).toBe(0);
+		expect(await t.run(async (ctx) => await ctx.db.system.get(photoId))).toBeNull();
+		expect(await accountOf(t, live)).toMatchObject({ status: 'ok' });
+		expect([...(await contactsOf(t, live)).keys()]).toEqual(['ada@example.com']);
+		// Only the live mailbox's book was asked for its changes.
+		expect(server.requests.map((request) => request.method)).toEqual(['REPORT']);
+	});
+
 	it('takes a large removal out in bounded transactions', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });

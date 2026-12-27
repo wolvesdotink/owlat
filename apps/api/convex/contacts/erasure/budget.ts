@@ -20,6 +20,16 @@
 
 import { getConvexSize, type Value } from 'convex/values';
 
+/** Rows one erasure transaction may read and write. */
+export const ERASURE_ROWS_PER_TRANSACTION = 400;
+/**
+ * Document bytes one erasure transaction may read, counted before each read
+ * at the maximum document size. A quarter of the 16 MiB platform ceiling: the
+ * rest covers reads the budget does not see (the job and contact rows,
+ * counters) and deployments on the older 8 MiB ceiling.
+ */
+export const ERASURE_BYTES_PER_TRANSACTION = 4 * 1024 * 1024;
+
 /** Largest read a phase makes in one go. */
 export const ERASURE_READ_CHUNK = 32;
 
@@ -40,6 +50,11 @@ export class ErasureBudget {
 		private readonly maxRows: number,
 		private readonly maxBytes: number
 	) {}
+
+	/** What one erasure transaction may spend. */
+	static perTransaction(): ErasureBudget {
+		return new ErasureBudget(ERASURE_ROWS_PER_TRANSACTION, ERASURE_BYTES_PER_TRANSACTION);
+	}
 
 	/** No limit — the whole erasure in the caller's one transaction. */
 	static unlimited(): ErasureBudget {
