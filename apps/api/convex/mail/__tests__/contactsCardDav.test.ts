@@ -604,6 +604,54 @@ describe('CardDAV address-book sync', () => {
 		expect(server.requests.map((request) => request.method)).toEqual(['REPORT']);
 	});
 
+	it('ends the account of a hidden mailbox, keeps its contacts and leaves a suspended one alone', async () => {
+		const t = convexTest(schema, modules);
+		const hidden = await seedMailbox(t, { userId: 'owner-user' });
+		const suspended = await seedMailbox(t, {
+			userId: 'owner-user',
+			address: 'on-hold@example.com',
+		});
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, hidden);
+		await connect(t, suspended);
+		await t.run(async (ctx) => {
+			// As it was left by a disconnect that did not end the account.
+			await ctx.db.patch(hidden, { status: 'deleted' });
+			await ctx.db.patch(suspended, { status: 'suspended' });
+		});
+
+		// A sync that was already scheduled asks the server nothing.
+		server.requests.length = 0;
+		await sync(t, hidden);
+		expect(server.requests).toEqual([]);
+
+		vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+		await t.mutation(internal.mail.contactsCardDav._scheduleDueSyncs, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await accountOf(t, hidden)).toBeNull();
+		const kept = await contactsOf(t, hidden);
+		expect([...kept.keys()]).toEqual(['ada@example.com']);
+		expect(kept.get('ada@example.com')?.cardDavSource).toBeUndefined();
+		expect(await accountOf(t, suspended)).toMatchObject({ status: 'ok' });
+	});
+
+	it('writes nothing when the mailbox is disconnected while a sync runs', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, mailboxId);
+		putCard('linus', ['FN:Linus', 'EMAIL:linus@example.org']);
+		const held = holdNextMultiget();
+		const running = sync(t, mailboxId);
+		await held.reached;
+		await t.run(async (ctx) => await ctx.db.patch(mailboxId, { status: 'deleted' }));
+
+		held.release();
+		await running;
+		expect([...(await contactsOf(t, mailboxId)).keys()]).toEqual(['ada@example.com']);
+	});
+
 	it('takes a large removal out in bounded transactions', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });

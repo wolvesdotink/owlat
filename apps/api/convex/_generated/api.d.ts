@@ -1431,6 +1431,7 @@ import type * as mail_contacts from "../mail/contacts.js";
 import type * as mail_contactsCardDav from "../mail/contactsCardDav.js";
 import type * as mail_contactsCardDavActions from "../mail/contactsCardDavActions.js";
 import type * as mail_contactsCardDavProtocol from "../mail/contactsCardDavProtocol.js";
+import type * as mail_contactsCardDavTeardown from "../mail/contactsCardDavTeardown.js";
 import type * as mail_contactsCardDavTransport from "../mail/contactsCardDavTransport.js";
 import type * as mail_contactsMerge from "../mail/contactsMerge.js";
 import type * as mail_contactsPhotos from "../mail/contactsPhotos.js";
@@ -3742,6 +3743,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/contactsCardDav": typeof mail_contactsCardDav;
 	"mail/contactsCardDavActions": typeof mail_contactsCardDavActions;
 	"mail/contactsCardDavProtocol": typeof mail_contactsCardDavProtocol;
+	"mail/contactsCardDavTeardown": typeof mail_contactsCardDavTeardown;
 	"mail/contactsCardDavTransport": typeof mail_contactsCardDavTransport;
 	"mail/contactsMerge": typeof mail_contactsMerge;
 	"mail/contactsPhotos": typeof mail_contactsPhotos;

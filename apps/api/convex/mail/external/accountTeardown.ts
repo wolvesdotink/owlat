@@ -12,7 +12,9 @@
  *   - the stored password is GONE. A member who disconnects their mailbox means
  *     "forget my password", not "keep it encrypted at rest indefinitely" — only
  *     a full purge used to remove it. The sealed envelope is dropped from the
- *     row, which is why those four fields are optional in the schema.
+ *     row, which is why those four fields are optional in the schema. The same
+ *     goes for a CardDAV address book connected to the mailbox, unless the
+ *     mailbox stays in use (a move): its account goes, its contacts stay.
  *   - an in-flight migration is cancelled. The worker stops at a disconnected
  *     account (`listConnectableAccounts` excludes it), so a migration left
  *     `importing` would report a running import forever — and it would come
@@ -50,7 +52,8 @@ import {
 	mailThreadUploadKey,
 } from '../../storage/uploads';
 import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
-import { forgetCardDavAccount, purgeMailboxRecords } from './purgeRecords';
+import { endCardDavAccount } from '../contactsCardDavTeardown';
+import { purgeMailboxRecords } from './purgeRecords';
 
 /** Messages deleted per purge step; the step re-schedules itself while more remain. */
 const PURGE_CHUNK = 200;
@@ -120,6 +123,8 @@ export async function stopExternalAccountSync(
 		await ctx.db.patch(account.mailboxId, { status: 'deleted', updatedAt: now });
 		// And stop the thread brief's backfill: nothing more is spent on it.
 		await deleteBackfill(ctx, account.mailboxId);
+		// The address book's server password goes like the mail password above.
+		await endCardDavAccount(ctx, account.mailboxId);
 	}
 	await ctx.db.insert('mailAuditLog', {
 		mailboxId: account.mailboxId,
@@ -195,8 +200,6 @@ export const _purgeChunk = internalMutation({
 		mailboxId: v.id('mailboxes'),
 	},
 	handler: async (ctx, args) => {
-		await forgetCardDavAccount(ctx, args.mailboxId);
-
 		// Share links go first: anyone who holds one can fetch the file, and the
 		// rest of a large mailbox takes many steps. They get steps of their own,
 		// so that a page of links never adds to a page of messages.

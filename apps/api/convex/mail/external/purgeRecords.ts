@@ -29,21 +29,6 @@ import { deleteAliasRow } from '../aliases';
 import { mailboxJobRanges, mailboxRecordRanges } from '../mailboxRecordRows';
 import { deleteSavedReplyWithFiles } from '../savedReplyAttachments';
 
-/**
- * Forget the mailbox's CardDAV account with its sealed password. No sync
- * starts without it, and a running one finds it gone and writes nothing.
- */
-export async function forgetCardDavAccount(
-	ctx: MutationCtx,
-	mailboxId: Id<'mailboxes'>
-): Promise<void> {
-	const accounts = await ctx.db
-		.query('mailCardDavAccounts')
-		.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailboxId))
-		.collect(); // bounded: a mailbox connects one book
-	for (const account of accounts) await ctx.db.delete(account._id);
-}
-
 /** Aliases, each also taken out of the MTA's routing cache. */
 function purgeAliases(
 	{ ctx, budget }: MailboxPhaseContext,

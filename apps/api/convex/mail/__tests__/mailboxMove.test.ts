@@ -483,6 +483,39 @@ describe('cancel — clean rollback before archive', () => {
 		});
 	});
 
+	it('forgets the address book password of the hosted mailbox, and only that one', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		const { mailboxId } = await connectMailbox(t);
+		const { moveId } = await t.mutation(api.mail.mailboxMove.start, {});
+		sessionMocks.role = 'admin';
+		const { hostedMailboxId } = await t.mutation(api.mail.mailboxMove.provisionHosted, { moveId });
+		sessionMocks.role = 'editor';
+		await t.run(async (ctx) => {
+			for (const owner of [mailboxId, hostedMailboxId]) {
+				await ctx.db.insert('mailCardDavAccounts', {
+					mailboxId: owner,
+					serverUrl: 'https://dav.example.com',
+					addressBookUrl: 'https://dav.example.com/books/me/',
+					username: 'me',
+					secretCiphertext: 'c2VhbGVk',
+					secretIv: 'aXY=',
+					secretAuthTag: 'dGFn',
+					secretEnvelopeVersion: 1,
+					status: 'ok',
+					nextSyncAt: Date.now(),
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+				});
+			}
+		});
+
+		await t.mutation(api.mail.mailboxMove.cancel, {});
+
+		const left = await t.run((ctx) => ctx.db.query('mailCardDavAccounts').collect());
+		expect(left.map((row) => row.mailboxId)).toEqual([mailboxId]);
+	});
+
 	it('refuses to cancel an already-archived move', async () => {
 		const t = convexTest(schema, modules);
 		await enableExternal(t);

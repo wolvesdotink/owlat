@@ -764,27 +764,136 @@ async function insertAddressBook(t: TestConvex<typeof schema>, mailboxId: Id<'ma
 	});
 }
 
-describe('what a purge takes with the mailbox: address book', () => {
-	it('deletes the CardDAV account in its first step, then the contacts and their pictures', async () => {
+describe('what a disconnected mailbox forgets', () => {
+	/** The CardDAV accounts left, and the contacts of `mailboxId`: how many are linked, how many have their picture. */
+	async function bookState(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+		return await t.run(async (ctx) => {
+			const rows = await ctx.db
+				.query('mailContacts')
+				.withIndex('by_mailbox_and_email', (q) => q.eq('mailboxId', mailboxId))
+				.collect();
+			const blobs = await Promise.all(
+				rows.map((row) => (row.photoStorageId ? ctx.storage.get(row.photoStorageId) : null))
+			);
+			return {
+				accounts: (await ctx.db.query('mailCardDavAccounts').collect()).map((row) => row._id),
+				contacts: rows.map((row) => row.email),
+				linked: rows.filter((row) => row.cardDavSource).length,
+				pictures: blobs.filter((blob) => blob !== null).length,
+			};
+		});
+	}
+
+	/** An address book whose contacts the account's sync inserted. */
+	async function insertSyncedBook(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+		const book = await insertAddressBook(t, mailboxId);
+		await t.run(async (ctx) => {
+			for (const row of await ctx.db
+				.query('mailContacts')
+				.withIndex('by_mailbox_and_email', (q) => q.eq('mailboxId', mailboxId))
+				.collect()) {
+				await ctx.db.patch(row._id, {
+					useCount: 0,
+					cardDavSource: {
+						accountId: book.accountId,
+						href: `/books/me/${row.email}.vcf`,
+						etag: 'e1',
+						isRowCreatedBySync: true,
+					},
+				});
+			}
+		});
+		return book;
+	}
+
+	const CONTACTS = ['ada@example.com', 'grace@example.com'];
+
+	async function settle(t: TestConvex<typeof schema>, act: () => Promise<unknown>) {
+		vi.useFakeTimers();
+		try {
+			await act();
+			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
+		} finally {
+			vi.useRealTimers();
+		}
+	}
+
+	it('the member’s disconnect ends the CardDAV account and keeps the contacts', async () => {
 		const t = convexTest(schema, modules);
 		await enableExternal(t);
 		setSession('user-A', 'owner');
-		const { mailboxId, externalAccountId, messageId } = await connectWithMail(t);
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		await insertSyncedBook(t, mailboxId);
+		const other = await insertSyncedBook(t, bystander.mailboxId);
+
+		await settle(t, () => t.mutation(api.mail.external.accounts.disconnect, {}));
+
+		expect(await bookState(t, mailboxId)).toEqual({
+			accounts: [other.accountId],
+			contacts: CONTACTS,
+			linked: 0,
+			pictures: 1,
+		});
+		expect((await bookState(t, bystander.mailboxId)).linked).toBe(2);
+	});
+
+	it('an admin’s removal does so too, for a connected and a hosted mailbox', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const connected = await connectWithMail(t);
+		await t.run(async (ctx) => await ctx.db.patch(connected.mailboxId, { scope: 'shared' }));
+		const hosted = await bystanderMailbox(t);
+		for (const { mailboxId } of [connected, hosted]) {
+			await insertSyncedBook(t, mailboxId);
+			await settle(t, () => t.mutation(api.mail.mailbox.identity.remove, { mailboxId }));
+			expect(await bookState(t, mailboxId)).toEqual({
+				accounts: [],
+				contacts: CONTACTS,
+				linked: 0,
+				pictures: 1,
+			});
+		}
+	});
+
+	it('a completed move, whose mailbox stays readable, keeps the CardDAV account', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, externalAccountId } = await connectWithMail(t);
+		const book = await insertSyncedBook(t, mailboxId);
+		await t.run(async (ctx) => {
+			const account = (await ctx.db.get(externalAccountId))!;
+			await stopExternalAccountSync(ctx, account, { now: Date.now(), reason: 'move' });
+		});
+		expect(await bookState(t, mailboxId)).toEqual({
+			accounts: [book.accountId],
+			contacts: CONTACTS,
+			linked: 2,
+			pictures: 1,
+		});
+	});
+});
+
+describe('what a purge takes with the mailbox: address book', () => {
+	it('deletes the CardDAV account before anything else, then the contacts and their pictures', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, messageId } = await connectWithMail(t);
 		const bystander = await bystanderMailbox(t);
 		const own = await insertAddressBook(t, mailboxId);
 		const other = await insertAddressBook(t, bystander.mailboxId);
 
 		vi.useFakeTimers();
 		try {
-			await t.mutation(internal.mail.external.accountTeardown._purgeChunk, {
-				accountId: externalAccountId,
-				mailboxId,
-			});
-			const afterOneStep = await t.run(async (ctx) => ({
+			await t.mutation(api.mail.external.accounts.purge, {});
+			const atOnce = await t.run(async (ctx) => ({
 				account: await ctx.db.get(own.accountId),
 				isMailLeft: (await ctx.db.get(messageId)) !== null,
 			}));
-			expect(afterOneStep).toEqual({ account: null, isMailLeft: true });
+			expect(atOnce).toEqual({ account: null, isMailLeft: true });
 			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
 		} finally {
 			vi.useRealTimers();

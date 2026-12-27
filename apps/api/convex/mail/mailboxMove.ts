@@ -39,6 +39,7 @@ import { getBetterAuthSessionWithRole, hasPermission } from '../lib/sessionOrgan
 import { assertFeatureEnabled } from '../lib/featureFlags';
 import { externalMailMutation, externalMailAdminMutation } from './external/externalFeature';
 import { provisionMailbox } from './mailbox/identity';
+import { endCardDavAccount } from './contactsCardDavTeardown';
 import { stopExternalAccountSync } from './external/accountTeardown';
 import { getOptional } from '../lib/env';
 import { getOrThrow, throwForbidden, throwInvalidState, throwNotFound } from '../_utils/errors';
@@ -399,6 +400,7 @@ export const cancel = externalMailMutation({
 					);
 				}
 				await ctx.db.patch(move.hostedMailboxId, { status: 'deleted', updatedAt: now });
+				await endCardDavAccount(ctx, move.hostedMailboxId);
 				await ctx.scheduler.runAfter(0, internal.mail.mailboxActions.removeFromCache, {
 					address: hosted.address,
 				});
