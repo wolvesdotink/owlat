@@ -98,10 +98,9 @@ describe('_server-build.yml reads the manifest', () => {
 	});
 
 	it('drives both matrices from it', () => {
-		const matrices = workflow.match(
-			/^\s+image: \$\{\{ fromJSON\(needs\.resolve\.outputs\.images\) \}\}$/gm
-		);
-		expect(matrices).toHaveLength(2);
+		expect(workflow).toContain('group: ${{ fromJSON(needs.resolve.outputs.groups) }}');
+		expect(workflow).toContain('image: ${{ fromJSON(needs.resolve.outputs.images) }}');
+		expect(workflow).toContain('bun scripts/ci/release-bake.ts groups docker/images.json');
 		// The old shape: a name list plus an include table of dockerfiles.
 		expect(workflow).not.toMatch(/^\s+name: \[/m);
 		expect(workflow).not.toMatch(/^\s+dockerfile:/m);
@@ -123,11 +122,14 @@ describe('_server-build.yml reads the manifest', () => {
 		expect(lists).toEqual([]);
 	});
 
-	it('labels each image with its manifest title and description in both metadata steps', () => {
-		const title = 'org.opencontainers.image.title=${{ matrix.image.title }}';
-		const description = 'org.opencontainers.image.description=${{ matrix.image.description }}';
-		expect(workflow.split(title)).toHaveLength(3);
-		expect(workflow.split(description)).toHaveLength(3);
+	it('labels each image with its manifest title and description in bake and metadata steps', () => {
+		expect(workflow).toContain('org.opencontainers.image.title=${{ matrix.image.title }}');
+		expect(workflow).toContain(
+			'org.opencontainers.image.description=${{ matrix.image.description }}'
+		);
+		const bakeHelper = read('scripts/ci/release-bake.ts');
+		expect(bakeHelper).toContain("'org.opencontainers.image.title': image.title");
+		expect(bakeHelper).toContain("'org.opencontainers.image.description': image.description");
 	});
 });
 
