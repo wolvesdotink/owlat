@@ -1,14 +1,18 @@
 /**
  * A transport that is registered but not connected offers its setup where the
- * operator is choosing it: the `.env` lines and `owlat` commands for what it
- * needs, a poll while waiting, and "Connected" — plus a usable checkbox — once
+ * operator is choosing it: a form for what it needs, the `.env` lines and
+ * `owlat` commands behind it, a poll while waiting, and "Connected" — plus a usable checkbox — once
  * the server reports it ready.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { config, mount } from '@vue/test-utils';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import ProviderRouteProviderList from '../ProviderRouteProviderList.vue';
-import EnvSetupSteps from '../EnvSetupSteps.vue';
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
+import UiInput from '@owlat/ui/components/ui/Input.vue';
+
+// The page loads it lazily; here it is there at once.
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/components/delivery/EnvSetupSteps.vue'));
 
 Object.assign(globalThis, {
 	useI18n: i18nStubs.useI18n,
@@ -41,7 +45,7 @@ function mountList(available: Set<string>) {
 			providerAvailable: (kind: string) => available.has(kind),
 			setupVariables: (kind: string) => REQUIRED[kind] ?? [],
 		},
-		global: { stubs, components: { DeliveryEnvSetupSteps: EnvSetupSteps } },
+		global: { stubs, components: { UiDisclosure, UiInput } },
 	});
 }
 
@@ -57,6 +61,7 @@ describe('ProviderRouteProviderList setup', () => {
 	it('shows the exact lines for that transport when opened', async () => {
 		const wrapper = mountList(new Set(['mta']));
 		await wrapper.find('[data-testid="route-provider-setup-ses"]').trigger('click');
+		await wrapper.find('[data-testid="env-setup-env-toggle"] button').trigger('click');
 		expect(wrapper.find('[data-testid="env-setup-env"]').text()).toBe(
 			'AWS_SES_REGION=\nAWS_SES_ACCESS_KEY_ID=\nAWS_SES_SECRET_ACCESS_KEY='
 		);
@@ -65,6 +70,7 @@ describe('ProviderRouteProviderList setup', () => {
 	it('passes the poll up so the page can re-read the catalog', async () => {
 		const wrapper = mountList(new Set(['mta']));
 		await wrapper.find('[data-testid="route-provider-setup-ses"]').trigger('click');
+		await wrapper.find('[data-testid="env-setup-env-toggle"] button').trigger('click');
 		await wrapper.find('[data-testid="env-setup-check-now"]').trigger('click');
 		expect(wrapper.emitted('refresh')).toHaveLength(1);
 	});

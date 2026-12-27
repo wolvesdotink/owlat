@@ -11,7 +11,7 @@ import { fallbackDomains, type FlowStream, type SendingFlow } from '~/lib/sendin
 import { useLocalized } from '~/composables/useLocalized';
 import { COMPOSED_SEND_PROVIDER_CATALOG_ENTRIES } from '~/utils/composedSendProviderCatalog';
 import { PROVIDER_ROUTE_MESSAGE_TYPES } from '~/utils/providerRouteOptions';
-import DeliveryEnvSetupSteps from './EnvSetupSteps.vue';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { CircleCheckIcon, CircleWarningIcon } from '@coolicons/vue';
 
 const props = defineProps<{ flow: SendingFlow }>();
@@ -109,20 +109,14 @@ const listDomains = (relay: SendingFlow['relays'][number]) =>
 // ── Connecting another provider ─────────────────────────────────────
 const isConnecting = ref(false);
 const connectKind = ref('');
-/** Also the one just connected, so the steps can say that it worked. */
-const connectable = computed(() =>
-	COMPOSED_SEND_PROVIDER_CATALOG_ENTRIES.filter(
-		({ kind }) =>
-			!isOwnSendProviderKind(kind) &&
-			(kind === connectKind.value ||
-				!props.flow.candidates.some((candidate) => candidate.kind === kind))
-	)
+/** Connected ones too: this is also where their credentials are replaced. */
+const connectable = COMPOSED_SEND_PROVIDER_CATALOG_ENTRIES.filter(
+	({ kind }) => !isOwnSendProviderKind(kind)
 );
+const isKindConnected = (kind: string) =>
+	props.flow.candidates.some((candidate) => candidate.kind === kind);
 const connectVariables = computed(
-	() => connectable.value.find(({ kind }) => kind === connectKind.value)?.requiredEnvVars ?? []
-);
-const isConnected = computed(() =>
-	props.flow.candidates.some(({ kind }) => kind === connectKind.value)
+	() => connectable.find(({ kind }) => kind === connectKind.value)?.requiredEnvVars ?? []
 );
 </script>
 
@@ -277,14 +271,23 @@ const isConnected = computed(() =>
 							{{ t('components.delivery.fallbackProvider.connect.placeholder') }}
 						</option>
 						<option v-for="entry in connectable" :key="entry.kind" :value="entry.kind">
-							{{ entry.label }}
+							{{
+								isKindConnected(entry.kind)
+									? t('components.delivery.fallbackProvider.connect.connectedOption', {
+											provider: entry.label,
+										})
+									: entry.label
+							}}
 						</option>
 					</select>
 				</div>
 				<DeliveryEnvSetupSteps
 					v-if="connectKind"
+					:key="connectKind"
+					:kind="connectKind"
 					:variables="connectVariables"
-					:connected="isConnected"
+					:connected="isKindConnected(connectKind)"
+					replaceable
 					@refresh="emit('refresh')"
 				/>
 			</div>

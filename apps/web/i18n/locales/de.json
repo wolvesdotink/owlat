@@ -2603,7 +2603,7 @@
 					"mailchimpApiKey": "Mailchimp-API-Schlüssel",
 					"mailchimpApiKeyHint": "Deinen API-Schlüssel findest du in Mailchimp: Account {chevron} Extras {chevron} API keys",
 					"mailchimpApiKeyPlaceholder": "abc123def456-us21",
-					"mandrillBody": "Importiert die Rejection-Blacklist aus dem Mandrill-Konto, das im {apiKeyVar} dieser Installation konfiguriert ist — derselbe Schlüssel, den der Mandrill-Versandtransport verwendet. Hard Bounces, Soft Bounces und Spam-Beschwerden werden deiner Unterdrückungsliste hinzugefügt, {unsubEntry}-Einträge werden als Opt-outs erfasst, und Einträge, die dein Konto statt eines Empfängers beschreiben, werden ignoriert.",
+					"mandrillBody": "Importiert die Rejection-Blacklist aus dem Mandrill-Konto, {accountLink}. Hard Bounces, Soft Bounces und Spam-Beschwerden werden deiner Unterdrückungsliste hinzugefügt, {unsubEntry}-Einträge werden als Opt-outs erfasst, und Einträge, die dein Konto statt eines Empfängers beschreiben, werden ignoriert.",
 					"mandrillNote": "Es werden keine Kontakte importiert. Übernommene Unterdrückungen laufen nicht ab — entferne eine Adresse aus der Unterdrückungsliste, um sie wieder anzuschreiben.",
 					"restrictedKeyBody": "Erstelle aus Sicherheitsgründen einen eingeschränkten API-Schlüssel mit ausschließlich der Berechtigung \"Customers: Read\".",
 					"restrictedKeyTitle": "Verwende einen eingeschränkten Schlüssel",
@@ -2613,7 +2613,8 @@
 					"stripeSecretKeyPlaceholder": "sk_live_...",
 					"updateExisting": "Vorhandene aktualisieren",
 					"showKey": "Schlüssel anzeigen",
-					"hideKey": "Schlüssel verbergen"
+					"hideKey": "Schlüssel verbergen",
+					"mandrillAccountLink": "das zum Senden verbunden ist"
 				},
 				"errors": {
 					"audienceListIdRequired": "Audience-List-ID ist erforderlich",
@@ -3503,7 +3504,13 @@
 				"copyEnv": ".env-Zeilen kopieren",
 				"envTitle": "Füge diese Zeilen in die .env-Datei auf deinem Server ein und führe dann owlat apply aus",
 				"guideLink": "Leitfaden zu Umgebungsvariablen",
-				"waiting": "Warten, bis der Server die neuen Werte sieht. Das aktualisiert sich nach owlat apply von selbst."
+				"waiting": "Warten, bis der Server die neuen Werte sieht. Das aktualisiert sich nach owlat apply von selbst.",
+				"save": "Speichern",
+				"replace": "Neuen Wert eingeben",
+				"remove": "Entfernen",
+				"set": "Gesetzt",
+				"required": "Gib einen Wert ein.",
+				"envInstead": "Stattdessen in der .env-Datei setzen"
 			},
 			"independenceTrendChart": {
 				"day": "Tag",
@@ -3748,7 +3755,7 @@
 				"eventsGeneric": "Aktiviere die Ereignisse für Zustellung, Unzustellbarkeit, Beschwerde, Abmeldung und Abweisung, die {provider} anbietet. Owlat erfasst die, die es versteht — und unterdrückt die Adressen hinter Unzustellbarkeiten und Beschwerden —, den Rest ignoriert es.",
 				"keyIssuanceGeneric": "{provider} stellt diesen Schlüssel aus, wenn der Webhook erstellt wird",
 				"keyMissing": "fehlt",
-				"keyNote": "{issuance} — kopiere ihn in deine .env und führe owlat apply aus. Solange er nicht gesetzt ist, weist Owlat jede eingehende Sendung zurück, statt einer unsignierten zu vertrauen.",
+				"keyNote": "{issuance}. Speichere ihn hier. Solange er nicht gesetzt ist, weist Owlat jede eingehende Sendung zurück, statt einer unsignierten zu vertrauen.",
 				"keyPresent": "vorhanden",
 				"lastEvent": "Letztes Ereignis empfangen: {at}",
 				"mandrill": {
@@ -3952,7 +3959,8 @@
 				"addRow": "IP hinzufügen",
 				"removeRow": "Zeile {index} entfernen",
 				"invalidIp": "Gib eine reine IPv4- oder IPv6-Adresse ein.",
-				"invalidHostname": "Gib einen vollständigen Hostnamen ein, etwa mail2.example.com."
+				"invalidHostname": "Gib einen vollständigen Hostnamen ein, etwa mail2.example.com.",
+				"clearSaved": "Gespeicherte Namen entfernen"
 			},
 			"blocklistLookups": {
 				"title": "Sperrlistenabfragen",
@@ -4054,7 +4062,8 @@
 					"notConfigured": "Push ist auf diesem Server nicht eingerichtet.",
 					"desktop": "Die Desktop-App zeigt Alarme als Systembenachrichtigungen.",
 					"setUpDevice": "Push hier einschalten",
-					"setUpServer": "So richtest du Push ein"
+					"setUpServer": "So richtest du Push ein",
+					"enableServer": "Push einschalten"
 				},
 				"webhook": {
 					"title": "Webhook-Endpunkt",
@@ -4211,9 +4220,10 @@
 				"limitUnknown": "Owlat weiß nicht, wie viele E-Mails {provider} dich pro Tag senden lässt. Eine große Kampagne wird auf einmal übergeben, und was {provider} ablehnt, wartet.",
 				"enterLimit": "Limit eintragen",
 				"connect": {
-					"label": "Weiteren Anbieter verbinden",
+					"label": "Anbieter verbinden oder aktualisieren",
 					"provider": "Anbieter",
-					"placeholder": "Anbieter wählen"
+					"placeholder": "Anbieter wählen",
+					"connectedOption": "{provider} (verbunden)"
 				},
 				"extend": "Auch dort nutzen"
 			}
@@ -4317,7 +4327,7 @@
 				"error": "Die Einrichtung der DMARC-Berichte konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
 				"external": "Berichte gehen an {rua}, eine außerhalb von Owlat festgelegte Adresse. Owlat kann sie selbst lesen, sobald der eigene Mailserver die Bounces dieser Installation verarbeitet ({variable}).",
 				"loading": "Prüfe, wohin Berichte gehen…",
-				"none": "Diese Installation fordert keine DMARC-Berichte an. Owlat liest sie selbst, wenn der eigene Mailserver die Bounces verarbeitet ({variable}); andernfalls setze {fallback} auf eine Adresse, die du im Blick hast.",
+				"none": "Diese Installation fordert keine DMARC-Berichte an. Owlat liest sie selbst, wenn der eigene Mailserver die Bounces verarbeitet ({variable}); andernfalls trage eine Adresse ein, die du im Blick hast. Sie gilt für alle deine Versanddomains.",
 				"openReports": "Berichte öffnen",
 				"operations": {
 					"update": "DMARC-Eintrag aktualisieren"
@@ -4334,7 +4344,8 @@
 				"title": "DMARC-Berichte",
 				"toasts": {
 					"updated": "DMARC-Eintrag aktualisiert. Veröffentliche den neuen Wert und prüfe dann die Domain."
-				}
+				},
+				"outdated": "Der DMARC-Eintrag dieser Domain passt noch nicht zu dieser Einstellung. Aktualisiere ihn und veröffentliche dann den neuen Wert."
 			},
 			"dnsChecklistSummary": {
 				"allFound": "Alle {total} Einträge gefunden — diese Domain ist eingerichtet.",
@@ -4594,7 +4605,7 @@
 					"own": "dieser Server",
 					"relay": "Relay"
 				},
-				"bimiNoLogo": "Setze MTA_BIMI_LOGO_URL auf die HTTPS-Adresse deines SVG-Logos, dann wird dieser Eintrag für dich erzeugt.",
+				"bimiNoLogo": "Trage die HTTPS-Adresse deines SVG-Logos ein, dann wird dieser Eintrag für dich erzeugt. Das Logo gilt für alle deine Versanddomains.",
 				"bimiOffer": "Optional: dein Logo auf {host} anzeigen (BIMI)",
 				"bimiRejected": "{inputs} muss eine einfache https://-URL ohne Leerzeichen und Semikolons sein, daher wurde kein BIMI-Eintrag erzeugt.",
 				"carries": "Trägt: {streams}",
@@ -7985,10 +7996,10 @@
 				"failed": "Prüfung der Plugin-Konfiguration fehlgeschlagen: {message} Deaktivieren bleibt möglich."
 			},
 			"pluginSettingsField": {
-				"secretHintSet": "Wird über die Umgebungsvariable {envVar} bereitgestellt, die gesetzt ist.",
-				"secretHintUnset": "Setze die Umgebungsvariable {envVar} in deinem Deployment.",
+				"secretHintSet": "Auf deinem Server als {envVar} gespeichert.",
+				"secretHintUnset": "Wird auf deinem Server als {envVar} gespeichert.",
 				"secretNotSet": "Nicht gesetzt",
-				"secretSet": "In der Umgebung gesetzt",
+				"secretSet": "Gesetzt",
 				"selectPlaceholder": "Auswählen…"
 			},
 			"profileSyncBanner": {
@@ -9636,7 +9647,7 @@
 				},
 				"migrate": {
 					"connect": {
-						"missing": "Erstelle in Mailchimp Transactional einen API-Schlüssel (Settings → API keys) und trage ihn mit einem der Blöcke unten auf dem Server ein. Der Schlüssel bleibt in der Umgebung des Servers; diese Seite prüft nur, ob er vorhanden ist.",
+						"missing": "Erstelle in Mailchimp Transactional einen API-Schlüssel (Settings → API keys) und trage ihn hier ein. Der Schlüssel wird auf deinem Server gespeichert und nie wieder angezeigt.",
 						"present": "Verbunden. Owlat sieht den Mailchimp-Transactional-Schlüssel auf dem Server."
 					},
 					"domain": {
@@ -9722,7 +9733,7 @@
 					"canSend": {
 						"no": "Diese Instanz kann keine E-Mails versenden",
 						"connected": "Verbunden. Der Server sieht die neuen Werte.",
-						"noBody": "Es ist kein nutzbarer Zustellungsanbieter konfiguriert, daher schlagen Kampagnen und transaktionale Mail fehl. Wähle unten unter „Anbieter wechseln“ einen aus oder trage die fehlenden Werte auf dem Server ein.",
+						"noBody": "Es ist kein nutzbarer Zustellungsanbieter konfiguriert, daher schlagen Kampagnen und transaktionale Mail fehl. Wähle unten unter „Anbieter wechseln“ einen aus oder trage die fehlenden Werte hier ein.",
 						"yes": "Diese Instanz kann E-Mails versenden",
 						"yesBody": "Ein Zustellungsanbieter ist konfiguriert und seine Zugangsdaten sind vorhanden. Sende unten eine Test-E-Mail, um den gesamten Weg durchgängig zu bestätigen."
 					},
@@ -9736,7 +9747,7 @@
 						"presenceOnly": "Es wird nur angezeigt, ob jede Variable vorhanden ist — geheime Werte verlassen das Backend nie.",
 						"present": "vorhanden",
 						"requiredEnv": "Erforderliche Umgebungsvariablen",
-						"selectProvider": "Wähle einen Zustellungsanbieter (setze {envVar} auf {kinds}), um die erforderlichen Variablen zu sehen.",
+						"selectProvider": "Wähle unter „Anbieter wechseln“ einen Zustellungsanbieter, um die erforderlichen Variablen zu sehen. In der .env-Datei ist das {envVar} mit dem Wert {kinds}.",
 						"subtitle": "Der aktive Anbieter und die Laufzeitvariablen, die er benötigt",
 						"title": "Anbieterkonfiguration",
 						"unknownProvider": "unbekannt: {provider}"
@@ -9765,9 +9776,9 @@
 						"noEvents": "Noch keine Rückmeldungen empfangen. Sobald das Abonnement bestätigt ist und eine Nachricht zurückkommt oder zugestellt wird, erscheint sie hier.",
 						"noSiteUrl": "Setze deine Site-URL, um den Endpunkt zu sehen, den SNS abonnieren soll.",
 						"step1": "Erstelle in der SNS-Konsole ein Thema (z. B. {topic}) und füge ein {https}-Abonnement mit dem Endpunkt von oben hinzu.",
-						"step2": "Setze {envVar} auf die ARN dieses Themas. Owlat akzeptiert Rückmeldungen nur von genau diesem Thema, daher bleibt der Endpunkt geschlossen, bis die Variable gesetzt ist.",
+						"step2": "Trage die ARN dieses Themas ein. Owlat akzeptiert Rückmeldungen nur von genau diesem Thema, daher bleibt der Endpunkt geschlossen, bis sie gesetzt ist.",
 						"step3": "Erstelle in der SES-Konsole ein {configurationSet} mit einem Ereignisziel, das {bounce}-, {complaint}- und {delivery}-Ereignisse an dieses Thema veröffentlicht.",
-						"step4": "Setze {envVar} auf den Namen des Sets, damit jede Sendung zugeordnet wird. Änderungen greifen bei der nächsten Sendung — kein Neustart nötig.",
+						"step4": "Trage den Namen des Sets ein, damit jede Sendung zugeordnet wird. Das greift bei der nächsten Sendung.",
 						"subtitle": "Lass SES Owlat mitteilen, wenn Mail zurückkommt oder als Spam markiert wird, damit diese Adressen automatisch unterdrückt werden",
 						"title": "SES-Bounce- & Beschwerde-Rückmeldungen"
 					},
@@ -10737,7 +10748,10 @@
 						"title": "{label} benötigt eine Konfiguration",
 						"titleFallback": "Konfiguration erforderlich",
 						"deliveryBody": "Für den Versand braucht es zuerst einen Zustellungsanbieter. Richte ihn auf der Seite Zustellungsanbieter ein; diese Funktion sendet, sobald das möglich ist.",
-						"openDelivery": "Zustellungsanbieter einrichten"
+						"openDelivery": "Zustellungsanbieter einrichten",
+						"set": "Der Server hat diese Werte jetzt.",
+						"aiBody": "KI-Funktionen brauchen zuerst ein Sprachmodell. Wähle auf der Seite KI-Anbieter einen Anbieter und trage seinen Schlüssel ein.",
+						"openAiProvider": "KI-Anbieter einrichten"
 					},
 					"pageTitle": "Funktionen — Owlat",
 					"pluginStatus": {
@@ -10943,8 +10957,8 @@
 						"resetOperation": "Plugin-Einstellungen zurücksetzen",
 						"saveOperation": "Plugin-Einstellungen speichern",
 						"settings": {
-							"description": "Konfiguration, die dieses Plugin bereitstellt. Secrets werden über Umgebungsvariablen der Installation bereitgestellt und nie von Owlat gespeichert.",
-							"envVarsNotice": "Dieses Plugin benötigt eine in deiner Installation gesetzte Umgebungsvariable, bevor es laufen kann. Andere Einstellungen lassen sich trotzdem speichern. | Dieses Plugin benötigt in deiner Installation gesetzte Umgebungsvariablen, bevor es laufen kann. Andere Einstellungen lassen sich trotzdem speichern.",
+							"description": "Konfiguration, die dieses Plugin bereitstellt. Geheime Werte liegen in der Umgebung deines Servers und werden nie wieder angezeigt.",
+							"envVarsNotice": "Dieses Plugin braucht unten noch einen Wert, bevor es laufen kann. Andere Einstellungen lassen sich trotzdem speichern. | Dieses Plugin braucht unten noch diese Werte, bevor es laufen kann. Andere Einstellungen lassen sich trotzdem speichern.",
 							"none": "Dieses Plugin hat keine konfigurierbaren Einstellungen.",
 							"resetToDefaults": "Auf Standardwerte zurücksetzen",
 							"save": "Einstellungen speichern",
@@ -18151,7 +18165,7 @@
 			},
 			"transportIssue": {
 				"own": "Die eigene MTA von Owlat ist nicht konfiguriert, es gibt also nichts, wohin der Verkehr migriert werden könnte.",
-				"relay": "Mailchimp Transactional ist noch nicht verbunden — setze MANDRILL_API_KEY und führe owlat apply aus."
+				"relay": "Mailchimp Transactional ist noch nicht verbunden. Trage den API-Schlüssel im ersten Schritt ein."
 			}
 		},
 		"mandrillRelayStatus": {
@@ -21346,6 +21360,26 @@
 				"dnsbl_listed": "die Sendeadresse auf einer Blockliste stand",
 				"persistent_defers": "der Postfachanbieter deinen eigenen Mailserver immer wieder vertröstet hat"
 			}
+		},
+		"serverSettings": {
+			"saved": "Gespeichert. Die Änderung ist aktiv.",
+			"needsApply": "Gespeichert, aber noch nicht aktiv. Führe owlat apply auf dem Server aus.",
+			"notSaved": "Die Änderung ist aktiv, aber die .env-Datei konnte nicht geschrieben werden ({message}). Das nächste owlat apply macht sie rückgängig.",
+			"unavailable": "Owlat kann Einstellungen auf diesem Server von hier aus nicht ändern, weil der Updater fehlt oder zu alt ist. Setze den Wert in der .env-Datei.",
+			"busy": "Der Server ist gerade mit einem Update oder einer anderen Änderung beschäftigt. Versuche es gleich noch einmal.",
+			"failed": "Speichern fehlgeschlagen: {message}",
+			"failedGeneric": "der Server hat nicht geantwortet",
+			"fields": {
+				"webhookKey": "Webhook-Signaturschlüssel",
+				"snsTopicArn": "ARN des SNS-Themas",
+				"sesConfigurationSet": "SES-Configuration-Set",
+				"bimiLogo": "Adresse des Logos (SVG)",
+				"bimiVmc": "Adresse des Zertifikats (VMC)",
+				"dmarcRua": "Adresse für DMARC-Berichte",
+				"safeBrowsingKey": "API-Schlüssel für Google Safe Browsing",
+				"posthogKey": "PostHog-Projekt-API-Schlüssel",
+				"posthogHost": "PostHog-Adresse"
+			}
 		}
 	},
 	"sharedPkg": {
@@ -21786,7 +21820,7 @@
 				},
 				"mandrill": {
 					"apiKey": {
-						"description": "Mailchimp Transactional → Einstellungen → API-Schlüssel. Für Rückmeldungen (Bounces, Beschwerden, Ablehnungen) wird eine zweite Variable benötigt, MANDRILL_WEBHOOK_KEY, die Mandrill beim Anlegen des Webhooks ausstellt — die Webhook-Karte auf der Zustellungsseite nennt die URL und die zu aktivierenden Ereignisse.",
+						"description": "Mailchimp Transactional → Einstellungen → API-Schlüssel. Für Rückmeldungen (Bounces, Beschwerden, Ablehnungen) wird ein zweiter Schlüssel benötigt, MANDRILL_WEBHOOK_KEY, den Mandrill beim Anlegen des Webhooks ausstellt — die Webhook-Karte auf der Zustellungsseite nennt die URL und die zu aktivierenden Ereignisse und hat ein Feld für den Schlüssel.",
 						"label": "Mailchimp-Transactional-API-Schlüssel"
 					}
 				},

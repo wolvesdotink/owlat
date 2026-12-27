@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseAdminKey, looksLikeRealAdminKey, CONVEX_RUNTIME_ENV_KEYS } from '../convexDeploy';
+import { isConvexRuntimeEnvKey } from '@owlat/shared/convexRuntimeEnv';
+import { parseAdminKey, looksLikeRealAdminKey } from '../convexDeploy';
 import { ensureSecrets } from '@owlat/shared/setupSecrets';
 
 describe('parseAdminKey', () => {
@@ -39,17 +40,17 @@ describe('looksLikeRealAdminKey', () => {
 
 describe('selectRuntimeEnvVars', () => {
 	it('CONVEX_ADMIN_KEY / NUXT_PUBLIC_* / REDIS_* are not runtime keys', () => {
-		expect(CONVEX_RUNTIME_ENV_KEYS).not.toContain('CONVEX_ADMIN_KEY');
-		expect(CONVEX_RUNTIME_ENV_KEYS).not.toContain('NUXT_PUBLIC_CONVEX_URL');
-		expect(CONVEX_RUNTIME_ENV_KEYS).not.toContain('REDIS_PASSWORD');
+		expect(isConvexRuntimeEnvKey('CONVEX_ADMIN_KEY')).toBe(false);
+		expect(isConvexRuntimeEnvKey('NUXT_PUBLIC_CONVEX_URL')).toBe(false);
+		expect(isConvexRuntimeEnvKey('REDIS_PASSWORD')).toBe(false);
 		// but the auth secret and dev-mode flag are:
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('BETTER_AUTH_SECRET');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('OWLAT_DEV_MODE');
+		expect(isConvexRuntimeEnvKey('BETTER_AUTH_SECRET')).toBe(true);
+		expect(isConvexRuntimeEnvKey('OWLAT_DEV_MODE')).toBe(true);
 	});
 
 	it('pushes the GitHub-webhook secret and LLM complexity-routing flag (regression: these had drifted out of the list)', () => {
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('GITHUB_WEBHOOK_SECRET');
-		expect(CONVEX_RUNTIME_ENV_KEYS).toContain('LLM_COMPLEXITY_ROUTING');
+		expect(isConvexRuntimeEnvKey('GITHUB_WEBHOOK_SECRET')).toBe(true);
+		expect(isConvexRuntimeEnvKey('LLM_COMPLEXITY_ROUTING')).toBe(true);
 	});
 });
 

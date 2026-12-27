@@ -28,6 +28,8 @@ import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
 import StreamSubdomainPlanPanel from '../StreamSubdomainPlanPanel.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
+
 // The panel renders its copy through vue-i18n; `useI18n` is a Nuxt auto-import.
 Object.assign(globalThis, { useI18n: i18nStubs.useI18n });
 
@@ -135,6 +137,12 @@ function mountPanel(plan: unknown, canManage = true) {
 }
 
 describe('BIMI is an offer, never a nag', () => {
+	/** Each setting offered, and whether the published record uses it. */
+	const bimiInputs = (w: ReturnType<typeof mountPanel>) =>
+		w
+			.findAll('[data-testid="env-setup-steps"]')
+			.map((step) => [step.attributes('data-variables'), step.attributes('data-connected')]);
+
 	it('renders NO BIMI node at all when the offer is withheld', () => {
 		const w = mountPanel(planFixture());
 		expect(w.find('[data-testid="stream-subdomain-bimi"]').exists()).toBe(false);
@@ -163,6 +171,10 @@ describe('BIMI is an offer, never a nag', () => {
 		expect(w.find('[data-testid="stream-subdomain-bimi"]').exists()).toBe(true);
 		expect(w.text()).toContain('Verified Mark Certificate');
 		expect(w.text()).toContain('v=BIMI1; l=https://example.com/logo.svg;');
+		expect(bimiInputs(w)).toEqual([
+			['MTA_BIMI_LOGO_URL', 'true'],
+			['MTA_BIMI_VMC_URL', 'false'],
+		]);
 	});
 
 	it('names the value to fix when a supplied URL could not be published', () => {
@@ -175,7 +187,11 @@ describe('BIMI is an offer, never a nag', () => {
 		);
 		const rejected = w.find('[data-testid="stream-subdomain-bimi-rejected"]');
 		expect(rejected.exists()).toBe(true);
-		expect(rejected.text()).toContain('MTA_BIMI_LOGO_URL');
+		expect(rejected.text()).toContain('Logo address');
+		expect(bimiInputs(w)).toEqual([
+			['MTA_BIMI_LOGO_URL', 'false'],
+			['MTA_BIMI_VMC_URL', 'false'],
+		]);
 	});
 });
 

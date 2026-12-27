@@ -1,12 +1,16 @@
+// @vitest-environment node
 /**
  * `readJsonBody`, the server routes' replacement for h3's `readBody<T>()`:
  * the body is read off the Node request under a cap, parsed to `unknown` and
  * checked, and every refusal is an HTTP error thrown before the route acts.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 import { v } from 'convex/values';
-import type { H3Event } from 'h3';
+import { createApp, eventHandler, readBody, toNodeListener, type H3Event } from 'h3';
 import { installNitroGlobals, jsonRequestEvent, type HttpError } from '../../__tests__/nitro';
 import { readJsonBody } from '../jsonBody';
 
@@ -60,5 +64,51 @@ describe('readJsonBody', () => {
 		const error = await refusal(readJsonBody(event, body));
 		expect(error.statusCode).toBe(413);
 		expect(headers).toEqual([['Connection', 'close']]);
+	});
+});
+
+describe('readJsonBody behind a middleware that has read the body', () => {
+	let server: Server;
+
+	beforeEach(async () => {
+		const app = createApp({ onError: () => {} });
+		// What nuxt-security's XSS check does to every POST.
+		app.use(
+			eventHandler(async (event) => {
+				await readBody(event).catch(() => undefined);
+			})
+		);
+		app.use(eventHandler((event) => readJsonBody(event, body)));
+		server = createServer(toNodeListener(app));
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+	});
+
+	afterEach(async () => {
+		server.close();
+		await once(server, 'close');
+	});
+
+	function post(text: string): Promise<Response> {
+		return fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', Connection: 'close' },
+			body: text,
+		});
+	}
+
+	it('still answers the checked body', async () => {
+		const response = await post('{"targetVersion":"1.2.3"}');
+		expect(await response.json()).toEqual({ targetVersion: '1.2.3' });
+	});
+
+	it.each([
+		['an empty body', '', 400],
+		['a malformed body', '{"targetVersion":', 400],
+		['a body past the cap', JSON.stringify({ targetVersion: 'x'.repeat(1024 * 1024) }), 413],
+	])('still refuses %s', async (_label, text, status) => {
+		const response = await post(text);
+		await response.text();
+		expect(response.status).toBe(status);
 	});
 });

@@ -88,7 +88,7 @@ function generateHexSecret(byteLength = 32): string {
  * browsers take as `applicationServerKey` and the push sender in
  * `apps/api/convex/lib/webPush.ts` imports.
  */
-function generateVapidKeyPair(): { publicKey: string; privateKey: string } {
+export function generateVapidKeyPair(): { publicKey: string; privateKey: string } {
 	const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 	const jwk = privateKey.export({ format: 'jwk' });
 	const x = Buffer.from(jwk.x ?? '', 'base64url');

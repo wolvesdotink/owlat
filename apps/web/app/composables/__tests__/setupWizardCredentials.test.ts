@@ -149,7 +149,7 @@ const EXPECTED_FIELDS: Record<string, ExpectedField[]> = {
 			// `MANDRILL_WEBHOOK_KEY` with nowhere to get it, which is why the sentence
 			// is pinned whole rather than by its opening clause.
 			description:
-				'Mailchimp Transactional → Settings → API keys. Feedback (bounces, complaints, rejects) needs a second variable, MANDRILL_WEBHOOK_KEY, which Mandrill issues when you create the webhook — the webhook card on the delivery page has the URL and the events to enable.',
+				'Mailchimp Transactional → Settings → API keys. Feedback (bounces, complaints, rejects) needs a second key, MANDRILL_WEBHOOK_KEY, which Mandrill issues when you create the webhook — the webhook card on the delivery page has the URL, the events to enable and a field for the key.',
 			placeholder: 'md-...',
 		},
 	],

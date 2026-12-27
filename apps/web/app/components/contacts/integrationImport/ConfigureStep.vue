@@ -112,7 +112,11 @@ const chevron = '>';
 					class="text-sm text-text-secondary"
 					scope="global"
 				>
-					<template #apiKeyVar><code>MANDRILL_API_KEY</code></template>
+					<template #accountLink>
+						<NuxtLink to="/dashboard/admin/delivery/migrate" class="link">{{
+							t('components.contacts.integrationImportModal.configure.mandrillAccountLink')
+						}}</NuxtLink>
+					</template>
 					<template #unsubEntry><code>unsub</code></template>
 				</I18nT>
 				<p class="text-xs text-text-tertiary mt-2">

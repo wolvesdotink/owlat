@@ -12,7 +12,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { REDACTED_PLACEHOLDER, redactSecrets } from '~/utils/transportWizard';
+import { REDACTED_PLACEHOLDER, redactSecrets } from '~/utils/redactSecrets';
 import {
 	buttonByText,
 	fillCredentials,

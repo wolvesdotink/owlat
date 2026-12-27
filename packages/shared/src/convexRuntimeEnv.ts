@@ -28,6 +28,7 @@
 
 import { createEnvBackupBox, isEnvBackupSealedValue, type EnvBackupBox } from './envBackupBox';
 import { projectCanonicalMtaRuntimeEnv } from './outboundIdentity';
+import { isPluginEnvKey } from './serverSettings';
 
 /**
  * Function-runtime env keys — the single source of truth is the `EnvKey` union
@@ -42,7 +43,7 @@ import { projectCanonicalMtaRuntimeEnv } from './outboundIdentity';
  * script) asserts that, failing the build if a new `EnvKey` is added here
  * without being pushed — or vice versa.
  */
-export const CONVEX_RUNTIME_ENV_KEYS = [
+const CONVEX_RUNTIME_ENV_KEYS = [
 	// Auth & instance
 	'BETTER_AUTH_SECRET',
 	'INSTANCE_SECRET',
@@ -262,6 +263,13 @@ export const CONVEX_RUNTIME_ENV_KEYS = [
 	'SNDS_DATA_FEED_URLS',
 ] as const;
 
+const RUNTIME_KEYS: ReadonlySet<string> = new Set(CONVEX_RUNTIME_ENV_KEYS);
+
+/** Whether Convex functions read this variable: a listed one, or a plugin's own. */
+export function isConvexRuntimeEnvKey(key: string): boolean {
+	return RUNTIME_KEYS.has(key) || isPluginEnvKey(key);
+}
+
 /**
  * From a `.env` map, pick the function-runtime vars that have a value. Compose-
  * only vars (ports, image versions, `NUXT_PUBLIC_*`, `REDIS_*`) are excluded —
@@ -283,7 +291,7 @@ export function selectRuntimeEnvVars(env: Record<string, string>): Array<[string
 	const projectedEnv = projectCanonicalMtaRuntimeEnv(env);
 	const out: Array<[string, string]> = [];
 	let box: EnvBackupBox | null = null;
-	for (const key of CONVEX_RUNTIME_ENV_KEYS) {
+	for (const key of [...CONVEX_RUNTIME_ENV_KEYS, ...Object.keys(env).filter(isPluginEnvKey)]) {
 		const value = projectedEnv[key];
 		if (value === undefined || value === '') continue;
 		if (!isEnvBackupSealedValue(value)) {
@@ -335,7 +343,7 @@ export function deriveConvexAdminUrl(siteUrl: string): string {
  * (authenticated with `Authorization: Convex <adminKey>`), the same endpoint the
  * Convex CLI uses under the hood. Values are sent in the request body, never
  * interpolated into a shell, so secrets need no escaping. A single request sets
- * every var. No-ops when `vars` is empty.
+ * every var; an empty value removes it. No-ops when `vars` is empty.
  *
  * Throws on a non-2xx response or a network failure so the caller can surface a
  * clear error and keep the instance retryable.
@@ -348,7 +356,8 @@ export async function pushConvexRuntimeEnv(
 ): Promise<void> {
 	if (vars.length === 0) return;
 	const base = adminUrl.replace(/\/+$/, '');
-	const changes = vars.map(([name, value]) => ({ name, value }));
+	// Convex stores an empty string as a set variable; a change without a value removes it.
+	const changes = vars.map(([name, value]) => (value === '' ? { name } : { name, value }));
 	let res: Response;
 	try {
 		res = await fetchImpl(`${base}/api/update_environment_variables`, {

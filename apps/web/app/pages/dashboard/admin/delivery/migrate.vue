@@ -34,7 +34,7 @@ import {
 	MIGRATION_RELAY_KIND,
 	type MigrationStepState,
 } from '~/utils/mandrillMigration';
-import DeliveryEnvSetupSteps from '~/components/delivery/EnvSetupSteps.vue';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { useLocalized } from '~/composables/useLocalized';
 import {
 	CircleCheckIcon,
@@ -79,8 +79,8 @@ const {
 
 /**
  * What step 1 asks for. The key is a credential, so it lives in the server's
- * `.env`, never in the database — the step hands over the exact lines and
- * commands, then re-reads the catalog until the server reports it connected.
+ * `.env`, never in the database — the step saves it there, then re-reads the
+ * catalog until the server reports it connected.
  */
 const CONNECT_VARIABLES = ['MANDRILL_API_KEY'] as const;
 const {
@@ -209,9 +209,11 @@ const STATE_CLASS: Readonly<Record<MigrationStepState, string>> = {
 							</p>
 							<div :data-testid="isKeyConnected ? 'migration-key-present' : 'migration-key-setup'">
 								<DeliveryEnvSetupSteps
+									:kind="MIGRATION_RELAY_KIND"
 									:variables="CONNECT_VARIABLES"
 									:connected="isKeyConnected"
 									:connected-label="t('dashboard.admin.delivery.migrate.connect.present')"
+									replaceable
 									@refresh="refetchCatalog"
 								/>
 							</div>

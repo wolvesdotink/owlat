@@ -2,8 +2,8 @@
  * PluginSettingsField — one schema-rendered plugin settings control.
  *
  * Covers the accessibility wiring (label association, aria-describedby,
- * aria-required, a UiSwitch for booleans), the secret-field behaviour (read-only,
- * presence only, names the environment variable, offers no input), the per-field
+ * aria-required, a UiSwitch for booleans), the secret-field behaviour (presence
+ * only, saved on its own and never through the form), the per-field
  * reset to the schema default, and SSR-safety (renders to a string with no
  * window/document access).
  */
@@ -15,6 +15,8 @@ import type { PluginSettingsField as Field } from '@owlat/plugin-kit';
 import UiSwitch from '@owlat/ui/components/ui/Switch.vue';
 import PluginSettingsField from '../PluginSettingsField.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
 
 // `useI18n` is an auto-import in the app; the real one resolves against the
 // instance `global.plugins` (and the SSR app below) installs.
@@ -129,15 +131,20 @@ describe('PluginSettingsField secret handling', () => {
 		label: 'API key',
 	};
 
-	it('offers no input at all, so a credential can never be typed into Owlat', () => {
+	it('keeps the credential out of the form, which stores its values in the database', async () => {
 		const wrapper = mountField(secretField, { modelValue: '', secretSet: true });
 		expect(wrapper.find('input').exists()).toBe(false);
 		expect(wrapper.find('textarea').exists()).toBe(false);
+		const setter = wrapper.get('[data-testid="env-setup-steps"]');
+		expect(setter.attributes('data-variables')).toBe('PLUGIN_API_KEY');
+		await setter.trigger('click');
+		expect(wrapper.emitted('secretSaved')).toHaveLength(1);
+		expect(wrapper.emitted('update:modelValue')).toBeUndefined();
 	});
 
 	it('reports the environment variable as set', () => {
 		const wrapper = mountField(secretField, { modelValue: '', secretSet: true });
-		expect(wrapper.text()).toContain('Set in the environment');
+		expect(wrapper.text()).toContain('Stored on your server');
 		expect(wrapper.text()).toContain('PLUGIN_API_KEY');
 	});
 

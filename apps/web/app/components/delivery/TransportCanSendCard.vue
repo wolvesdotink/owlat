@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The send-path verdict card: can this deployment send mail, and — when it
- * cannot — the paste-ready remedy for the environment variables the active
- * transport is missing.
+ * cannot — the form for the environment variables the active transport is
+ * missing.
  *
  * Extracted from `pages/dashboard/admin/delivery/transport.vue`, which crossed
  * the 500-LOC split guideline. Names only ever reach here: `getStatus` returns
@@ -16,18 +16,23 @@
  * "Connected" — but only if this visit started out waiting, so a healthy
  * deployment is not congratulated on every page load.
  */
-import DeliveryEnvSetupSteps from './EnvSetupSteps.vue';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { CircleCheckIcon, TriangleWarningIcon } from '@coolicons/vue';
 
 const props = defineProps<{
 	canSend: boolean;
 	/** Missing variable names, in the order to show them. Empty hides the remedy. */
 	missingEnv: readonly string[];
+	/** The active provider, whose credentials are missing. */
+	kind?: string;
 }>();
 
 const emit = defineEmits<{ refresh: [] }>();
 
 const { t } = useI18n();
+
+/** Picked under "Change provider" on the same page, credentials included. */
+const needsProvider = computed(() => props.missingEnv.includes('EMAIL_PROVIDER'));
 
 const wasWaiting = ref(!props.canSend && props.missingEnv.length > 0);
 watch(
@@ -64,13 +69,14 @@ const showConnected = computed(() => props.canSend && wasWaiting.value);
 					}}
 				</p>
 
-				<!-- Actionable remedy: paste-ready .env lines + the owlat commands for
-				     the MISSING vars, then a live "Connected" once the server sees them.
-				     Names only — no secret value is ever rendered. -->
+				<!-- Actionable remedy: inputs for the MISSING vars, then a live
+				     "Connected" once the server has them. -->
 				<DeliveryEnvSetupSteps
 					v-if="(!canSend && missingEnv.length > 0) || showConnected"
 					class="mt-4"
 					:variables="missingEnv"
+					:kind="kind"
+					:fold-env="needsProvider"
 					:connected="canSend"
 					:connected-label="t('dashboard.admin.delivery.transport.canSend.connected')"
 					@refresh="emit('refresh')"

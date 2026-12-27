@@ -18,9 +18,12 @@
  *      live — while PRESERVING the From-identity keys the patch omits (a blank
  *      From field means "keep the current default", never "clear it"). This takes
  *      effect immediately; no restart is needed for sends to switch.
- *   3. Persists the same patch to `.env` (mode preserved by `writeEnvFile`) so
- *      the choice survives a container recreate — with the SMTP relay password
- *      SEALED (never plaintext) in that backup copy.
+ *   3. Persists the same patch to `.env` so the choice survives a container
+ *      recreate — with the SMTP relay password SEALED (never plaintext) in that
+ *      backup copy.
+ *
+ * Steps 2 and 3 run where `.env` is visible, which on a standard install is
+ * the updater and not this process (`server/utils/serverEnv.ts`).
  *
  * Secret hygiene: credentials arrive from the admin's own form and are written
  * to the encrypted deployment env store + the `.env` file (0600). The SMTP
@@ -45,7 +48,6 @@
  * consequence dialog, a replayed request and a script all meet the same rule.
  */
 
-import { resolve } from 'node:path';
 import { v } from 'convex/values';
 import {
 	planTransportEnvChange,
@@ -53,9 +55,6 @@ import {
 	type TransportEnvPlan,
 } from '@owlat/shared/setupSendingPresets';
 import { isOwnSendProviderKind } from '@owlat/shared/sendProviderCatalog';
-import { readEnvFile, writeEnvFile } from '@owlat/shared/setupEnv';
-import { deriveConvexAdminUrl, pushConvexRuntimeEnv } from '@owlat/shared/convexRuntimeEnv';
-import { sealRelayPasswordForBackup } from '@owlat/shared/envBackupBox';
 import {
 	isConfirmationPhraseMatch,
 	RELAY_REMOVAL_CONFIRMATION,
@@ -66,6 +65,7 @@ import type { ConvexHttpClient } from 'convex/browser';
 import { requireOrgAdmin } from '~~/server/utils/requireOrgAdmin';
 import { readJsonBody } from '~~/server/utils/jsonBody';
 import { localizeEn } from '~~/server/utils/localizedText';
+import { applyServerEnv } from '~~/server/utils/serverEnv';
 import { relayRemovalConsequenceCopy } from '~/utils/deliverabilityRamp';
 import {
 	COMPOSED_TRANSPORT_CREDENTIAL_ENV_KEYS,
@@ -105,8 +105,6 @@ interface ApplyResult {
 	 */
 	relayRemovalConsequence?: string;
 }
-
-const OWLAT_DIR = process.env['OWLAT_DIR'] || '/opt/owlat';
 
 function refuse(message: string): ApplyResult {
 	return { ok: false, applied: false, requiresRestart: false, message };
@@ -236,22 +234,14 @@ export default defineEventHandler(async (event): Promise<ApplyResult> => {
 		return refuse(`"${chosen}" is not a delivery provider in this build.`);
 	}
 
-	const envPath = resolve(OWLAT_DIR, '.env');
-	let existing: Record<string, string>;
-	try {
-		existing = await readEnvFile(envPath);
-	} catch {
-		existing = {};
-	}
-
 	// Compute the env change: credentials are clear-then-set (a dropped credential
-	// is gone from `.env` and pushed as '' live so `providerKindConfigured`
+	// is gone from `.env` and from the live deployment, so `providerKindConfigured`
 	// fails-closed), but the From-identity keys are PRESERVED when the patch omits
 	// them — the editor shows a blank From meaning "keep the current default", so a
 	// blank must never wipe DEFAULT_FROM_EMAIL/DEFAULT_FROM_NAME.
 	let plan: TransportEnvPlan;
 	try {
-		plan = planTransportEnvChange(existing, patch, {
+		plan = planTransportEnvChange({}, patch, {
 			additionalCredentialKeys: COMPOSED_TRANSPORT_CREDENTIAL_ENV_KEYS,
 		});
 	} catch (e) {
@@ -260,30 +250,31 @@ export default defineEventHandler(async (event): Promise<ApplyResult> => {
 		}
 		throw e;
 	}
-	const { merged, changes } = plan;
+	const { changes } = plan;
 
 	// THE CONSEQUENCE GATE, before anything is pushed or written. A resulting
 	// provider of `mta` — or of nothing at all — is a deployment sending on its
 	// own from the moment this returns.
-	const resultingProvider = (merged['EMAIL_PROVIDER'] ?? '').trim();
+	const resultingProvider = (patch['EMAIL_PROVIDER'] ?? '').trim();
 	if (resultingProvider === '' || isOwnSendProviderKind(resultingProvider)) {
 		const refusal = await unconfirmedRelayRemoval(client, body.relayRemovalConfirmation);
 		if (refusal !== null) return refusal;
 	}
 
-	// The on-disk backup gets the SEALED relay password; `changes` (the live
-	// push below) keeps the working plaintext.
-	const envBackup = sealRelayPasswordForBackup(merged);
-
-	const adminKey = existing['CONVEX_ADMIN_KEY'];
-	if (!adminKey) {
-		// No admin key on disk (e.g. a dev checkout) — persist the choice and hand
-		// off to the restart affordance instead of silently no-op'ing the live send.
-		try {
-			await writeEnvFile(envPath, envBackup);
-		} catch (e) {
-			return refuse(`Saved nothing: could not write ${envPath} (${(e as Error).message}).`);
-		}
+	const outcome = await applyServerEnv(Object.fromEntries(changes));
+	if (!outcome.ok) {
+		return refuse(`Could not apply the change: ${outcome.detail}`);
+	}
+	if (outcome.notSaved !== undefined) {
+		// Live change already took effect; only persistence failed. Say so honestly.
+		return {
+			ok: true,
+			applied: true,
+			requiresRestart: false,
+			message: `Sending switched to the new provider, but saving it to .env failed (${outcome.notSaved}) — it may revert on the next restart. Check file permissions.`,
+		};
+	}
+	if (!outcome.live) {
 		return {
 			ok: true,
 			applied: false,
@@ -292,35 +283,15 @@ export default defineEventHandler(async (event): Promise<ApplyResult> => {
 				'Transport saved to .env. Restart the instance to load the new sending provider — this deployment applies transport changes on restart.',
 		};
 	}
-
-	const convexSiteUrl = (
-		process.env['CONVEX_SITE_URL'] ||
-		process.env['NUXT_PUBLIC_CONVEX_SITE_URL'] ||
-		existing['CONVEX_SITE_URL'] ||
-		'http://localhost:3211'
-	).replace(/\/+$/, '');
-	const convexAdminUrl = deriveConvexAdminUrl(convexSiteUrl);
-
-	// Push live FIRST so a failure leaves the on-disk config untouched and the
-	// action retryable.
-	try {
-		await pushConvexRuntimeEnv(convexAdminUrl, adminKey, changes);
-	} catch (e) {
-		return refuse(`Could not update the delivery provider on the backend: ${(e as Error).message}`);
-	}
-
-	try {
-		await writeEnvFile(envPath, envBackup);
-	} catch (e) {
-		// Live change already took effect; only persistence failed. Say so honestly.
+	if (outcome.mtaPending) {
 		return {
 			ok: true,
 			applied: true,
-			requiresRestart: false,
-			message: `Sending switched to the new provider, but saving it to .env failed (${(e as Error).message}) — it may revert on the next restart. Check file permissions.`,
+			requiresRestart: true,
+			message:
+				'Sending now uses the new transport. The mail server still runs with its old TLS setting: run `owlat apply` on the server.',
 		};
 	}
-
 	return {
 		ok: true,
 		applied: true,

@@ -43,3 +43,23 @@ export function readConfigureIpBody(value: unknown): ConfigureIpBody | null {
 	if (typeof ip !== 'string' || !ip || (action !== 'add' && action !== 'remove')) return null;
 	return { ip, action };
 }
+
+export interface ApplyEnvBody {
+	changes: Record<string, string>;
+}
+
+const MAX_ENV_CHANGES = 64;
+const MAX_ENV_VALUE_LENGTH = 8192;
+
+export function readApplyEnvBody(value: unknown): ApplyEnvBody | null {
+	const changes = asRecord(asRecord(value)?.['changes']);
+	if (!changes) return null;
+	const entries = Object.entries(changes);
+	if (entries.length === 0 || entries.length > MAX_ENV_CHANGES) return null;
+	for (const [, entry] of entries) {
+		if (typeof entry !== 'string' || entry.length > MAX_ENV_VALUE_LENGTH) return null;
+		// oxlint-disable-next-line no-control-regex -- a line break would add a `.env` line
+		if (/[\r\n\x00]/.test(entry)) return null;
+	}
+	return { changes: changes as Record<string, string> };
+}

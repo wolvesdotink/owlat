@@ -5,9 +5,8 @@
  * `push-env` (and so `owlat apply`) is additive: it sets every runtime key that
  * has a value in `.env` and never deletes one, so blanking or deleting a line
  * in `.env` leaves the old value live in the deployment. This is the explicit
- * way to clear one, restricted to `CONVEX_RUNTIME_ENV_KEYS`. Named-transport
- * (`<BASE>__<INSTANCE>`) and plugin variables are not in that catalog and are
- * managed by their own flows, so they are refused here.
+ * way to clear one, restricted to the keys `push-env` pushes. Named-transport
+ * variables (`<BASE>__<INSTANCE>`) are not among them and are refused here.
  *
  * Order: every check runs first, and nothing changes when one fails. The
  * deployment is cleared next and `.env` last, so a backend failure leaves
@@ -21,10 +20,10 @@
 import pc from 'picocolors';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
+import { isConvexRuntimeEnvKey } from '@owlat/shared/convexRuntimeEnv';
 import { projectCanonicalMtaRuntimeEnv } from '@owlat/shared/outboundIdentity';
 import { readEnv, writeEnv, type EnvMap } from '../lib/env';
 import {
-	CONVEX_RUNTIME_ENV_KEYS,
 	ConvexEnvRemoveError,
 	looksLikeRealAdminKey,
 	removeConvexEnvVars,
@@ -47,16 +46,14 @@ const REQUIRED_RUNTIME_KEYS: ReadonlySet<string> = new Set([
 	'SITE_URL',
 ]);
 
-const RUNTIME_KEYS: ReadonlySet<string> = new Set(CONVEX_RUNTIME_ENV_KEYS);
-
 /**
  * Why `key` cannot be unset, or `null` when it can. Pure, so the catalog rules
  * are testable without Docker.
  */
 export function unsetEnvRefusal(key: string): string | null {
-	if (!RUNTIME_KEYS.has(key)) {
-		if (key.includes('__') || key.startsWith('PLUGIN_')) {
-			return `${key} is not one of the runtime keys \`owlat apply\` pushes. Named transport instances (<KEY>__<INSTANCE>) and plugin (PLUGIN_*) variables are set in the Convex env store directly; remove them there with \`convex env remove\`.`;
+	if (!isConvexRuntimeEnvKey(key)) {
+		if (key.includes('__')) {
+			return `${key} is not one of the runtime keys \`owlat apply\` pushes. Named transport instance variables (<KEY>__<INSTANCE>) are set in the Convex env store directly; remove them there with \`convex env remove\`.`;
 		}
 		return `${key} is not one of the Convex function-runtime keys \`owlat apply\` pushes, so the deployment does not get it from .env. Remove it from .env with an editor.`;
 	}

@@ -22,6 +22,7 @@ import {
 import { handleUpdate } from './update.js';
 import { unfinishedRollback } from './rollback.js';
 import { handleRollback, handleSnapshotInfo } from './rollbackRoutes.js';
+import { handleApplyEnv } from './applyEnv.js';
 import { handleApplyProfiles } from './applyProfiles.js';
 import { critical } from './lifecycle.js';
 import { handlePortChecks } from './portChecks.js';
@@ -331,6 +332,7 @@ type RolloutHandler = (req: IncomingMessage, res: ServerResponse) => Promise<voi
 const ROLLOUTS = new Map<string, { kind: RolloutKind; handle: RolloutHandler }>([
 	['/update', { kind: 'update', handle: handleUpdate }],
 	['/apply-profiles', { kind: 'apply-profiles', handle: handleApplyProfiles }],
+	['/apply-env', { kind: 'apply-env', handle: handleApplyEnv }],
 	['/rotate-env', { kind: 'rotate-env', handle: handleRotateEnv }],
 	['/configure-ip', { kind: 'configure-ip', handle: handleConfigureIp }],
 	['/rollback', { kind: 'rollback', handle: handleRollback }],

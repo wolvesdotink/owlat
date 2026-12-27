@@ -4,6 +4,7 @@ import {
 	nodeRequestSource,
 	type Checked,
 	type DecodeJsonOptions,
+	type JsonBodySource,
 	type JsonChecker,
 } from '@owlat/worker-protocol/decodeJson';
 
@@ -16,6 +17,23 @@ const JSON_BODY_MAX_BYTES = 1024 * 1024;
 export interface JsonBodyOptions extends DecodeJsonOptions {
 	/** The 400's message, in place of the decoder's, for a route with its own wording. */
 	readonly invalidMessage?: string;
+}
+
+/** Where h3's `readBody` keeps the bytes it read, on the Node request. */
+const H3_RAW_BODY = Symbol.for('h3RawBody');
+
+/**
+ * The request body, from h3 when a middleware has read it already.
+ * nuxt-security's XSS check reads every POST before the route runs, and a Node
+ * request can be read only once.
+ */
+async function bodySource(event: H3Event): Promise<JsonBodySource> {
+	const { req } = event.node;
+	const kept = (req as { [H3_RAW_BODY]?: Promise<Uint8Array<ArrayBuffer>> })[H3_RAW_BODY];
+	if (!kept) return nodeRequestSource(req);
+	const bytes = await kept;
+	// The headers describe the bytes h3 kept, so the declared length is checked as usual.
+	return { headers: nodeRequestSource(req).headers, body: new Blob([bytes]).stream() };
 }
 
 /**
@@ -32,7 +50,7 @@ export async function readJsonBody<C extends JsonChecker>(
 ): Promise<Checked<C>> {
 	const { invalidMessage, ...decodeOptions } = options;
 	const result = await decodeJson(
-		nodeRequestSource(event.node.req),
+		await bodySource(event),
 		checker,
 		JSON_BODY_MAX_BYTES,
 		decodeOptions

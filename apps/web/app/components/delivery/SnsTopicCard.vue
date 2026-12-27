@@ -5,15 +5,16 @@
  *
  * Bounces and complaints arrive through a topic the operator subscribes to, so
  * the two things they cannot guess are the exact endpoint the topic posts to and
- * WHICH deployment variables carry the topic/configuration-set names. Both are
- * rendered here: the URL as a prop derived from the active kind's catalog entry,
- * the variable NAMES as literals inside the numbered steps.
+ * where the topic/configuration-set names go. Both are here: the URL as a prop
+ * derived from the active kind's catalog entry, the two names as inputs inside
+ * the numbered steps.
  *
  * Presentational: every fact is a prop, so nothing about the ceremony needs a
  * backend to render, and no credential value ever reaches this component — the
  * last-event line is a timestamp, never an event body.
  */
 import { formatDateTime } from '~/utils/formatters';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { BroadcastIcon, CheckIcon, CircleCheckIcon, ClockIcon, CopyIcon } from '@coolicons/vue';
 
 const props = defineProps<{
@@ -22,9 +23,13 @@ const props = defineProps<{
 	 * unknown — never a relative path, which an SNS subscription cannot use.
 	 */
 	webhookUrl: string;
+	/** Whether the topic Owlat accepts feedback from is set. */
+	isTopicPresent: boolean;
 	/** When the last event arrived, or null if none ever has. */
 	lastEventAt: number | null;
 }>();
+
+const emit = defineEmits<{ refresh: [] }>();
 
 const { t, locale } = useI18n();
 const { copy, isCopied } = useCopyToClipboard();
@@ -94,11 +99,19 @@ const lastEventLabel = computed(() => {
 					<template #topic><code class="text-text-primary">owlat-ses-feedback</code></template>
 					<template #https><span class="text-text-primary">HTTPS</span></template>
 				</I18nT>
-				<I18nT keypath="dashboard.admin.delivery.transport.sns.step2" tag="li" scope="global">
-					<template #envVar>
-						<code class="text-text-primary">SES_SNS_TOPIC_ARN</code>
-					</template>
-				</I18nT>
+				<li>
+					{{ t('dashboard.admin.delivery.transport.sns.step2') }}
+					<DeliveryEnvSetupSteps
+						class="my-3"
+						:variables="['SES_SNS_TOPIC_ARN']"
+						:connected="isTopicPresent"
+						:connected-label="t('components.delivery.envSetupSteps.set')"
+						:await-connection="false"
+						replaceable
+						removable
+						@refresh="emit('refresh')"
+					/>
+				</li>
 				<I18nT keypath="dashboard.admin.delivery.transport.sns.step3" tag="li" scope="global">
 					<template #configurationSet>
 						<span class="text-text-primary">Configuration Set</span>
@@ -107,11 +120,17 @@ const lastEventLabel = computed(() => {
 					<template #complaint><code class="text-text-primary">Complaint</code></template>
 					<template #delivery><code class="text-text-primary">Delivery</code></template>
 				</I18nT>
-				<I18nT keypath="dashboard.admin.delivery.transport.sns.step4" tag="li" scope="global">
-					<template #envVar>
-						<code class="text-text-primary">SES_CONFIGURATION_SET</code>
-					</template>
-				</I18nT>
+				<li>
+					{{ t('dashboard.admin.delivery.transport.sns.step4') }}
+					<DeliveryEnvSetupSteps
+						class="my-3"
+						:variables="['SES_CONFIGURATION_SET']"
+						:connected="false"
+						:await-connection="false"
+						is-presence-unknown
+						removable
+					/>
+				</li>
 			</ol>
 
 			<!-- Live "last event received" line -->

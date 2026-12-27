@@ -166,7 +166,6 @@ const stubs = {
 	UiSpinner: true,
 	UiIconBox: true,
 	NuxtLink: true,
-	DeliveryEnvSetupSteps: true,
 	OperatingModeCard: true,
 };
 

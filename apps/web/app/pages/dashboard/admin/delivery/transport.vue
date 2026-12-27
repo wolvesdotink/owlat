@@ -2,11 +2,6 @@
 import { api } from '@owlat/api';
 import { SEND_TRANSPORT_KINDS, isOwnSendProviderKind } from '@owlat/shared/sendProviderCatalog';
 import { orderProviderEnvNames } from '~/utils/deliveryEnvSnippet';
-import {
-	providerFeedbackPanel,
-	providerFeedbackSigningKeyEnvVar,
-	providerFeedbackWebhookUrl,
-} from '~/utils/providerFeedbackPanel';
 import { transportKindLabel } from '~/utils/transportState';
 import { useLocalized } from '~/composables/useLocalized';
 import { useInstanceTransportPage } from '~/composables/useInstanceTransportPage';
@@ -44,51 +39,18 @@ const canSend = computed(() => status.value?.canSend === true);
 // cannot run there; it points to the instance's own page instead.
 const { isDesktop } = useInstanceTransportPage();
 
-// Provider feedback loop -----------------------------------------------------
-// WHICH panel (if any) this transport's feedback channel needs, and where the
-// provider posts — both are declarations on its catalog entry, resolved by
-// `providerFeedbackPanel` (capabilities, not identity). The
-// page therefore names no provider: a sixth one gets the panel its declaration
-// earns, and a kind whose channel needs nothing from the operator — our own MTA,
-// which we wire ourselves — renders none, exactly as before.
-const feedbackPanel = computed(() => providerFeedbackPanel(status.value?.provider));
-
-const runtimeConfig = useRuntimeConfig();
-// Absolute HTTPS endpoint the provider posts to: this deployment's site URL plus
-// the path the entry declares. When the site URL is unknown it is '' (never a
-// relative path — an SNS HTTPS subscription can't use one) so the copy block
-// hides behind a "site URL not configured" hint instead of handing the operator
-// a broken value. Mirrors the useFormSettings precedent.
-const feedbackWebhookUrl = computed(() =>
-	providerFeedbackWebhookUrl(
-		status.value?.provider,
-		runtimeConfig.public.convexSiteUrl || runtimeConfig.public.convexUrl
-	)
+// Provider feedback -----------------------------------------------------------
+// Every connected provider, not just the active one: a fallback sends too, and
+// without its webhook key its bounces and complaints are rejected.
+const { data: transportCatalog } = useOrganizationQuery(
+	api.delivery.providerRoutes.listTransportCatalog
 );
-
-// The two vendor facts the signed-webhook panel prints — the provider's NAME and
-// the NAME of the variable its signing key goes in — both read off the ACTIVE
-// kind's catalog entry. The card is the CEREMONY's, not one vendor's: it used to
-// spell the first provider's variable for every kind declaring the ceremony, so
-// the second one's operator set a variable the backend does not read and watched
-// a "missing" chip (fed by the backend's own list) that could never clear.
-const feedbackProviderLabel = computed(() =>
-	localized(transportKindLabel(status.value?.provider ?? ''))
-);
-const feedbackSigningKeyEnvVar = computed(
-	() => providerFeedbackSigningKeyEnvVar(status.value?.provider) ?? ''
-);
-
-// One provider-bundle status read serves every feedback ceremony. The query is
-// keyed by transport id and returns presence-only configuration facts plus the
-// newest retained event timestamp; it never exposes a verifier secret or body.
-const { data: feedbackStatus } = useOrganizationQuery(
-	api.delivery.status.getProviderFeedbackStatus,
-	() =>
-		feedbackPanel.value && status.value?.provider
-			? { transportId: status.value.provider }
-			: undefined
-);
+const feedbackKinds = computed(() => {
+	const connected = (transportCatalog.value ?? [])
+		.filter((entry) => entry.isAvailable)
+		.map((entry) => entry.kind);
+	return [...new Set([status.value?.provider ?? '', ...connected])].filter(Boolean);
+});
 
 // Names of the required env vars the active provider is MISSING. Names only —
 // `getStatus` never returns credential values, so nothing secret reaches here.
@@ -238,6 +200,7 @@ const inboundHeadingId = useId();
 				<DeliveryTransportCanSendCard
 					:can-send="canSend"
 					:missing-env="missingEnv"
+					:kind="status.provider ?? undefined"
 					@refresh="refetchStatus"
 				/>
 
@@ -377,23 +340,8 @@ const inboundHeadingId = useId();
 					:last-test-succeeded-at="status?.lastTestSucceededAt"
 				/>
 
-				<!-- Signed-webhook feedback (a provider that posts events with a key) -->
-				<DeliverySignedWebhookCard
-					v-if="feedbackPanel === 'signed-webhook'"
-					:provider-kind="status?.provider ?? ''"
-					:provider-label="feedbackProviderLabel"
-					:signing-key-env-var="feedbackSigningKeyEnvVar"
-					:webhook-url="feedbackWebhookUrl"
-					:is-webhook-key-present="feedbackStatus?.missingVariables.length === 0"
-					:last-event-at="feedbackStatus?.lastEventAt ?? null"
-				/>
-
-				<!-- SNS-topic feedback (bounces & complaints delivered through a topic) -->
-				<DeliverySnsTopicCard
-					v-if="feedbackPanel === 'sns-topic'"
-					:webhook-url="feedbackWebhookUrl"
-					:last-event-at="feedbackStatus?.lastEventAt ?? null"
-				/>
+				<!-- Bounce and complaint feedback, per provider that needs setting up -->
+				<DeliveryProviderFeedbackCard v-for="kind in feedbackKinds" :key="kind" :kind="kind" />
 
 				<!-- Incoming mail: everything about how other servers deliver TO us,
 				     grouped so receiving posture is not mistaken for sending settings. -->
