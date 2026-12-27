@@ -22,10 +22,11 @@ export interface JsonBodyOptions extends DecodeJsonOptions {
 /**
  * The request's body, whether or not something in front of the route read it.
  *
- * nuxt-security's XSS middleware reads every POST body through h3's `readBody`
- * before the route runs. That ends the Node stream, and h3 keeps the bytes for
- * the next `readRawBody`. An unread stream is not handed to `readRawBody`: it
- * would buffer a body of any size.
+ * A middleware that calls h3's `readBody` ends the Node stream before the route
+ * runs, and h3 keeps the bytes for the next `readRawBody`. nuxt-security's XSS
+ * validator does that wherever it is on (`xssValidator` in nuxt.config.ts). An
+ * unread stream is not handed to `readRawBody`: it would buffer a body of any
+ * size.
  */
 async function requestSource(event: H3Event): Promise<JsonBodySource> {
 	const source = nodeRequestSource(event.node.req);

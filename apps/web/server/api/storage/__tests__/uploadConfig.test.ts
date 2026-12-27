@@ -12,9 +12,8 @@ describe('upload middleware configuration', () => {
 			csurf: false,
 			security: { requestSizeLimiter: false, xssValidator: false },
 		});
-		// Other routes retain the application's normal request protection.
+		// Other routes retain the application's request size limit.
 		if (!config.security) throw new Error('Global request protections must remain enabled');
-		expect(config.security.xssValidator).not.toBe(false);
 		expect(config.security.requestSizeLimiter).not.toBe(false);
 	});
 });

@@ -236,7 +236,15 @@ export default defineNuxtConfig({
 		// it is partial cover, but partial beats none on a route that buffers into
 		// memory.
 
-		xssValidator: {},
+		// OFF, explicitly; leaving the key out turns it on. It does not clean
+		// anything: it answers a bare 400 to any GET query or POST body with a lone
+		// `<` or `>`, so a password, a name or a mail search holding one is refused.
+		// It guards nothing here either. The pages render in the browser
+		// (`ssr: false`), no route on this tier writes request data into HTML
+		// unescaped, and most data goes straight to Convex without passing it.
+		// Escaping and sanitising belong where a value is shown. A route that
+		// builds HTML from a request must escape it there, whatever this says.
+		xssValidator: false,
 
 		// `addCsrfTokenToEventCtx` mints `event.context.csrfToken` on EVERY request
 		// (and seeds the cookie when there is none), which is what lets
@@ -260,8 +268,9 @@ export default defineNuxtConfig({
 
 		// One-use upload capabilities authenticate this byte-stream endpoint.
 		// Its streaming counter enforces the archive limit without buffering.
-		// The XSS middleware also reads the whole POST body; binary uploads must
-		// bypass it so authentication and the streaming byte limit run first.
+		// The XSS middleware, wherever it is on, reads the whole POST body; binary
+		// uploads must bypass it so authentication and the streaming byte limit run
+		// first.
 		'/api/storage/upload': {
 			csurf: false,
 			security: { requestSizeLimiter: false, xssValidator: false },
