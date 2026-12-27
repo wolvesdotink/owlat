@@ -274,17 +274,12 @@ describe('knowledge from a captured file without a contact, for the Team Inbox a
 		return { t, files, own, other };
 	}
 
-	const agentRecall = async (
-		t: T,
-		threadId: Id<'conversationThreads'> | undefined,
-		expandGraph = false
-	) =>
+	const agentRecall = async (t: T, threadId: Id<'conversationThreads'> | undefined) =>
 		titles(
 			await t.action(internal.knowledge.retrieval.semanticSearch, {
-				queryText: expandGraph ? 'opening hours' : 'acquisition price opening hours',
+				queryText: 'acquisition price opening hours',
 				scopeToContact: 'org-general-only',
 				includeInboxDerived: true,
-				expandGraph,
 				...(threadId ? { threadId } : {}),
 			})
 		);
@@ -306,12 +301,13 @@ describe('knowledge from a captured file without a contact, for the Team Inbox a
 		expect(await agentRecall(t, undefined)).toEqual(['Office opening hours']);
 
 		// Reached over an edge instead of by the query, the same rule holds.
-		await t.run(async (ctx) => {
+		const { hours, price } = await t.run(async (ctx) => {
 			const entries = await ctx.db.query('knowledgeEntries').collect();
 			const id = (title: string) => entries.find((e) => e.title === title)!._id;
+			const ids = { hours: id('Office opening hours'), price: id('Acquisition price agreed') };
 			await ctx.db.insert('knowledgeRelations', {
-				fromEntryId: id('Office opening hours'),
-				toEntryId: id('Acquisition price agreed'),
+				fromEntryId: ids.hours,
+				toEntryId: ids.price,
 				relationType: 'relates_to',
 				confidenceTag: 'extracted',
 				provenance: 'manual',
@@ -319,9 +315,24 @@ describe('knowledge from a captured file without a contact, for the Team Inbox a
 				createdAt: 1,
 				updatedAt: 1,
 			});
+			return ids;
 		});
-		expect(await agentRecall(t, own, true)).toContain('Acquisition price agreed');
-		expect(await agentRecall(t, other, true)).toEqual(['Office opening hours']);
+		const neighbours = async (threadId: Id<'conversationThreads'>) => {
+			const { neighbors, edges } = await t.query(
+				internal.knowledge.graphTraversal.expandNeighbors,
+				{
+					seedIds: [hours],
+					scope: 'org-general-only',
+					includeInboxDerived: true,
+					threadId,
+					hops: 1,
+					neighborBudget: 8,
+				}
+			);
+			return { neighbors: neighbors.map((n) => n.id), edges: edges.length };
+		};
+		expect(await neighbours(own)).toEqual({ neighbors: [price], edges: 1 });
+		expect(await neighbours(other)).toEqual({ neighbors: [], edges: 0 });
 	});
 
 	it('is never recalled when the file came from a Postbox mailbox', async () => {
@@ -356,5 +367,45 @@ describe('knowledge from a captured file without a contact, for the Team Inbox a
 
 		expect(await agentRecall(t, own)).toEqual(['Acquisition price agreed']);
 		expect(await agentRecall(t, other)).toEqual(['Acquisition price agreed']);
+	});
+
+	it('does not absorb the same fact learned from a message or an uploaded file', async () => {
+		const { t, files, own, other } = await setup();
+		const upload = await t.run(async (ctx) => {
+			await ctx.db.patch(files.capture, {
+				captureSource: 'team_inbox',
+				sourceMailboxId: undefined,
+				threadId: own,
+			});
+			const { _id, _creationTime, captureSource, ...copy } = (await ctx.db.get(files.capture))!;
+			return await ctx.db.insert('semanticFiles', { ...copy, sourceType: 'upload' });
+		});
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: files.capture });
+		const captured = await t.run((ctx) => ctx.db.query('knowledgeEntries').unique());
+		const { entryType, title, content, contentHash, embedding, confidence } = captured!;
+		expect(contentHash).toBeDefined();
+
+		const fromMessage = await t.mutation(internal.knowledge.graph.saveEntry, {
+			entryType,
+			title,
+			content,
+			contentHash,
+			embedding,
+			confidence,
+			sourceType: 'agent_extracted',
+			threadId: other,
+		});
+		expect(fromMessage).not.toBe(captured!._id);
+
+		// Linked to the capture's own conversation, an upload still stays general.
+		await t.run((ctx) => ctx.db.delete(fromMessage));
+		await t.action(internal.knowledge.extraction.extractFromFile, { fileId: upload });
+		const fromUpload = await t.run((ctx) =>
+			ctx.db
+				.query('knowledgeEntries')
+				.filter((q) => q.eq(q.field('sourceId'), upload))
+				.unique()
+		);
+		expect(fromUpload).toMatchObject({ memberAccess: 'members', threadId: own });
 	});
 });
