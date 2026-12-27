@@ -431,6 +431,9 @@ export const mailCompositionTables = {
 		updatedAt: v.number(),
 	})
 		.index('by_mailbox', ['mailboxId'])
+		// Separates the rows that are the mailbox's own (no scope) from those that
+		// only keep its id, so deleting the first reads none of the second.
+		.index('by_mailbox_and_scope', ['mailboxId', 'scope'])
 		.index('by_owner', ['ownerUserId'])
 		.index('by_author', ['authorUserId'])
 		.index('by_organization_and_scope', ['organizationId', 'scope']),

@@ -16,7 +16,7 @@
  * start, so any of them resumes after a failed transaction.
  */
 
-import type { Doc, Id, TableNames } from '../../_generated/dataModel';
+import type { Doc } from '../../_generated/dataModel';
 import { drainEach, drainParents } from '../../contacts/erasure/phaseKit';
 import { deleteBlobQuietly } from '../../lib/storageBlobs';
 import { answerAskTargetKey } from '../../lib/validators/answerAsk';
@@ -32,12 +32,13 @@ import { deleteStoredAccessToken } from '../../mail/external/accessTokenStore';
 import { drainThreadBrief, eraseDraftPlans } from '../../contacts/erasure/threadBriefPhases';
 import { eraseCapturedFiles } from './capturedFilePhases';
 import { eraseAddressBook } from './addressBookPhases';
-import { arrivalMailboxRanges } from '../../mail/arrival/mailboxRows';
+import { mailboxJobRanges, mailboxRecordRanges } from '../../mail/mailboxRecordRows';
 import {
 	deleteAskSession,
 	deleteBlobAndReceipt,
+	deleteRanges,
+	eraseArchiveImports,
 	forEachPersonalMailbox,
-	type MemberPhaseContext,
 	type MemberPhaseRunner,
 } from './phaseKit';
 
@@ -55,20 +56,6 @@ const MESSAGE_HELPER_BYTES = 8 * 1024;
  * index ranges per transaction.
  */
 const MESSAGE_EXTRA_ROWS = 3;
-
-type RangeReader = (limit: number) => Promise<Array<{ _id: Id<TableNames> }>>;
-
-/** Delete every row of each range in turn. Returns whether all are empty. */
-export async function deleteRanges(
-	phase: MemberPhaseContext,
-	readers: readonly RangeReader[]
-): Promise<boolean> {
-	for (const read of readers) {
-		const isEmpty = await drainEach(phase.budget, read, (row) => phase.ctx.db.delete(row._id));
-		if (!isEmpty) return false;
-	}
-	return true;
-}
 
 /**
  * External IMAP/SMTP accounts behind personal mailboxes: the encrypted
@@ -132,43 +119,8 @@ export const quiesceMailboxes: MemberPhaseRunner = (phase) =>
 			await ctx.db.patch(mailbox._id, { status: 'deleted', updatedAt: Date.now() });
 			budget.chargeRows(1);
 		}
-		const imports = await drainEach(
-			budget,
-			(n) =>
-				ctx.db
-					.query('mailArchiveImports')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
-					.take(n),
-			async (job) => {
-				if (job.storageId) {
-					await deleteBlobAndReceipt(phase, job.storageId, { archiveImportId: job._id });
-				}
-				await ctx.db.delete(job._id);
-			}
-		);
-		if (!imports) return false;
-		return deleteRanges(phase, [
-			(n) =>
-				ctx.db
-					.query('mailAttachmentBackfillJobs')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailBodySearchBackfillJobs')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('interpretBackfillJobs')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailFilterRunJobs')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailbox._id))
-					.take(n),
-		]);
+		if (!(await eraseArchiveImports(phase, mailbox._id))) return false;
+		return deleteRanges(phase, mailboxJobRanges(ctx, mailbox._id));
 	});
 
 /**
@@ -345,122 +297,11 @@ export const eraseMailboxRecords: MemberPhaseRunner = (phase) =>
 		if (!(await eraseCapturedFiles(phase, id))) return false;
 		if (!(await eraseAddressBook(phase, id))) return false;
 		return deleteRanges(phase, [
-			...arrivalMailboxRanges(ctx, id),
-			(n) =>
-				ctx.db
-					.query('mailFilters')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailSignatures')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
+			...mailboxRecordRanges(ctx, id),
 			(n) =>
 				ctx.db
 					.query('mailSnippets')
 					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailVoiceProfiles')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailContactStyleOverrides')
-					.withIndex('by_mailbox_and_address', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailCommitments')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailDailyBriefs')
-					.withIndex('by_mailbox_and_generated', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailBriefCards')
-					.withIndex('by_mailbox_and_user', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailSavedSearches')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailDraftRequestNonces')
-					.withIndex('by_mailbox_and_created', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailForwarding')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailVacationResponders')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailVacationLog')
-					.withIndex('by_mailbox_and_sender', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailSenderCategoryOverrides')
-					.withIndex('by_mailbox_and_sender', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailSenderImageAllowlist')
-					.withIndex('by_mailbox_and_sender', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailTriageTallies')
-					.withIndex('by_mailbox_and_sender', (q) => q.eq('mailboxId', id))
-					.take(n),
-			// AI routing records read from the mailbox's mail.
-			(n) =>
-				ctx.db
-					.query('senderMemory')
-					.withIndex('by_lookup', (q) => q.eq('scope', 'mailbox').eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('decisionArtifacts')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailAppPasswords')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailAliases')
-					.withIndex('by_target', (q) => q.eq('targetMailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('pendingMailboxMembers')
-					.withIndex('by_mailbox', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailboxMembers')
-					.withIndex('by_mailbox_user', (q) => q.eq('mailboxId', id))
-					.take(n),
-			(n) =>
-				ctx.db
-					.query('mailAttachments')
-					.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', id))
 					.take(n),
 		]);
 	});

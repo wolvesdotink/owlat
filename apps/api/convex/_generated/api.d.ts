@@ -1714,6 +1714,7 @@ import type * as mail_mailboxMembers from "../mail/mailboxMembers.js";
 import type * as mail_mailboxMove from "../mail/mailboxMove.js";
 import type * as mail_mailboxMoveActions from "../mail/mailboxMoveActions.js";
 import type * as mail_mailboxMoveResolve from "../mail/mailboxMoveResolve.js";
+import type * as mail_mailboxRecordRows from "../mail/mailboxRecordRows.js";
 import type * as mail_mailboxRequest from "../mail/mailboxRequest.js";
 import type * as mail_mailboxTransfer from "../mail/mailboxTransfer.js";
 import type * as mail_mailboxTransferCopy from "../mail/mailboxTransferCopy.js";
@@ -4024,6 +4025,7 @@ declare const fullApi: ApiFromModules<{
 	"mail/mailboxMove": typeof mail_mailboxMove;
 	"mail/mailboxMoveActions": typeof mail_mailboxMoveActions;
 	"mail/mailboxMoveResolve": typeof mail_mailboxMoveResolve;
+	"mail/mailboxRecordRows": typeof mail_mailboxRecordRows;
 	"mail/mailboxRequest": typeof mail_mailboxRequest;
 	"mail/mailboxTransfer": typeof mail_mailboxTransfer;
 	"mail/mailboxTransferCopy": typeof mail_mailboxTransferCopy;

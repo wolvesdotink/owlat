@@ -152,6 +152,8 @@ export const buildDailyBriefs = internalMutation({
 export const buildForMailbox = internalMutation({
 	args: { mailboxId: v.id('mailboxes') },
 	handler: async (ctx, args) => {
+		// The mailbox can be deleted for good between the tick and this run.
+		if (!(await ctx.db.get(args.mailboxId))) return;
 		await buildBriefForMailbox(ctx, args.mailboxId);
 	},
 });

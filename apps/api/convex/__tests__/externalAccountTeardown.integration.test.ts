@@ -14,8 +14,11 @@ import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
+import type { MutationCtx } from '../_generated/server';
+import { semanticFileReadGate } from '../lib/semanticFileAccess';
 import { SYNC_STAMP_REFRESH_MS, takeLiveSeedAccounts } from '../mail/external/accountShared';
 import { stopExternalAccountSync } from '../mail/external/accountTeardown';
+import { savedReplyUploadKey } from '../mail/savedReplyAttachments';
 import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
 import { seedArrivalRows } from '../mail/arrival/__tests__/arrival.testlib';
 
@@ -65,7 +68,7 @@ const allModules = import.meta.glob('../**/*.*s');
 const modules = Object.fromEntries(
 	Object.entries(allModules).filter(
 		([path]) =>
-			!path.includes('sesActions') &&
+			!path.includes('/sesActions') &&
 			!path.includes('agentSecurity') &&
 			!path.includes('agentContext') &&
 			!path.includes('agentClassifier') &&
@@ -801,6 +804,260 @@ describe('what a purge takes with the mailbox: address book', () => {
 			photo: null,
 			isOtherPhotoLeft: true,
 		});
+	});
+});
+
+/** A stored file with the bound receipt that lets its owner delete it. */
+async function storeOwnedFile(ctx: MutationCtx, resourceKey: string) {
+	const storageId = await ctx.storage.store(new Blob([resourceKey]));
+	const now = Date.now();
+	await ctx.db.insert('storageUploads', {
+		userId: 'user-A',
+		organizationId: 'org-1',
+		storageId,
+		status: 'bound',
+		resourceKey,
+		expiresAt: now + 60_000,
+	});
+	return storageId;
+}
+
+describe('what a purge takes with the mailbox: its records', () => {
+	it('deletes a saved reply of the mailbox, not one of a member or the organization', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const seeded = await t.run(async (ctx) => {
+			const now = Date.now();
+			const reply = {
+				mailboxId,
+				name: 'Thanks',
+				shortcut: 'thanks',
+				bodyHtml: '<p>Thanks</p>',
+				createdAt: now,
+				updatedAt: now,
+			};
+			const withFile = async (row: typeof reply & { scope?: 'personal' | 'shared' }) => {
+				const id = await ctx.db.insert('mailSnippets', row);
+				return { id, file: await storeOwnedFile(ctx, savedReplyUploadKey(id)) };
+			};
+			return {
+				own: await withFile(reply),
+				personal: await withFile({ ...reply, scope: 'personal' }),
+				shared: await withFile({ ...reply, scope: 'shared' }),
+			};
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => {
+			const state = async ({ id, file }: typeof seeded.own) => ({
+				row: (await ctx.db.get(id)) !== null,
+				file: (await ctx.db.system.get(file)) !== null,
+			});
+			return {
+				own: await state(seeded.own),
+				personal: await state(seeded.personal),
+				shared: await state(seeded.shared),
+			};
+		});
+		expect(left).toEqual({
+			own: { row: false, file: false },
+			personal: { row: true, file: true },
+			shared: { row: true, file: true },
+		});
+	});
+
+	it('deletes the imported archives, also one whose file is already gone', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const files = await t.run(async (ctx) => {
+			const now = Date.now();
+			const ids: Id<'_storage'>[] = [];
+			for (const name of ['lost', 'held']) {
+				const storageId = await storeOwnedFile(ctx, name);
+				await ctx.db.insert('mailArchiveImports', {
+					mailboxId,
+					userId: 'user-A',
+					filename: `${name}.zip`,
+					status: 'completed',
+					storageId,
+					format: 'mbox',
+					totalBytes: 4,
+					cursorBytes: 4,
+					messagesImported: 0,
+					messagesSkipped: 0,
+					labelsCreated: 0,
+					startedAt: now,
+					updatedAt: now,
+				});
+				ids.push(storageId);
+			}
+			await ctx.storage.delete(ids[0]!);
+			return ids;
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			job: await ctx.db.query('mailArchiveImports').first(),
+			receipt: await ctx.db.query('storageUploads').first(),
+			file: await ctx.db.system.get(files[1]!),
+		}));
+		expect(left).toEqual({ mailbox: null, job: null, receipt: null, file: null });
+	});
+
+	it('stops routing an alias, and leaves another mailbox its own', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		await t.run(async (ctx) => {
+			for (const [alias, targetMailboxId] of [
+				['sales@example.com', mailboxId],
+				['press@example.com', bystander.mailboxId],
+			] as const) {
+				await ctx.db.insert('mailAliases', {
+					alias,
+					targetMailboxId,
+					organizationId: 'org-1',
+					createdAt: Date.now(),
+				});
+			}
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) =>
+			(await ctx.db.query('mailAliases').collect()).map((row) => row.alias)
+		);
+		expect(left).toEqual(['press@example.com']);
+		const evictions = await t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect())
+				.filter((job) => job.name.includes('removeAliasFromCache'))
+				.map((job) => job.args)
+		);
+		expect(evictions).toEqual([[{ alias: 'sales@example.com' }]]);
+	});
+
+	it('deletes more records than one step holds, in bounded steps', async () => {
+		const t = convexTest({ schema, modules, transactionLimits: { documentsWritten: 1000 } });
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		for (let page = 0; page < 3; page++) {
+			await t.run(async (ctx) => {
+				for (let i = 0; i < 500; i++) {
+					await ctx.db.insert('mailVacationLog', {
+						mailboxId,
+						senderEmail: `sender-${page}-${i}@example.com`,
+						repliedAt: Date.now(),
+					});
+				}
+			});
+		}
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			log: await ctx.db.query('mailVacationLog').first(),
+		}));
+		expect(left).toEqual({ mailbox: null, log: null });
+	});
+
+	it('keeps a captured file, which nobody can open without the mailbox', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const fileId = await t.run(async (ctx) => {
+			const now = Date.now();
+			return await ctx.db.insert('semanticFiles', {
+				title: 'Contract',
+				filename: 'contract.pdf',
+				mimeType: 'application/pdf',
+				fileSize: 8,
+				storageId: await ctx.storage.store(new Blob(['contract'])),
+				sourceType: 'email_attachment',
+				sourceMailboxId: mailboxId,
+				captureSource: 'mailbox',
+				version: 1,
+				embedding: [],
+				createdAt: now,
+				updatedAt: now,
+			});
+		});
+
+		await drainPurge(t);
+
+		for (const userId of ['user-A', 'user-B']) {
+			setSession(userId, 'owner');
+			const isReadable = await t.run(async (ctx) => {
+				const gate = semanticFileReadGate(ctx, {
+					userId,
+					role: 'owner',
+					activeOrganizationId: 'org-1',
+				});
+				return await gate((await ctx.db.get(fileId))!);
+			});
+			expect(isReadable).toBe(false);
+		}
+	});
+});
+
+describe('background work that ends after the purge', () => {
+	it('writes nothing for a mailbox that is gone', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, messageId } = await connectWithMail(t);
+		const threadId = await t.run(async (ctx) => (await ctx.db.get(messageId))!.threadId);
+		await drainPurge(t);
+
+		await t.mutation(internal.mail.ai.voiceProfile.saveProfile, {
+			mailboxId,
+			profile: {
+				greetings: ['Hi'],
+				signOffs: ['Best'],
+				formality: 2,
+				brevity: 2,
+				languages: ['en'],
+				isEmojiUser: false,
+				examplePhrasings: [],
+			},
+			sampleCount: 3,
+			sentCount: 3,
+		});
+		await t.mutation(internal.mail.ai.editLearning.recordEdit, {
+			mailboxId,
+			contactAddress: 'friend@example.com',
+			baselineText: 'Hello,\n\nThank you very much for the detailed message.\n\nBest regards',
+			sentText: 'Привет, большое спасибо за подробное письмо!',
+		});
+		await t.mutation(internal.mail.commitments.applyCommitment, {
+			mailboxId,
+			threadId,
+			messageId,
+			direction: 'inbound',
+			description: 'Send the contract',
+			counterparty: 'friend@example.com',
+			source: 'llm',
+		});
+		await t.mutation(internal.mail.dailyBrief.buildForMailbox, { mailboxId });
+
+		const left = await t.run(async (ctx) => ({
+			voice: await ctx.db.query('mailVoiceProfiles').collect(),
+			style: await ctx.db.query('mailContactStyleOverrides').collect(),
+			commitments: await ctx.db.query('mailCommitments').collect(),
+			briefs: await ctx.db.query('mailDailyBriefs').collect(),
+		}));
+		expect(left).toEqual({ voice: [], style: [], commitments: [], briefs: [] });
 	});
 });
 

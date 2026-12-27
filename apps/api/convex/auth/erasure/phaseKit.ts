@@ -9,8 +9,9 @@
  */
 
 import type { MutationCtx } from '../../_generated/server';
-import type { Doc, Id } from '../../_generated/dataModel';
+import type { Doc, Id, TableNames } from '../../_generated/dataModel';
 import type { ErasureBudget } from '../../contacts/erasure/budget';
+import { drainEach } from '../../contacts/erasure/phaseKit';
 import { deleteBlobQuietly } from '../../lib/storageBlobs';
 import { isPersonalMailbox } from '../../mail/permissions';
 
@@ -70,13 +71,27 @@ export async function forEachPersonalMailbox(
 	return { isDone: true };
 }
 
+type RangeReader = (limit: number) => Promise<Array<{ _id: Id<TableNames> }>>;
+
+/** Delete every row of each range in turn. Returns whether all are empty. */
+export async function deleteRanges(
+	phase: MailboxPhaseContext,
+	readers: readonly RangeReader[]
+): Promise<boolean> {
+	for (const read of readers) {
+		const isEmpty = await drainEach(phase.budget, read, (row) => phase.ctx.db.delete(row._id));
+		if (!isEmpty) return false;
+	}
+	return true;
+}
+
 /**
  * Delete a blob this erasure removes, with its upload receipt. The receipt is
  * deletion authority for the bytes and names the uploader; once the bytes are
  * gone it only points at nothing.
  */
 export async function deleteBlobAndReceipt(
-	phase: MemberPhaseContext,
+	phase: MailboxPhaseContext,
 	storageId: Id<'_storage'>,
 	context: Record<string, unknown>
 ): Promise<void> {
@@ -88,7 +103,32 @@ export async function deleteBlobAndReceipt(
 		phase.budget.chargeRead(receipt);
 		await phase.ctx.db.delete(receipt._id);
 	}
-	await deleteBlobQuietly(phase.ctx.storage, storageId, '[member erasure]', context);
+	await deleteBlobQuietly(phase.ctx.storage, storageId, '[erasure]', context);
+}
+
+/**
+ * Delete the mailbox's archive imports with their uploaded files. A running
+ * importer finds its job row gone at its next batch and stops without writing.
+ * Returns whether none is left.
+ */
+export function eraseArchiveImports(
+	phase: MailboxPhaseContext,
+	mailboxId: Id<'mailboxes'>
+): Promise<boolean> {
+	return drainEach(
+		phase.budget,
+		(n) =>
+			phase.ctx.db
+				.query('mailArchiveImports')
+				.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailboxId))
+				.take(n),
+		async (job) => {
+			if (job.storageId) {
+				await deleteBlobAndReceipt(phase, job.storageId, { archiveImportId: job._id });
+			}
+			await phase.ctx.db.delete(job._id);
+		}
+	);
 }
 
 /**

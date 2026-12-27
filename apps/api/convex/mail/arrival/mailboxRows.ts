@@ -3,9 +3,8 @@
  * (for erasure). One reader per table for the walks that remove a
  * mailbox's arrival state wholesale:
  *
- *  - member erasure (`auth/erasure/mailboxPhases.ts`, the `mailboxRecords`
- *    phase, within its own budget);
- *  - an external mailbox's teardown (`mail/external/accountTeardown.ts`);
+ *  - member erasure and the purge of a connected mailbox, through
+ *    `mail/mailboxRecordRows.ts`;
  *  - a personal mailbox that becomes a team inbox (`sharedConversion.ts`).
  *
  * Isolate-safe helpers, no Convex functions.

@@ -31,7 +31,6 @@ import { internal } from '../../_generated/api';
 import { removeMessageAttachments } from '../attachmentIndex';
 import { releaseShareBytes } from '../attachmentShares';
 import { deleteMessageRowAndBlobs } from '../messagePurge';
-import { deleteArrivalMailboxPage } from '../arrival/mailboxRows';
 import { deleteMailboxUsage } from '../mailboxUsage';
 import { deleteFolderCounters, deleteMailboxCounters } from '../messageCounters';
 import { deleteLabelMembershipState } from '../labelMessageIndex';
@@ -187,10 +186,8 @@ export async function prepareAccountPurge(
  * remain. Once they are drained, delete the remaining per-mailbox rows and the
  * account/mailbox themselves.
  *
- * The last step also clears what would otherwise outlive the mailbox: the app
- * passwords that authenticate a mail client INTO it (a credential for a mailbox
- * that no longer exists), the membership rows, and the migration records that
- * point at the account row about to be deleted.
+ * What names the mailbox and stays is listed with its reason in
+ * `__tests__/mailboxPurgeCoverage.integration.test.ts`.
  */
 export const _purgeChunk = internalMutation({
 	args: {
@@ -216,6 +213,10 @@ export const _purgeChunk = internalMutation({
 			return;
 		}
 
+		// Everything else the mailbox holds, before its mail: among it are the app
+		// passwords, live credentials for THIS mailbox over IMAP/SMTP, and the jobs
+		// and rules that write into it. Looked for again at every later step, so a
+		// row written meanwhile does not outlive the mailbox.
 		if (!(await purgeMailboxRecords(ctx, args.mailboxId))) {
 			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
 			return;
@@ -282,13 +283,6 @@ export const _purgeChunk = internalMutation({
 			return;
 		}
 
-		// Read on arrival: sender profiles, the undo log (with its sealed reasons),
-		// rule drafts, delayed actions, digests and records, a page at a time.
-		if (!(await deleteArrivalMailboxPage(ctx, args.mailboxId, PURGE_CHUNK))) {
-			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
-			return;
-		}
-
 		const drafts = await ctx.db
 			.query('mailDrafts')
 			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
@@ -320,23 +314,6 @@ export const _purgeChunk = internalMutation({
 			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
 			.collect(); // bounded: per-mailbox labels
 		for (const l of labels) await ctx.db.delete(l._id);
-
-		// App passwords are live credentials for THIS mailbox over IMAP/SMTP —
-		// leaving them behind would keep a login alive for a mailbox that no longer
-		// exists, and hand the next mailbox on the same address a stranger's client.
-		const appPasswords = await ctx.db
-			.query('mailAppPasswords')
-			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
-			.collect(); // bounded: a person's mail clients (a handful)
-		for (const p of appPasswords) await ctx.db.delete(p._id);
-
-		// The owner membership (and, for a team inbox, its roster) — access rows
-		// for a mailbox that is about to stop existing.
-		const members = await ctx.db
-			.query('mailboxMembers')
-			.withIndex('by_mailbox_user', (q) => q.eq('mailboxId', args.mailboxId))
-			.collect(); // bounded: one mailbox's roster
-		for (const member of members) await ctx.db.delete(member._id);
 
 		const syncRows = await ctx.db
 			.query('externalMailFolderSync')
