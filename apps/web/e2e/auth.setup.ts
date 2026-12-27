@@ -3,19 +3,17 @@ import { testUser } from './fixtures/test-data';
 import { seedAdmin } from './seedAdmin';
 import { SETUP_BEFORE_STAMP_MS, WELCOME_STAMP_SETTLE_MS } from './timing';
 import { STORAGE_STATE } from './storage-state';
-import { describeRequest, redactForReport, testDeployments } from './reportRedaction';
+import { describeRequest, redactForReport } from './reportRedaction';
 
 /**
  * The browser console and network activity of the setup run, attached to the
  * report afterwards. CI records no trace (playwright.config.ts), so these are
- * what is left to tell a slow deployment from a client that never
- * authenticated. Every line is redacted as it is written: the report is
- * public, and the deployment URLs and the Convex JWT must not reach it.
+ * what is left to tell a slow backend from a client that never authenticated.
+ * Every line is redacted as it is written: the report is public, and the
+ * Convex JWT must not reach it.
  */
 const consoleLines: string[] = [];
 const networkLines: string[] = [];
-
-const deployments = testDeployments();
 
 /** Requests worth a line: the app's documents and API calls, not its assets. */
 const LOGGED_RESOURCE_TYPES = new Set(['document', 'fetch', 'xhr']);
@@ -49,12 +47,12 @@ setup.afterEach(async () => {
  * and the workflow scans the report before uploading it
  * (scan-report-secrets.ts).
  *
- * The workflow wipes the deployment immediately before this runs, so the seed's
- * one-shot rule ("refuses if any user exists") is satisfied.
+ * The suite starts on a blank backend, so the seed's one-shot rule ("refuses
+ * if any user exists") is satisfied.
  */
 setup('bootstrap the instance and save auth state', async ({ page }) => {
 	// Sign-in, the background first-login check and the welcome stamp are three
-	// round trips to a cold hosted deployment on top of the seed; the suite's
+	// round trips to a cold backend on top of the seed; the suite's
 	// 45 s default leaves no headroom for that. The stamp's share is its own
 	// worst-case recovery time (see timing.ts); a run that commits on the first
 	// try uses a second or two of it.
@@ -63,13 +61,13 @@ setup('bootstrap the instance and save auth state', async ({ page }) => {
 	const started = Date.now();
 	const stamp = () => `+${((Date.now() - started) / 1000).toFixed(1)}s`;
 	const log = (lines: string[], line: string) => {
-		lines.push(`${stamp()} ${redactForReport(line, deployments)}`);
+		lines.push(`${stamp()} ${redactForReport(line)}`);
 	};
 	page.on('console', (message) => log(consoleLines, `[${message.type()}] ${message.text()}`));
 	page.on('pageerror', (error) => log(consoleLines, `[pageerror] ${error.stack ?? error.message}`));
 
 	const requestLine = (method: string, url: string, outcome: string) =>
-		networkLines.push(`${stamp()} ${describeRequest({ method, url, outcome }, deployments)}`);
+		networkLines.push(`${stamp()} ${describeRequest({ method, url, outcome })}`);
 	page.on('requestfinished', async (request) => {
 		if (!LOGGED_RESOURCE_TYPES.has(request.resourceType())) return;
 		const response = await request.response().catch(() => null);
@@ -90,12 +88,12 @@ setup('bootstrap the instance and save auth state', async ({ page }) => {
 
 	const owner = testUser();
 	const siteUrl = process.env['NUXT_PUBLIC_CONVEX_SITE_URL'];
-	const instanceSecret = process.env['CONVEX_TEST_INSTANCE_SECRET'];
+	const instanceSecret = process.env['E2E_INSTANCE_SECRET'];
 
 	if (!siteUrl || !instanceSecret) {
 		throw new Error(
-			'NUXT_PUBLIC_CONVEX_SITE_URL and CONVEX_TEST_INSTANCE_SECRET must be set: the suite seeds ' +
-				'its own owner through POST /seed/admin (see .github/workflows/e2e.yml).'
+			'NUXT_PUBLIC_CONVEX_SITE_URL and E2E_INSTANCE_SECRET must be set: the suite seeds its own ' +
+				'owner through POST /seed/admin. Run it with `bun run --cwd apps/web test:e2e`.'
 		);
 	}
 

@@ -14,11 +14,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { findSecretsInReport, findingId, secretForms } from '../scanReportSecrets';
+import { writeStack } from './stackFixtures';
 import { endRecord, hiddenMemberZip, makeZip } from './zipFixtures';
 
-const SECRET = { label: 'CONVEX_TEST_INSTANCE_SECRET', value: 'dummy-instance-secret-4f1c' };
+const SECRET = { label: 'instanceSecret', value: 'dummy-instance-secret-4f1c' };
 /** Punctuation that every encoding treats differently. */
-const PUNCTUATED = { label: 'PUNCTUATED', value: 'dummy-review/value+with=punctuation' };
+const PUNCTUATED = { label: 'punctuated', value: 'dummy-review/value+with=punctuation' };
 const CLI = resolve(__dirname, '../scan-report-secrets.ts');
 
 /** A trace's network log line for a request, the shape Playwright records. */
@@ -30,15 +31,26 @@ function networkEntry(headers: Array<{ name: string; value: string }>): string {
 }
 
 let report: string;
+/** A checkout whose stack generated the dummy secrets. */
+let checkout: string;
 
 beforeEach(() => {
 	report = mkdtempSync(join(tmpdir(), 'owlat-report-'));
 	mkdirSync(join(report, 'data'));
+	checkout = mkdtempSync(join(tmpdir(), 'owlat-checkout-'));
+	writeStack(checkout, {
+		[SECRET.label]: SECRET.value,
+		[PUNCTUATED.label]: PUNCTUATED.value,
+	});
 });
 
 afterEach(() => {
 	rmSync(report, { recursive: true, force: true });
+	rmSync(checkout, { recursive: true, force: true });
 });
+
+const runCli = (dir: string) =>
+	spawnSync('bun', [CLI, dir, '--stack', checkout], { encoding: 'utf8' });
 
 describe('findSecretsInReport', () => {
 	it('passes a report that holds no secret', () => {
@@ -238,16 +250,10 @@ describe('findSecretsInReport, failing closed', () => {
 });
 
 describe('scan-report-secrets CLI', () => {
-	const run = (env: Record<string, string>) =>
-		spawnSync('bun', [CLI, report, SECRET.label, PUNCTUATED.label], {
-			env: { ...process.env, ...env },
-			encoding: 'utf8',
-		});
-
 	it('deletes a report it cannot read at all', () => {
 		symlinkSync('missing', join(report, 'data', 'dangling'));
 
-		const result = run({ [SECRET.label]: SECRET.value });
+		const result = runCli(report);
 		expect(result.status).toBe(1);
 		expect(existsSync(report)).toBe(false);
 	});
@@ -257,7 +263,7 @@ describe('scan-report-secrets CLI', () => {
 		const file = join('data', `${encoded}.txt`);
 		writeFileSync(join(report, file), PUNCTUATED.value);
 
-		const result = run({ [PUNCTUATED.label]: PUNCTUATED.value });
+		const result = runCli(report);
 		const output = `${result.stdout}${result.stderr}`;
 		expect(result.status).toBe(1);
 		expect(output).not.toContain(encoded);
@@ -281,10 +287,7 @@ describe('findSecretsInReport, archives that misdescribe themselves', () => {
 		expect(findSecretsInReport(report, [SECRET])).toEqual([
 			{ file: join('data', 'trace.zip'), label: 'unreadable' },
 		]);
-		const result = spawnSync('bun', [CLI, report, SECRET.label], {
-			env: { ...process.env, [SECRET.label]: SECRET.value },
-			encoding: 'utf8',
-		});
+		const result = runCli(report);
 		expect(result.status).toBe(1);
 		expect(existsSync(report)).toBe(false);
 	});
@@ -298,10 +301,7 @@ describe('findSecretsInReport, archives that misdescribe themselves', () => {
 				file: join('data', 'trace.zip'),
 				label: 'unreadable',
 			});
-			const result = spawnSync('bun', [CLI, report, SECRET.label], {
-				env: { ...process.env, [SECRET.label]: SECRET.value },
-				encoding: 'utf8',
-			});
+			const result = runCli(report);
 			expect(result.status).toBe(1);
 			expect(existsSync(report)).toBe(false);
 		}
@@ -329,10 +329,7 @@ describe('scan-report-secrets CLI output', () => {
 		mkdirSync(dir);
 		writeFileSync(join(dir, 'console.txt'), PUNCTUATED.value);
 
-		const result = spawnSync('bun', [CLI, dir, PUNCTUATED.label], {
-			env: { ...process.env, [PUNCTUATED.label]: PUNCTUATED.value },
-			encoding: 'utf8',
-		});
+		const result = runCli(dir);
 		expect(result.status).toBe(1);
 		expect(existsSync(dir)).toBe(false);
 		expect(`${result.stdout}${result.stderr}`).not.toContain(encoded);

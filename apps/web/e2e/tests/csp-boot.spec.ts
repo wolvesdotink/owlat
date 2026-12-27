@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { redactForReport, testDeployments } from '../reportRedaction';
+import { redactForReport } from '../reportRedaction';
 
 /**
  * The app mounts in a real browser under the real CSP.
@@ -29,11 +29,9 @@ test.describe('app shell', () => {
 			});
 		});
 
-		// Redacted: a failing assertion prints both lists into the public report,
-		// and a blocked request or a boot error can name the deployment.
-		const deployments = testDeployments();
+		// Redacted: a failing assertion prints both lists into the public report.
 		const pageErrors: string[] = [];
-		page.on('pageerror', (error) => pageErrors.push(redactForReport(error.message, deployments)));
+		page.on('pageerror', (error) => pageErrors.push(redactForReport(error.message)));
 
 		const response = await page.goto('/auth/login');
 		expect(response?.status()).toBe(200);
@@ -46,7 +44,7 @@ test.describe('app shell', () => {
 			await page.evaluate(
 				() => (window as unknown as { __cspViolations: string[] }).__cspViolations
 			)
-		).map((violation) => redactForReport(violation, deployments));
+		).map((violation) => redactForReport(violation));
 		expect(violations, 'the deployment CSP blocked something the app needs').toEqual([]);
 		expect(pageErrors, 'the app threw while booting').toEqual([]);
 	});

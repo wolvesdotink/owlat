@@ -690,8 +690,7 @@ jobs:
           done
 
   # E2E (Playwright) runs nightly + on manual dispatch in .github/workflows/e2e.yml
-  # — out-of-band so a failure can't block PR merges. It does NOT skip on unset
-  # secrets any more: the job fails and names them.
+  # — out-of-band so a failure can't block PR merges.
 
   # packages/sdk-java is outside the bun workspace, so turbo can't track it; the
   # detect job flags it from a Dockerfile-style path diff. Its JUnit suite never

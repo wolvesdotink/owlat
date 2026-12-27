@@ -432,17 +432,17 @@ manual dispatch run the full set as a safety valve.
 
 Out of band:
 
-- **e2e.yml** (`E2E`). Playwright against a test deployment; nightly, on
-  pushes to `main` that touch `apps/web/**`, `apps/api/**` or `packages/**`,
-  and on dispatch. Fails when the `CONVEX_TEST_*` secrets are unset rather than
-  reporting green. The job owns that deployment for the length of a run: it
-  wipes the data (`POST /dev/reset`) and pushes the commit's functions before
-  driving the browser, so nothing on it survives a run and two runs must never
-  overlap. The deployment therefore needs `OWLAT_DEV_MODE` enabled and its
-  `INSTANCE_SECRET` equal to `CONVEX_TEST_INSTANCE_SECRET`. The reset spares the
-  non-tenant tables (`convex/lib/tenantTables.ts` — `keyVault`, `warmingState`,
-  `providerHealth`, …), so a breaking schema change to one of those needs the
-  deployment's volume recreated by hand before the next run can push.
+- **e2e.yml** (`E2E`). Playwright against a Convex backend of its own; nightly,
+  on pushes to `main` that touch `apps/web/**`, `apps/api/**` or `packages/**`,
+  and on dispatch. The job starts the backend on the runner from the commit's
+  `docker/convex-backend.Dockerfile`, pushes the commit's functions once, runs
+  the suite and removes the backend. It needs no secrets, and runs may overlap.
+  Don't point it at a long-lived backend: its memory grows with every deploy
+  until the kernel kills it. When the backend dies during a run, the job ends
+  with an error that says so, and every failed run prints the backend's state
+  and the end of its log and puts both into the `playwright-report` artifact
+  (`convex-backend/`). To run the suite locally, see
+  [docs/operations/development.md](docs/operations/development.md#the-e2e-suite).
 - **release.yml**, **server-release.yml**, **desktop-release.yml**.
   Tag-triggered. Each starts with `_verify.yml`, which reuses successful full
   main CI for the exact commit or calls the full CI graph as a fallback.
@@ -466,15 +466,12 @@ from `packageManager` in the root `package.json`; bump it there only.
 Every secret the workflows reference, in one place. `GITHUB_TOKEN` is provided
 by Actions and is not listed.
 
-| Secret                                                                      | Used by                                                                                             | When unset                                                |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `CONVEX_TEST_URL`, `CONVEX_TEST_SITE_URL`                                   | e2e.yml, as `NUXT_PUBLIC_CONVEX_URL` / `NUXT_PUBLIC_CONVEX_SITE_URL` of a dedicated test deployment | the E2E job fails with an error naming the missing secret |
-| `CONVEX_TEST_ADMIN_KEY`                                                     | e2e.yml, to push the commit under test's functions to that deployment before the suite runs         | the E2E job fails with an error naming the missing secret |
-| `CONVEX_TEST_INSTANCE_SECRET`                                               | e2e.yml, to call `POST /dev/reset` on that deployment (needs `OWLAT_DEV_MODE` set on it)            | the E2E job fails with an error naming the missing secret |
-| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`           | _desktop-build.yml, updater bundle signing                                                          | unsigned artifacts with a `::warning::`                   |
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | _desktop-build.yml, macOS code signing                                                              | unsigned artifacts                                        |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`                               | _desktop-build.yml, macOS notarization                                                              | unsigned artifacts                                        |
-| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`                       | _desktop-build.yml, Windows Authenticode                                                            | unsigned artifacts                                        |
+| Secret                                                                      | Used by                                    | When unset                              |
+| --------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------- |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`           | _desktop-build.yml, updater bundle signing | unsigned artifacts with a `::warning::` |
+| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | _desktop-build.yml, macOS code signing     | unsigned artifacts                      |
+| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`                               | _desktop-build.yml, macOS notarization     | unsigned artifacts                      |
+| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD`                       | _desktop-build.yml, Windows Authenticode   | unsigned artifacts                      |
 
 Setup steps for the desktop signing secrets are in `apps/desktop/README.md`.
 

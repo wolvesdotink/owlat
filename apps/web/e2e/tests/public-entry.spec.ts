@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { LoginPage } from '../page-objects/LoginPage';
 import { testUser } from '../fixtures/test-data';
-import { redactForReport, testDeployments } from '../reportRedaction';
+import { redactForReport } from '../reportRedaction';
 
 /**
  * Visits that start on a public page (/terms, /imprint) and then follow a link
@@ -37,7 +37,7 @@ function watchAuth(page: Page) {
 	});
 	page.on('console', (message) => {
 		if (message.type() === 'error' && message.text().includes('Not authenticated')) {
-			notAuthenticated.push(redactForReport(message.text(), testDeployments()));
+			notAuthenticated.push(redactForReport(message.text()));
 		}
 	});
 	return { authRequests, userAuthFrames, notAuthenticated };

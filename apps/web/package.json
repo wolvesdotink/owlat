@@ -22,9 +22,9 @@
 		"test:watch": "vitest",
 		"test:coverage": "vitest run --coverage",
 		"test:browser": "vitest run --config vitest.browser.config.ts",
-		"test:e2e": "playwright test --config=e2e/playwright.config.ts",
-		"test:e2e:ui": "playwright test --config=e2e/playwright.config.ts --ui",
-		"test:e2e:headed": "playwright test --config=e2e/playwright.config.ts --headed",
+		"test:e2e": "bun e2e/run-suite.ts",
+		"test:e2e:ui": "bun e2e/run-suite.ts --ui",
+		"test:e2e:headed": "bun e2e/run-suite.ts --headed",
 		"perf:scenarios": "bun perf/run.ts",
 		"perf:gate": "bun perf/run.ts --repeats 3"
 	},

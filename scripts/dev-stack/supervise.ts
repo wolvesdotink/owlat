@@ -44,7 +44,7 @@ function pipeLines(stream: NodeJS.ReadableStream | null, prefix: string, out: No
  * PID out again while a process group still uses it. So a launcher that exits
  * early does not take its descendants out of reach.
  */
-function signalGroup(pgid: number, signal: NodeJS.Signals | 0): boolean {
+export function signalGroup(pgid: number, signal: NodeJS.Signals | 0): boolean {
 	try {
 		process.kill(-pgid, signal);
 		return true;
