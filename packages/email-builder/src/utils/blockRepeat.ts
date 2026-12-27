@@ -1,4 +1,4 @@
-import type { BlockRepeat } from '../types';
+import type { BlockRepeat, EditorBlock, Variable, VariableType } from '../types';
 
 /**
  * Default item alias for a freshly-created repeat. The renderer substitutes
@@ -21,7 +21,9 @@ export function normalizeRepeat(
 	patch: Partial<BlockRepeat>
 ): BlockRepeat {
 	const merged = { ...current, ...patch };
-	const alias = merged.itemAlias?.trim();
+	// A typed name keeps what neither ends its token nor is escaped in it. A stored
+	// one stays, because the Block holds tokens with it.
+	const alias = (patch.itemAlias?.replace(/[^\p{L}\p{N}_-]/gu, '') ?? merged.itemAlias)?.trim();
 	const next: BlockRepeat = {
 		variable: merged.variable ?? '',
 		itemAlias: alias && alias.length > 0 ? alias : DEFAULT_ITEM_ALIAS,
@@ -31,4 +33,32 @@ export function normalizeRepeat(
 		next.maxItems = Math.floor(maxItems);
 	}
 	return next;
+}
+
+export const repeatOf = (block: EditorBlock): BlockRepeat | undefined => block.content.repeat;
+
+/** The lists a repeat can go through: only a transactional email's request holds any. */
+export const repeatVariables = (
+	variables: readonly Variable[],
+	variableType: VariableType
+): Variable[] => (variableType === 'data' ? variables.filter(({ type }) => type === 'array') : []);
+
+/** The entries of a list's example, none for text that is no list. */
+function exampleEntries(list: Variable | undefined): unknown[] {
+	try {
+		const entries: unknown = JSON.parse(list?.previewValue ?? '');
+		return Array.isArray(entries) ? entries : [];
+	} catch {
+		return [];
+	}
+}
+
+/** What stands for the fields of an entry inside the Block, as the list's example has them. */
+export function entryTokens(list: Variable | undefined, alias: string): string[] {
+	const fields = new Set(
+		exampleEntries(list).flatMap((entry) =>
+			entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.keys(entry) : []
+		)
+	);
+	return [...fields].map((field) => `{{${alias}.${field}}}`);
 }

@@ -16,12 +16,8 @@ import { getSchema } from '../../schema';
 import { editorModuleFor } from '../../blocks';
 import type { BlockAttributeSchema, PropertyGroup as PropertyGroupType } from '../../schema/types';
 import { getToolbarFields } from '../../schema/toolbar';
-import { conditionGroup } from '../../schema/definitions/_shared';
-import {
-	CONDITION_CONTEXT_KEY,
-	conditionOf,
-	type ProvidedConditionContext,
-} from '../../utils/blockCondition';
+import { sendLogicGroups } from '../../schema/sendLogicGroups';
+import { CONDITION_CONTEXT_KEY, type ProvidedConditionContext } from '../../utils/blockCondition';
 import { useToolbarPosition } from '../../composables/useToolbarPosition';
 import { getByPath } from '../../utils/propertyPath';
 import type { TextFormat } from '../../utils/textCommands';
@@ -82,7 +78,15 @@ const TAB_DEFS: TabDef[] = [
 	{
 		id: 'more',
 		icon: Slider1Icon,
-		match: ['Dark Mode', 'Responsive', 'Advanced', 'Dark', 'Mobile', 'Show Only If'],
+		match: [
+			'Dark Mode',
+			'Responsive',
+			'Advanced',
+			'Dark',
+			'Mobile',
+			'Show Only If',
+			'Repeat For Each',
+		],
 	},
 ];
 
@@ -145,15 +149,11 @@ const isContainerType = computed(() => !!editorModuleFor(props.block.type)?.chil
 
 const toolbarFields = computed(() => getToolbarFields(props.schema));
 
-// A condition no send decides here is still listed, so it can be removed.
-const conditions = inject<ProvidedConditionContext | undefined>(CONDITION_CONTEXT_KEY, undefined);
-const groups = computed<PropertyGroupType[]>(() => {
-	const condition = conditionOf(props.block);
-	const own = (schema.value?.groups ?? []).map((group) => ({ ...group, collapsed: false }));
-	return condition || conditions?.value.isHonoured(props.block.id)
-		? [...own, { ...conditionGroup, collapsed: !condition }]
-		: own;
-});
+const sendLogic = inject<ProvidedConditionContext | undefined>(CONDITION_CONTEXT_KEY, undefined);
+const groups = computed<PropertyGroupType[]>(() => [
+	...(schema.value?.groups ?? []).map((group) => ({ ...group, collapsed: false })),
+	...sendLogicGroups(props.block, sendLogic?.value),
+]);
 
 /** Map of tabId → groups for the current block schema */
 const groupsByTab = computed(() => {

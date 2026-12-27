@@ -4,7 +4,12 @@
  * wrong key, or a key that lost its words, fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { moduleFor, registeredBlockTypes, renderEmailHtml } from '@owlat/email-renderer';
+import {
+	DEFAULT_THEME,
+	moduleFor,
+	registeredBlockTypes,
+	renderEmailHtml,
+} from '@owlat/email-renderer';
 import type { EditorBlock } from '@owlat/shared';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
 import { createTestI18n, localizedWith } from '~/__tests__/i18n';
@@ -468,6 +473,26 @@ describe('contrast', () => {
 		];
 		const light = find(run(doc(ADDRESS), { blocks }), 'contrastLight');
 		expect(light.items.map((item) => item.blockId)).toEqual(['page']);
+	});
+
+	it("measures table cells in the theme's text colour, or in the client's black without one", () => {
+		const blocks = [
+			block('table', 'table', {
+				headers: ['Plan'],
+				rows: [['Basic'], ['Pro']],
+				striped: true,
+				stripeColor: '#808080',
+			}),
+		];
+		const labels = (theme: PresendInput['theme']) =>
+			find(run(doc(ADDRESS), { blocks, theme }), 'contrastLight').items.map(({ label }) => label);
+		expect(labels({ ...DEFAULT_THEME, bodyTextColor: '#dddddd' })).toEqual([
+			'#dddddd / #ffffff',
+			'#dddddd / #808080',
+		]);
+		expect(labels({ ...DEFAULT_THEME, bodyTextColor: '#1f2937' })).toEqual(['#1f2937 / #808080']);
+		// Black on this grey is readable, the renderer's own dark grey would not be.
+		expect(labels(DEFAULT_THEME)).toEqual([]);
 	});
 
 	it('skips a text colour it cannot measure', () => {
@@ -975,7 +1000,7 @@ describe('blocks with a condition', () => {
 		);
 		const check = conditions([text('a', 'A'), when('b', 'firstName', 'exists')]);
 		expect(check.status).toBe('pass');
-		expect(words(check.summary)).toContain('1 block is shown only to some');
+		expect(words(check.summary)).toContain('1 block has a condition');
 	});
 
 	it('are flagged when a campaign does not have the value', () => {
@@ -1008,6 +1033,50 @@ describe('blocks with a condition', () => {
 		expect(canBeEmpty(when('a', 'email', 'exists'))).toBe(false);
 		expect(canBeEmpty(when('a', 'company', 'notExists'))).toBe(false);
 		expect(canBeEmpty(when('a', 'company', 'exists'))).toBe(true);
+	});
+
+	const lines = (id: string, html: string, itemAlias = 'item') =>
+		text(id, html, { repeat: { variable: 'lines', itemAlias } });
+	const transactional = { transactional: { showUnsubscribe: false } };
+
+	it('a repeat needs a list, which no campaign has', () => {
+		const blocks = [text('a', 'A'), lines('b', '{{$index}} {{item.name}}')];
+		expect(conditions(blocks, transactional).status).toBe('pass');
+		const check = conditions(blocks);
+		expect(check).toMatchObject({ status: 'warning', items: [{ label: 'lines', blockId: 'b' }] });
+		expect(words(check.items[0]!.reason)).toContain('have no lists');
+	});
+
+	it('a repeat alone can leave the email empty', () => {
+		const named = when('a', 'name', 'exists');
+		const summary = (...blocks: EditorBlock[]) => words(conditions(blocks, transactional).summary);
+		expect(summary(lines('b', '{{item.name}}'))).toContain('without content');
+		expect(summary(lines('b', 'x'), named)).toContain('without content');
+		expect(summary(lines('b', 'x'), named, when('c', 'name', 'notExists'))).not.toContain(
+			'without content'
+		);
+	});
+
+	it('names the entry tokens that no repeat fills', () => {
+		const tokens = (block: EditorBlock) =>
+			conditions([text('a', 'A'), block], transactional).items.map(({ label }) => label);
+		expect(tokens(text('b', '{{item.name}} {{item.name}} {{$index}}'))).toEqual([
+			'{{item.name}}',
+			'{{$index}}',
+		]);
+		expect(tokens(lines('b', '{{item.name}} {{line.name}} {{$index}}', 'line'))).toEqual([
+			'{{item.name}}',
+		]);
+		expect(tokens(lines('b', '{{order.line.name}} {{order.name}}', 'order.line'))).toEqual([
+			'{{order.name}}',
+		]);
+	});
+
+	it('take a fallback with a dot for what it is', () => {
+		const fallback = text('b', "{{firstName|'Dr. Smith'}} {{url|'https://example.com/a.png'}}");
+		expect(run(html, { blocks: [text('a', 'A'), fallback] }).map(({ id }) => id)).not.toContain(
+			'conditions'
+		);
 	});
 
 	it('are flagged while there is nothing to compare with', () => {

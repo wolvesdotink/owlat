@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { renderEmailHtml } from '../../../renderer';
-import type { EditorBlock, TableBlockContent, TableCell, TableColumn } from '@owlat/shared';
+import type {
+	EditorBlock,
+	EmailTheme,
+	TableBlockContent,
+	TableCell,
+	TableColumn,
+} from '@owlat/shared';
 
 const styleText = (html: string): string =>
 	(html.match(/<style[^>]*>[\s\S]*?<\/style>/g) ?? []).join('\n');
@@ -255,5 +261,24 @@ describe('Enhanced Table Block', () => {
 		expect(own(cellWith(rich, 'marked'))).toBe(true);
 		expect(own(cellWith(rich, 'plain'))).toBe(false);
 		expect(own(cellWith(rich, 'Name'))).toBe(false);
+	});
+
+	it("writes body cells in the theme's text colour, and in none without one", () => {
+		const contents = {
+			rows: makeTableBlock({ striped: true }),
+			cells: makeTableBlock({
+				rows: [],
+				cells: [[{ content: 'Item 1' }, { content: 'Item 2', backgroundColor: '#ffff00' }]],
+			}),
+		};
+		for (const [shape, table] of Object.entries(contents)) {
+			const inkOf = (cell: string, theme?: EmailTheme) =>
+				/[;"]color:([^;"]*)/.exec(cellWith(renderEmailHtml([table], { theme }), cell))?.[1];
+			for (const cell of ['Item 1', 'Item 2']) {
+				expect(inkOf(cell, { bodyTextColor: '#1f2937' }), `${cell} of ${shape}`).toBe('#1f2937');
+				expect(inkOf(cell), `${cell} of ${shape}`).toBeUndefined();
+			}
+			expect(inkOf('Name', { bodyTextColor: '#1f2937' }), shape).toBe('#333333');
+		}
 	});
 });

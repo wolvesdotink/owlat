@@ -56,7 +56,6 @@ const IDENTICAL_BY_DESIGN = new Set([
 	'builder.panel.compatibility.hint',
 	'builder.subject.name',
 	'builder.subject.variable',
-	'builder.panel.repeat.referenceAfter',
 	'builder.panel.box.verticalShort',
 	'builder.panel.box.horizontalShort',
 	'builder.link.url',
@@ -105,7 +104,9 @@ describe('builder message catalogs', () => {
 			.filter(([key, message]) => german.get(key) === message && !IDENTICAL_BY_DESIGN.has(key))
 			.map(([key]) => key);
 		expect(untranslated).toEqual([]);
-		const stale = [...IDENTICAL_BY_DESIGN].filter((key) => german.get(key) !== english.get(key));
+		const stale = [...IDENTICAL_BY_DESIGN].filter(
+			(key) => !english.has(key) || german.get(key) !== english.get(key)
+		);
 		expect(stale).toEqual([]);
 	});
 

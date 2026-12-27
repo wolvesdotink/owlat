@@ -1586,9 +1586,9 @@
 			"presendChecks": {
 				"acknowledged": "Du hast diese Warnungen geprüft.",
 				"conditions": {
-					"canBeEmpty": "Jeder Block hat eine Bedingung. Wer keine davon erfüllt, bekommt eine E-Mail ohne Inhalt.",
-					"found": "Bedingungen, die du prüfen solltest: {count}",
-					"pass": "{count} Block ist nur für manche zu sehen. Die anderen Prüfungen schließen ihn ein. | {count} Blöcke sind nur für manche zu sehen. Die anderen Prüfungen schließen sie ein."
+					"canBeEmpty": "Jeder Block hat eine Bedingung oder wiederholt sich für eine Liste. Wer keine Bedingung erfüllt und keine Einträge hat, bekommt eine E-Mail ohne Inhalt.",
+					"found": "Bedingungen und Listen, die du prüfen solltest: {count}",
+					"pass": "{count} Block hat eine Bedingung oder wiederholt sich für eine Liste. Die anderen Prüfungen erfassen ihn mit. | {count} Blöcke haben eine Bedingung oder wiederholen sich für eine Liste. Die anderen Prüfungen erfassen sie mit."
 				},
 				"contrastDark": {
 					"found": "Im Dark Mode schwer lesbar: {count}",
@@ -1644,7 +1644,7 @@
 				},
 				"markReviewed": "Als geprüft markieren",
 				"names": {
-					"conditions": "Bedingungen",
+					"conditions": "Bedingungen und Listen",
 					"contrastDark": "Kontrast im Dark Mode",
 					"contrastLight": "Kontrast",
 					"imageAlt": "Alt-Text",
@@ -1673,6 +1673,7 @@
 					"conditionUnfinished": "Diese Bedingung hat noch nichts, womit sie vergleicht.",
 					"conditionUnknown": "Kampagnen und Automationen kennen nur E-Mail-Adresse, Vorname und Nachname. Dieser Wert fehlt deshalb bei allen.",
 					"emptyHref": "der Link hat keine Adresse",
+					"entryOutsideRepeat": "Das wird nirgends ersetzt, die Leute sehen es also genau so. Es wirkt nur in einem Block, der sich für eine Liste wiederholt, mit dem dort gewählten Namen für einen Eintrag.",
 					"hashHref": "der Link zeigt auf „#“ und führt nirgendwohin",
 					"httpStatus": "die Website antwortet mit {status}",
 					"imageAtLeast": "über {size} MB, halte Bilder unter {limit} MB",
@@ -1686,6 +1687,7 @@
 					"privateAddress": "zeigt auf eine private Netzwerkadresse, die Leser nicht öffnen können",
 					"redirectLoop": "leitet zu oft weiter",
 					"relativeUrl": "keine vollständige Webadresse; beginne sie mit https://",
+					"repeatWithoutList": "Kampagnen und Automationen haben keine Listen, deshalb fällt dieser Block immer weg.",
 					"subjectAllCaps": "Großbuchstaben wirken wie Schreien und lösen Spamfilter aus",
 					"subjectEmpty": "der Betreff ist leer",
 					"subjectLong": "{count} Zeichen; Gmail zeigt etwa {max}",

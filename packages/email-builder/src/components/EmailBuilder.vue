@@ -331,9 +331,9 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 		<!-- Preview mode -->
 		<div v-if="previewMode !== 'edit'" class="flex-1 min-h-0 flex flex-col overflow-hidden">
 			<PreviewConditionsBar
-				v-if="previewLeftOutBlocks > 0"
+				v-if="previewLeftOutBlocks.byCondition + previewLeftOutBlocks.byList > 0"
 				v-model:shows-every-block="previewShowsEveryBlock"
-				:left-out="previewLeftOutBlocks"
+				v-bind="previewLeftOutBlocks"
 			/>
 			<PreviewPanel
 				class="flex-1 min-h-0"

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 //
-// Where the editor offers a condition: on the Blocks whose condition a send
-// reads, which are those directly in an email or a saved block. The canvas says
-// which Blocks not everyone gets.
+// Where the editor offers a condition and a repeat: on the Blocks whose
+// settings a send reads, which are those directly in an email or a saved block,
+// and a repeat only where a send can hold a list. The canvas says which Blocks
+// not everyone gets, or gets more than once.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import EmailBuilder from '../EmailBuilder.vue';
@@ -32,7 +33,10 @@ async function builder(blocks: EditorBlock[], config: Partial<EmailBuilderConfig
 			blocks,
 			subject: 'Subject',
 			name: 'Name',
-			variables: [{ key: 'firstName', label: 'First name' }],
+			variables: [
+				{ key: 'firstName', label: 'First name' },
+				{ key: 'lines', label: 'Lines', type: 'array' },
+			],
 			config: { assetBaseUrl: undefined, ...config },
 		},
 		global: {
@@ -57,18 +61,54 @@ async function moreSections(w: VueWrapper, id: string): Promise<string[]> {
 	more.click();
 	await flushPromises();
 	const popover = [...document.querySelectorAll('[role="group"]')].at(-1);
-	if (popover?.querySelector('[data-testid="condition-field"]')) return ['Show Only If'];
-	return [];
+	return [
+		...(popover?.querySelector('[data-testid="condition-field"]') ? ['Show Only If'] : []),
+		...(popover?.querySelector('[data-testid="repeat-field"]') ? ['Repeat For Each'] : []),
+	];
 }
 
-describe('conditions in the editor', () => {
+const perLine = { repeat: { variable: 'lines', itemAlias: 'line' } };
+
+describe('conditions and repeats in the editor', () => {
 	it.each(getRegisteredTypes())('offers one for a root %s', async (type) => {
 		const w = await builder([block(type as BlockType, 'root')]);
 		expect(await moreSections(w, 'root')).toEqual(['Show Only If']);
 	});
 
+	it.each(getRegisteredTypes())('offers a repeat too where data holds lists, %s', async (type) => {
+		const w = await builder([block(type as BlockType, 'root')], { variableType: 'data' });
+		expect(await moreSections(w, 'root')).toEqual(['Show Only If', 'Repeat For Each']);
+	});
+
+	it('offers both in a saved block, which goes into either kind of email', async () => {
+		const w = await builder([block('text', 'root')], { mode: 'block' });
+		expect(await moreSections(w, 'root')).toEqual(['Show Only If', 'Repeat For Each']);
+	});
+
+	it('lists a repeat a campaign cannot hold, to remove it, and says it is left out', async () => {
+		const w = await builder([block('text', 'root', perLine)]);
+		expect(w.get('[data-testid="block-repeat"]').text()).toContain('Left out');
+		expect(await moreSections(w, 'root')).toEqual(['Show Only If', 'Repeat For Each']);
+		expect(document.querySelector('[data-testid="repeat-field"]')?.textContent).toContain(
+			'always left out'
+		);
+	});
+
+	it('names the repeat on the canvas', async () => {
+		const w = await builder([block('text', 'a', { ...onlyNamed, ...perLine })], {
+			variableType: 'data',
+		});
+		expect(w.get('[data-testid="block-repeat"]').text()).toBe('Once per entry of Lines');
+		expect(w.get('[data-testid="block-condition"]').text()).toBe('Only if First name is filled in');
+		expect(w.get('[data-block-id="a"]').attributes('aria-label')).toContain(
+			'Once per entry of Lines'
+		);
+	});
+
 	it('offers none for a block inside another, whose condition no send reads', async () => {
-		const w = await builder([block('container', 'outer', { items: [block('text', 'inner')] })]);
+		const w = await builder([block('container', 'outer', { items: [block('text', 'inner')] })], {
+			variableType: 'data',
+		});
 		expect(await moreSections(w, 'inner')).toEqual([]);
 	});
 

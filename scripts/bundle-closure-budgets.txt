@@ -209,9 +209,9 @@ route 16 pages/dashboard/preferences/writing-voice.vue
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
 # colours single columns.
-# Every block can carry a condition: its settings and their texts are part of the
-# block panel.
-route 317 pages/dashboard/send/blocks/[id]/edit.vue
+# Every block can carry a condition and a repeat: their settings and texts are
+# part of the block panel.
+route 319 pages/dashboard/send/blocks/[id]/edit.vue
 route 42 pages/dashboard/send/blocks/index.vue
 # The editor cleans pasted text, and has to do it while the paste event runs: a
 # cleaner that loads later would insert the text after keys typed in the meantime.
@@ -232,9 +232,9 @@ route 42 pages/dashboard/send/blocks/index.vue
 # colours single columns.
 # The email check also opens from the transactional editor, as a lazy dialog. Code
 # it shares with this page is cut into chunks of its own, which compress less.
-# Every block can carry a condition: its settings and their texts are part of the
-# block panel.
-route 351 pages/dashboard/send/emails/[id]/edit.vue
+# Every block can carry a condition and a repeat: their settings and texts are
+# part of the block panel.
+route 353 pages/dashboard/send/emails/[id]/edit.vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
 # client simulators behind `targetClient`.
@@ -276,9 +276,9 @@ route 32 pages/dashboard/send/media.vue
 # colours single columns.
 # "Check email" and the block it shows load with the editor; the checks load with
 # their dialog, and the code both use is cut into chunks of its own.
-# Every block can carry a condition: its settings and their texts are part of the
-# block panel.
-route 345 pages/dashboard/send/transactional/[id]/edit.vue
+# Every block can carry a condition and a repeat: their settings and texts are
+# part of the block panel.
+route 347 pages/dashboard/send/transactional/[id]/edit.vue
 route 18 pages/dashboard/send/transactional/[id]/sends/[sendId].vue
 # Renders the email to save its HTML, so the whole renderer loads with the page:
 # the markup for each mail client, its colours, the list of mail clients, and the
@@ -318,11 +318,11 @@ deferred 127 ../../../node_modules/posthog-js/dist/module.mjs
 # Holds the compatibility notes of every block, which are its content.
 # It loads the editor's texts in English and German, which hold the advice the
 # block panel shows beside a field.
-deferred 25 ../../../packages/email-builder/src/preview/components/AnalysisPanel.vue
+deferred 26 ../../../packages/email-builder/src/preview/components/AnalysisPanel.vue
 # These three carry the builder's copy, which cannot load later.
 deferred 22 ../../../packages/email-builder/src/preview/components/DiffPanel.vue
 deferred 24 ../../../packages/email-builder/src/preview/components/RenderOptionsPanel.vue
-deferred 23 ../../../packages/email-builder/src/preview/components/clientSelector/ClientDropdown.vue
+deferred 24 ../../../packages/email-builder/src/preview/components/clientSelector/ClientDropdown.vue
 deferred 67 ../../../packages/shared/src/generated/caniemail-data.json
 deferred 3 ../../../packages/ui/i18n/locales/de.json
 deferred 3 ../../desktop/src/autostart.ts
@@ -517,9 +517,9 @@ deferred 3 postboxCheckForMail
 # with the send's code.
 # The block panel shows what mail clients do with a value beside its field, and
 # colours single columns.
-# Every block can carry a condition: its settings and their texts are part of the
-# block panel.
-deferred 267 src
+# Every block can carry a condition and a repeat: their settings and texts are
+# part of the block panel.
+deferred 269 src
 deferred 4 useDesktopAppSettings
 deferred 9 useDesktopWorkspaces
 deferred 10 usePostboxOfflineCache

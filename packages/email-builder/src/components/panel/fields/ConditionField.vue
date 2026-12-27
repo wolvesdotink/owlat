@@ -3,7 +3,7 @@
  * "Show Only If" of a Block: the variable it asks about, how, and what happens
  * to someone the email has no value for.
  */
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { BlockCondition, EditorBlock } from '../../../types';
 import {
 	CONDITION_CONTEXT_KEY,
@@ -20,6 +20,7 @@ import { useBuilderI18n } from '../../../i18n/useBuilderI18n';
 import FieldLabel from '../../ui/FieldLabel.vue';
 import SelectField from './SelectField.vue';
 import TextField from './TextField.vue';
+import VariablePicker from './VariablePicker.vue';
 
 const props = defineProps<{ block: EditorBlock }>();
 const emit = defineEmits<{ (e: 'update', value: BlockCondition | undefined): void }>();
@@ -27,38 +28,15 @@ const emit = defineEmits<{ (e: 'update', value: BlockCondition | undefined): voi
 const { t, label } = useBuilderI18n();
 const context = inject<ProvidedConditionContext | undefined>(CONDITION_CONTEXT_KEY, undefined);
 
-/** Never a variable's name: a name holds no spaces. */
-const OTHER = 'other variable';
-
 const condition = computed(() => conditionOf(props.block));
 const isHonoured = computed(() => context?.value.isHonoured(props.block.id) ?? false);
 const known = computed(() =>
 	context?.value.variables.find(({ key }) => key === condition.value?.variable)
 );
 
-// The free text field stays while its text is being typed, also when that text
-// is a listed name for a moment.
-const isTyping = ref(false);
-watch(
-	() => props.block.id,
-	() => (isTyping.value = false)
+const hasVariables = computed(
+	() => !!context?.value.allowsOther || !!context?.value.variables.length || !!condition.value
 );
-const showsName = computed(
-	() => !!context?.value.allowsOther && (isTyping.value || (!!condition.value && !known.value))
-);
-
-const variableOptions = computed(() => {
-	const options = (context?.value.variables ?? []).map(({ key, label: name }) => ({
-		label: name,
-		value: key,
-	}));
-	if (context?.value.allowsOther) {
-		options.push({ label: t('builder.condition.otherVariable'), value: OTHER });
-	} else if (condition.value && !known.value) {
-		options.push({ label: condition.value.variable, value: condition.value.variable });
-	}
-	return options;
-});
 
 const operatorOptions = computed(() =>
 	conditionOperatorOptions.map((option) => ({ ...option, label: label(option.label) }))
@@ -84,20 +62,15 @@ function update(patch: Partial<BlockCondition>) {
 	emit('update', normalizeCondition(condition.value, patch));
 }
 
-function pickVariable(value: string) {
-	isTyping.value = value === OTHER;
-	if (value !== OTHER) update({ variable: value });
-}
-
 /** A condition without a name would hide the Block from everyone. */
-function typeVariable(value: string) {
-	const variable = value.trim();
+function pickVariable(variable: string | undefined) {
 	if (variable) update({ variable });
 	else emit('update', undefined);
 }
 
+const removals = ref(0);
 function remove() {
-	isTyping.value = false;
+	removals.value++;
 	emit('update', undefined);
 }
 </script>
@@ -108,31 +81,21 @@ function remove() {
 			{{ t('builder.condition.ignoredHere') }}
 		</p>
 
-		<p
-			v-else-if="variableOptions.length === 0"
-			class="text-caption leading-[1.4] text-text-secondary m-0"
-		>
+		<p v-else-if="!hasVariables" class="text-caption leading-[1.4] text-text-secondary m-0">
 			{{ t('builder.condition.noVariables') }}
 		</p>
 
 		<template v-else>
-			<div class="flex flex-col gap-[5px]">
-				<FieldLabel>{{ t('builder.condition.variable') }}</FieldLabel>
-				<SelectField
-					:label="t('builder.condition.variable')"
-					:value="showsName ? OTHER : condition?.variable"
-					:options="variableOptions"
-					:placeholder="t('builder.condition.always')"
-					@update="(value) => pickVariable(value as string)"
-				/>
-				<TextField
-					v-if="showsName"
-					:label="t('builder.condition.variableName')"
-					:value="condition?.variable ?? ''"
-					:placeholder="t('builder.condition.variableName')"
-					@update="typeVariable"
-				/>
-			</div>
+			<VariablePicker
+				:key="`${block.id} ${removals}`"
+				:label="t('builder.condition.variable')"
+				:value="condition?.variable"
+				:variables="context?.variables ?? []"
+				:allows-other="!!context?.allowsOther"
+				:other-label="t('builder.condition.otherVariable')"
+				:placeholder="t('builder.condition.always')"
+				@pick="pickVariable"
+			/>
 
 			<div v-if="condition" class="flex flex-col gap-[5px]">
 				<FieldLabel>{{ t('builder.condition.operator') }}</FieldLabel>

@@ -5,7 +5,7 @@
  * readable one.
  */
 import { describe, expect, it } from 'vitest';
-import { moduleFor } from '@owlat/email-renderer';
+import { DEFAULT_THEME, moduleFor } from '@owlat/email-renderer';
 import type { BlockType, EditorBlock, EmailTheme } from '@owlat/shared';
 import { parseCssColor, toCss } from '@owlat/shared/cssColor';
 import { DEFAULT_EMAIL_THEME } from '@owlat/shared/emailDefaults';
@@ -123,7 +123,7 @@ const unreadable = async (
 const CHECKS = { light: lightContrastItems, dark: darkContrastItems };
 
 const found = (mode: Mode, blocks: EditorBlock[], theme?: EmailTheme): unknown[] =>
-	CHECKS[mode](blocks, { ...DEFAULT_EMAIL_THEME, ...theme })
+	CHECKS[mode](blocks, { ...DEFAULT_THEME, ...theme })
 		.map(({ label }) => label)
 		// Two blocks can share a pair, which `unreadable` names once.
 		.filter((label, index, all) => all.indexOf(label) === index)
@@ -205,6 +205,22 @@ describe.each<Mode>(['light', 'dark'])('the contrast check agrees with a %s clie
 				block('table', {}),
 			];
 			expect(found(mode, blocks, theme), surface).toEqual(await unreadable(mode, blocks, theme));
+		}
+	});
+
+	it("for table cells in the theme's text colour", async () => {
+		for (const [surface, colors] of Object.entries(SURFACES)) {
+			for (const bodyTextColor of INKS) {
+				const theme: EmailTheme = { bodyTextColor };
+				const blocks = Object.keys(BLOCKS)
+					.filter((name) => name.startsWith('table'))
+					.map((name) => {
+						const [type, own] = BLOCKS[name]!('#333333');
+						return block(type, { ...own, ...colors });
+					});
+				const at = `${bodyTextColor} on ${surface}`;
+				expect(found(mode, blocks, theme), at).toEqual(await unreadable(mode, blocks, theme));
+			}
 		}
 	});
 });

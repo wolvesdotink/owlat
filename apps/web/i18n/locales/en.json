@@ -1586,9 +1586,9 @@
 			"presendChecks": {
 				"acknowledged": "You've reviewed these warnings.",
 				"conditions": {
-					"canBeEmpty": "Every block has a condition. Someone who meets none of them gets an email without content.",
-					"found": "Conditions to look at: {count}",
-					"pass": "{count} block is shown only to some. The other checks cover it too. | {count} blocks are shown only to some. The other checks cover them too."
+					"canBeEmpty": "Every block has a condition or repeats for a list. Someone who meets no condition and has no list entries gets an email without content.",
+					"found": "Conditions and lists to look at: {count}",
+					"pass": "{count} block has a condition or repeats for a list. The other checks cover it too. | {count} blocks have a condition or repeat for a list. The other checks cover them too."
 				},
 				"contrastDark": {
 					"found": "Hard to read in dark mode: {count}",
@@ -1644,7 +1644,7 @@
 				},
 				"markReviewed": "Mark as reviewed",
 				"names": {
-					"conditions": "Conditions",
+					"conditions": "Conditions and lists",
 					"contrastDark": "Dark mode contrast",
 					"contrastLight": "Contrast",
 					"imageAlt": "Alt text",
@@ -1673,6 +1673,7 @@
 					"conditionUnfinished": "This condition has nothing to compare with yet.",
 					"conditionUnknown": "Campaigns and automations only know the email address, first name and last name. For everyone this value counts as missing.",
 					"emptyHref": "the link has no address",
+					"entryOutsideRepeat": "Nothing fills this in, so people see it as it is written. It only works in a block that repeats for a list, with the entry name set there.",
 					"hashHref": "the link points to “#” and goes nowhere",
 					"httpStatus": "the site answers {status}",
 					"imageAtLeast": "over {size} MB, keep images under {limit} MB",
@@ -1686,6 +1687,7 @@
 					"privateAddress": "points at a private network address readers can't open",
 					"redirectLoop": "redirects too many times",
 					"relativeUrl": "not a full web address; start it with https://",
+					"repeatWithoutList": "Campaigns and automations have no lists, so this block is always left out.",
 					"subjectAllCaps": "all capitals reads as shouting and trips spam filters",
 					"subjectEmpty": "the subject is empty",
 					"subjectLong": "{count} characters; Gmail shows about {max}",

@@ -350,6 +350,68 @@ describe('composeForSend — transactional', () => {
 		expect(composed.transformConfig).toBeNull();
 	});
 
+	it("writes a repeated block's Outlook comments and custom HTML once per entry, whole", () => {
+		const repeat = { variable: 'lines', itemAlias: 'line' };
+		const blocks = [
+			{
+				id: 'button',
+				type: 'button',
+				content: {
+					text: 'Track {{line.name}}',
+					url: 'https://example.com/track/{{line.id}}',
+					backgroundColor: '#000000',
+					textColor: '#ffffff',
+					borderRadius: 8,
+					repeat,
+				},
+			},
+			{
+				// Outlook draws a button of a known width and text as a shape.
+				id: 'shape',
+				type: 'button',
+				content: {
+					text: 'Track',
+					url: 'https://example.com/shape/{{line.id}}',
+					backgroundColor: '#000000',
+					textColor: '#ffffff',
+					borderRadius: 8,
+					buttonWidth: '200px',
+					repeat,
+				},
+			},
+			{
+				id: 'raw',
+				type: 'rawHtml',
+				content: { html: '<table><tr><td>Item {{line.name}}</td></tr></table>', repeat },
+			},
+		] as unknown as Parameters<typeof renderEmailHtml>[0];
+		const htmlContent = renderEmailHtml(blocks, { variableType: 'data', sendTimeBlockLogic: true });
+		const send = (lines: unknown[]) =>
+			composeForSend({
+				kind: 'transactional',
+				template: { subject: 's', htmlContent },
+				dataVariables: { lines },
+			}).html;
+		const count = (html: string, part: string | RegExp) => html.split(part).length - 1;
+		const none = send([]);
+		const one = send([{ id: 'a b', name: 'Tent & "poles"' }]);
+		const two = send([
+			{ id: 'a b', name: 'Tent & "poles"' },
+			{ id: '7', name: 'Stove' },
+		]);
+
+		const added = (html: string, part: string | RegExp) => count(html, part) - count(none, part);
+		for (const part of [/<!--\[if [^\]]*mso/, '<![endif]', '<v:roundrect', '<table', '</table>']) {
+			expect(added(one, part)).toBeGreaterThan(0);
+			expect(added(two, part)).toBe(2 * added(one, part));
+		}
+		expect(count(two, /<!--\[if/)).toBe(count(two, '<![endif]'));
+		expect(two).toContain('Item Tent &amp; &quot;poles&quot;');
+		expect(two).toContain('Item Stove');
+		expect(two).toContain('https://example.com/track/a%20b');
+		expect(two).not.toMatch(/owlat:|\{\{/);
+	});
+
 	it('derives a text part without the hidden preheader, or from the preheader alone for an image-only email', () => {
 		const html = (body: string) =>
 			renderEmailHtml(body ? [{ id: 't', type: 'text', content: { html: body } } as never] : [], {
