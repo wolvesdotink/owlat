@@ -35,6 +35,11 @@
 #       Run the command with `--time --json-output <dir>/semgrep.json`
 #       appended, check the report, and re-run once into
 #       <dir>/semgrep-retry.json if fixpoint timeouts were the only problem.
+#   check-semgrep-timeouts.sh --scan-parallel <dir> -- <semgrep scan command...>
+#       Run three disjoint `--jobs 1` partitions in parallel (`apps/api/convex`,
+#       `apps/web/app`, and `.` excluding both) so each OS process keeps its own
+#       unshared process CPU clock while utilising multiple cores, then check
+#       every report and re-run only timed-out partitions once.
 # Exit:
 #   0 no fixpoint timeouts; 1 fixpoint timeouts; 2 unusable report;
 #   with --scan, a failing scan's own exit code (findings: 1).
@@ -271,8 +276,133 @@ if [ "${1:-}" = --scan ]; then
 	exit "$rc"
 fi
 
+if [ "${1:-}" = --scan-parallel ]; then
+	if [ "$#" -lt 4 ] || [ "$3" != -- ]; then
+		echo "usage: $0 --scan-parallel <dir> -- <semgrep scan command...>" >&2
+		exit 2
+	fi
+	dir=$2
+	shift 3
+
+	# Partition the tree into three balanced, disjoint scopes whose union is the
+	# entire repository (`rest` scans `.` minus the two large subtrees, so new
+	# paths are always covered). Each partition runs in its own OS process with
+	# `--jobs 1`, preserving an unshared process CPU budget per function.
+	partition_targets() {
+		case "$1" in
+			api) printf '%s\n' apps/api/convex ;;
+			web) printf '%s\n' apps/web/app ;;
+			rest) printf '%s\n' --exclude apps/api/convex --exclude apps/web/app . ;;
+			*) echo "unknown partition: $1" >&2; exit 2 ;;
+		esac
+	}
+
+	run_partitions() {
+		local suffix=$1
+		shift
+		local parts=()
+		while [ "$#" -gt 0 ] && [ "$1" != -- ]; do
+			parts+=("$1")
+			shift
+		done
+		shift # drop --
+		local pids=()
+		local p target_args=()
+		for p in "${parts[@]}"; do
+			local report="$dir/semgrep-${p}${suffix}.json"
+			local log="$dir/log-${p}${suffix}.txt"
+			local ptmp="$dir/tmp-${p}${suffix}"
+			mkdir -p "$ptmp"
+			rm -f "$report" "$log"
+			target_args=()
+			while IFS= read -r line; do target_args+=("$line"); done < <(partition_targets "$p")
+			(
+				TMPDIR="$ptmp" SEMGREP_SETTINGS_FILE="$ptmp/settings.yml" \
+					"$@" "${target_args[@]}" --time --json-output "$report"
+			) >"$log" 2>&1 &
+			pids+=("$!")
+		done
+
+		local first_fail_rc=0
+		local i
+		for i in "${!parts[@]}"; do
+			local p="${parts[$i]}"
+			local rc=0
+			wait "${pids[$i]}" || rc=$?
+			echo "== Semgrep partition: $p${suffix:+ ($suffix)}"
+			if [ -s "$dir/log-${p}${suffix}.txt" ]; then
+				suspend_commands
+				cat "$dir/log-${p}${suffix}.txt"
+				resume_commands
+			fi
+			if [ "$rc" -ne 0 ] && [ "$first_fail_rc" -eq 0 ]; then
+				first_fail_rc=$rc
+			fi
+		done
+		return "$first_fail_rc"
+	}
+
+	parts=(api web rest)
+	rc=0
+	run_partitions "" "${parts[@]}" -- "$@" || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo
+		echo "Semgrep exited $rc (findings or a scan failure). Not re-running."
+		for p in "${parts[@]}"; do
+			if [ -s "$dir/semgrep-${p}.json" ]; then
+				(check_report "$dir/semgrep-${p}.json" "first scan: $p" error) || true
+			fi
+		done
+		exit "$rc"
+	fi
+
+	retry_parts=()
+	for p in "${parts[@]}"; do
+		prc=0
+		check_report "$dir/semgrep-${p}.json" "first scan: $p" warning || prc=$?
+		if [ "$prc" -eq "$FAILED_CLOSED" ]; then
+			exit "$FAILED_CLOSED"
+		elif [ "$prc" -ne 0 ]; then
+			retry_parts+=("$p")
+		fi
+	done
+	[ "${#retry_parts[@]}" -eq 0 ] && exit 0
+
+	echo
+	echo "Fixpoint timeouts were the only problem in partition(s): ${retry_parts[*]}. Re-running once; it passes only without any."
+	rc=0
+	run_partitions "-retry" "${retry_parts[@]}" -- "$@" || rc=$?
+	if [ "$rc" -ne 0 ]; then
+		echo
+		echo "Semgrep exited $rc (findings or a scan failure). Not re-running."
+		for p in "${retry_parts[@]}"; do
+			if [ -s "$dir/semgrep-${p}-retry.json" ]; then
+				(check_report "$dir/semgrep-${p}-retry.json" "re-run: $p" error) || true
+			fi
+		done
+		exit "$rc"
+	fi
+
+	failed=0
+	for p in "${retry_parts[@]}"; do
+		prc=0
+		check_report "$dir/semgrep-${p}-retry.json" "re-run: $p" error || prc=$?
+		if [ "$prc" -eq "$FAILED_CLOSED" ]; then
+			exit "$FAILED_CLOSED"
+		elif [ "$prc" -ne 0 ]; then
+			failed=1
+		fi
+	done
+	if [ "$failed" -ne 0 ]; then
+		echo
+		echo "Failing: fixpoint timeouts in two complete scans. See the header of $0."
+		exit 1
+	fi
+	exit 0
+fi
+
 if [ "$#" -ne 1 ]; then
-	echo "usage: $0 <semgrep.json> | --scan <dir> -- <semgrep scan command...>" >&2
+	echo "usage: $0 <semgrep.json> | --scan <dir> -- <semgrep scan command...> | --scan-parallel <dir> -- <semgrep scan command...>" >&2
 	exit 2
 fi
 rc=0

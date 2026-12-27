@@ -254,3 +254,66 @@ export async function scan(runs: FakeRun[]): Promise<Outcome & { invocations: st
 	}
 	return { ...outcome, invocations };
 }
+
+/**
+ * Runs `--scan-parallel <dir> -- <fake semgrep> scan --error` where each
+ * partition (`api`, `web`, `rest`) plays its own sequence of runs.
+ */
+export async function scanParallel(
+	runsByPartition: Record<'api' | 'web' | 'rest', FakeRun[]>
+): Promise<Outcome & { invocations: Record<'api' | 'web' | 'rest', string[][]> }> {
+	const root = await tempRoot();
+	for (const part of ['api', 'web', 'rest'] as const) {
+		for (const [i, step] of runsByPartition[part].entries()) {
+			if (step.report !== null)
+				await writeFile(join(root, `report.${part}.${i + 1}`), step.report, 'utf8');
+			await writeFile(join(root, `rc.${part}.${i + 1}`), String(step.exitCode ?? 0), 'utf8');
+			await writeFile(join(root, `out.${part}.${i + 1}`), step.stdout ?? '', 'utf8');
+		}
+	}
+	const fake = join(root, 'semgrep');
+	await writeFile(
+		fake,
+		[
+			'#!/usr/bin/env bash',
+			`state=${JSON.stringify(root)}`,
+			'out=""; prev=""',
+			'for a in "$@"; do [ "$prev" = --json-output ] && out=$a; prev=$a; done',
+			'base="$(basename "$out")"',
+			'case "$base" in',
+			'  semgrep-api*) part=api ;;',
+			'  semgrep-web*) part=web ;;',
+			'  semgrep-rest*) part=rest ;;',
+			'  *) echo "unexpected output $out" >&2; exit 9 ;;',
+			'esac',
+			'n=$(( $(cat "$state/count.$part" 2>/dev/null || echo 0) + 1 ))',
+			'echo "$n" > "$state/count.$part"',
+			'printf "%s\\n" "$@" > "$state/args.$part.$n"',
+			'if [ -f "$state/report.$part.$n" ]; then cp "$state/report.$part.$n" "$out"; fi',
+			'cat "$state/out.$part.$n" 2>/dev/null || true',
+			'exit "$(cat "$state/rc.$part.$n" 2>/dev/null || echo 0)"',
+			'',
+		].join('\n'),
+		'utf8'
+	);
+	await chmod(fake, 0o755);
+	const outcome = await invoke(
+		root,
+		['--scan-parallel', root, '--', fake, 'scan', '--error'],
+		true
+	);
+	const invocations: Record<'api' | 'web' | 'rest', string[][]> = { api: [], web: [], rest: [] };
+	for (const part of ['api', 'web', 'rest'] as const) {
+		const count = Number(await readFile(join(root, `count.${part}`), 'utf8').catch(() => '0'));
+		for (let n = 1; n <= count; n++) {
+			const args = await readFile(join(root, `args.${part}.${n}`), 'utf8');
+			invocations[part].push(
+				args
+					.trimEnd()
+					.split('\n')
+					.map((arg) => arg.replace(root, '<dir>'))
+			);
+		}
+	}
+	return { ...outcome, invocations };
+}

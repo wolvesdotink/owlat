@@ -72,14 +72,13 @@ jobs:
         run: semgrep scan --validate --config .semgrep.yml
 
       # One `--test` run per file: `--test` pairs one config file with one
-      # target file.
+      # target file. Each test reads only the checkout, so run them across the
+      # runner's cores in parallel.
       - name: Test local rules
         run: |
-          set -e
-          for f in .semgrep/tests/*.ts .semgrep/tests/read-forms/*.ts; do
-            echo "== $f"
-            semgrep --test --config .semgrep.yml "$f"
-          done
+          set -euo pipefail
+          printf '%s\0' .semgrep/tests/*.ts .semgrep/tests/read-forms/*.ts \
+            | xargs -0 -P "$(nproc)" -n 1 sh -c 'echo "== $1"; semgrep --test --config .semgrep.yml "$1"' _
 
       # Bundled rulesets cover the OWASP top 10 classes most relevant to
       # this stack (XSS, SSRF, prototype-pollution, hardcoded-secrets).
@@ -91,18 +90,17 @@ jobs:
       # signal is already covered by p/javascript + p/security-audit + p/secrets.
       # Test fixtures, docs examples, and templates are excluded via .semgrepignore.
       #
-      # `--jobs 1`: Semgrep stops taint analysis of a function after 0.2 s of
-      # process CPU time (not configurable). With parallel jobs every worker's
-      # CPU time counts against that budget, so functions timed out at random
-      # and their findings went missing. One job gives each function the full
-      # budget. The scan runs through check-semgrep-timeouts.sh, which adds
-      # `--time --json-output`, reports fixpoint timeouts and scan errors in
-      # the log and the job summary (Semgrep's exit code ignores both), and
-      # fails on fixpoint timeouts. A scan whose only problem is fixpoint
-      # timeouts is re-run once; findings fail at once.
+      # `--jobs 1` per OS process: Semgrep stops taint analysis of a function
+      # after 0.2 s of process CPU time (not configurable). With parallel jobs
+      # inside one process every worker's CPU time counts against that budget,
+      # so functions timed out at random and their findings went missing.
+      # `--scan-parallel` runs three disjoint `--jobs 1` OS processes side by
+      # side so each function keeps its own unshared process CPU budget while
+      # utilizing multiple cores, checks every partition's fixpoint timeouts
+      # and errors, and re-runs only timed-out partitions once.
       - name: Semgrep scan
         run: >-
-          bash scripts/check-semgrep-timeouts.sh --scan "$RUNNER_TEMP" --
+          bash scripts/check-semgrep-timeouts.sh --scan-parallel "$RUNNER_TEMP" --
           semgrep scan --error
           --jobs 1
           --config p/javascript
@@ -123,12 +121,25 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Full history: gitleaks detect scans every commit, which is the
-          # pre-publication guarantee we want for an OSS repo.
+          # Full history on branch pushes and nightly schedules; PRs scan their
+          # own commit range against the base SHA (main is already scanned over
+          # full history on push and nightly).
           fetch-depth: 0
 
-      - name: Run gitleaks over the full history
-        run: >-
-          docker run --rm -v "$PWD:/repo"
-          ghcr.io/gitleaks/gitleaks:v8.30.1
-          detect --source /repo --no-banner --redact --exit-code 1
+      - name: Run gitleaks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          log_opts=()
+          if [ "$EVENT_NAME" = pull_request ] && [ -n "$BASE_SHA" ] \
+            && git merge-base --is-ancestor "$BASE_SHA" HEAD 2>/dev/null; then
+            log_opts=(--log-opts="${BASE_SHA}..HEAD")
+            echo "Scanning PR commit range ${BASE_SHA}..HEAD"
+          else
+            echo "Scanning full git history"
+          fi
+          docker run --rm -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            detect --source /repo --no-banner --redact --exit-code 1 "${log_opts[@]}"
