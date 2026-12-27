@@ -1,5 +1,5 @@
 import { convexTest } from 'convex-test';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import schema from '../schema';
 import { internal } from '../_generated/api';
 import {
@@ -996,6 +996,67 @@ describe('sendLifecycle.transition — complained', () => {
 				.collect();
 			expect(activities).toHaveLength(1);
 		});
+	});
+
+	// The mail server can hand over one bounce or complaint twice: its
+	// deduplication expires, and a Redis failure can lose the mark of a delivery.
+	it.each([
+		['complaint', { to: 'complained' as const }],
+		['hard bounce', { to: 'bounced' as const, bounceType: 'hard' as const }],
+		['soft bounce', { to: 'bounced' as const, bounceType: 'soft' as const }],
+	])('a %s reported twice leaves what one report leaves', async (name, outcome) => {
+		vi.useFakeTimers();
+		try {
+			const t = convexTest(schema, modules);
+			const email = 'twice@example.com';
+			const { campaignId, contactId, sendId } = await t.run(async (ctx) => {
+				const campaignId = await ctx.db.insert('campaigns', createTestCampaign());
+				const contactId = await ctx.db.insert('contacts', createTestContact({ email }));
+				const sendId = await ctx.db.insert(
+					'emailSends',
+					createTestEmailSend({ campaignId, contactId, status: 'sent', contactEmail: email })
+				);
+				await ctx.db.insert('contentScanResults', {
+					resourceType: 'campaign',
+					resourceId: campaignId,
+					score: 10,
+					level: 'clean',
+					flags: [],
+					scannedAt: Date.now(),
+				});
+				return { campaignId, contactId, sendId };
+			});
+			const report = (at: number) =>
+				t.mutation(internal.delivery.sendLifecycle.transition, {
+					send: { kind: 'campaign', id: sendId },
+					transition: { ...outcome, at },
+				});
+			const state = () =>
+				t.run(async (ctx) => ({
+					send: await ctx.db.get(sendId),
+					contact: await ctx.db.get(contactId),
+					campaign: await readCampaignWithStats(ctx, campaignId),
+					scans: await ctx.db.query('contentScanResults').collect(),
+					blocked: await ctx.db.query('blockedEmails').collect(),
+					activities: await ctx.db.query('contactActivities').collect(),
+					daily: await ctx.db.query('sendDailyStats').collect(),
+					scheduled: await ctx.db.system.query('_scheduled_functions').collect(),
+				}));
+
+			expect(await report(1000)).toMatchObject({ ok: true, applied: 'transitioned' });
+			const once = await state();
+			expect(once.activities).toHaveLength(1);
+			// One soft bounce blocks nobody, and only a complaint flags the content.
+			expect(once.blocked).toHaveLength(name === 'soft bounce' ? 0 : 1);
+			expect(once.scans[0]?.flags).toHaveLength(name === 'complaint' ? 1 : 0);
+			// The customer's webhook goes out through the scheduler.
+			expect(once.scheduled.map((job) => job.name).join()).toContain('webhooks');
+
+			expect(await report(2000)).toMatchObject({ ok: true, applied: 'duplicate' });
+			expect(await state()).toEqual(once);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	// PR-13: when an ARF complaint carries only a recipient address (no
