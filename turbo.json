@@ -44,6 +44,18 @@
 				"$TURBO_ROOT$/scripts/json.ts"
 			]
 		},
+		// Conformance lists `@owlat/docs` in devDependencies so `turbo --affected`
+		// re-runs its tutorial tests on doc edits. Its typecheck never reads docs
+		// build output, so ordering only on the built contract packages avoids
+		// running a full `nuxt generate` of the docs site during `turbo typecheck`.
+		"@owlat/plugin-conformance#typecheck": {
+			"dependsOn": ["@owlat/provider-kit#build", "@owlat/plugin-kit#build"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/scripts/perf-bench/**",
+				"$TURBO_ROOT$/scripts/json.ts"
+			]
+		},
 		// oxlint follows imports into the workspace packages a package depends on
 		// (import/no-cycle reads them), so a lint result depends on their sources
 		// too. The transit dependency folds each dependency package's file hash

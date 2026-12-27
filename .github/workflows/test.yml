@@ -402,8 +402,27 @@ jobs:
       - name: Turborepo remote cache
         if: github.ref_type != 'tag'
         uses: rharkor/caching-for-turbo@74fd4fd6e8e7771af315fea79708a924fa9107f5 # v2.5.4
+      # Main owns the vue-tsc build info; PRs restore it read-only so incremental
+      # vue-tsc re-checks only changed files and their dependents without
+      # churning the repository cache quota.
+      - name: Restore web vue-tsc build info
+        id: web-typecheck-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/web/node_modules/.cache/typecheck/vue-tsc.tsbuildinfo
+          key: web-tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'apps/web/tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            web-tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'apps/web/tsconfig.json') }}-
       - name: Typecheck workspaces and scripts
+        env:
+          OWLAT_WEB_TYPECHECK_INCREMENTAL: '1'
         run: bun run ci:typecheck
+      - name: Save web vue-tsc build info on main
+        if: github.ref == 'refs/heads/main' && steps.web-typecheck-cache.outputs.cache-hit != 'true' && hashFiles('apps/web/node_modules/.cache/typecheck/vue-tsc.tsbuildinfo') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/web/node_modules/.cache/typecheck/vue-tsc.tsbuildinfo
+          key: ${{ steps.web-typecheck-cache.outputs.cache-primary-key }}
 
   docker-build:
     name: Docker Build (${{ matrix.name }})
