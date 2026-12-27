@@ -1,6 +1,6 @@
 {
-	"release": "v0.6.31",
-	"commit": "8b6b77bb2f129b7e587f59fbddab546aab0b18be",
+	"release": "v0.6.32",
+	"commit": "605122e82e1171b99a8f4450720507378d1c9ffb",
 	"tables": {
 		"accessRequests": {"type": "object", "value": {
 			"authUserId": {"fieldType":{"type":"string"},"optional":false},
@@ -4550,6 +4550,9 @@
 		"delivery/dnsblAccess:setSpamhausKey": {"kind":"action","visibility":"public","args":{"type":"object","value":{"key":{"fieldType":{"type":"union","value":[{"type":"string"},{"type":"null"}]},"optional":false}}}},
 		"delivery/fallbackProvider:setFallbackProvider": {"kind":"mutation","visibility":"public","args":{"type":"object","value":{"providerType":{"fieldType":{"type":"union","value":[{"type":"string"},{"type":"null"}]},"optional":false}}}},
 		"delivery/health:getDeliveryHealth": {"kind":"query","visibility":"public","args":{"type":"object","value":{}}},
+		"delivery/ipPools:checkAddress": {"kind":"action","visibility":"public","args":{"type":"object","value":{"address":{"fieldType":{"type":"string"},"optional":false}}}},
+		"delivery/ipPools:checkSpf": {"kind":"action","visibility":"public","args":{"type":"object","value":{"addresses":{"fieldType":{"type":"array","value":{"type":"string"}},"optional":false}}}},
+		"delivery/ipPools:refresh": {"kind":"action","visibility":"public","args":{"type":"object","value":{"recheckIdentity":{"fieldType":{"type":"boolean"},"optional":false}}}},
 		"delivery/ipv6Setup:checkAddress": {"kind":"action","visibility":"public","args":{"type":"object","value":{"address":{"fieldType":{"type":"string"},"optional":false}}}},
 		"delivery/observabilityStatus:get": {"kind":"query","visibility":"public","args":{"type":"object","value":{}}},
 		"delivery/outgoing:listOutgoing": {"kind":"query","visibility":"public","args":{"type":"object","value":{"source":{"fieldType":{"type":"union","value":[{"type":"literal","value":"campaign"},{"type":"literal","value":"single"}]},"optional":false},"status":{"fieldType":{"type":"union","value":[{"type":"literal","value":"queued"},{"type":"literal","value":"sent"},{"type":"literal","value":"failed"},{"type":"literal","value":"delivered"},{"type":"literal","value":"opened"},{"type":"literal","value":"clicked"},{"type":"literal","value":"bounced"},{"type":"literal","value":"complained"},{"type":"literal","value":"cancelled"}]},"optional":true},"paginationOpts":{"fieldType":{"type":"object","value":{"numItems":{"fieldType":{"type":"number"},"optional":false},"cursor":{"fieldType":{"type":"union","value":[{"type":"string"},{"type":"null"}]},"optional":false},"endCursor":{"fieldType":{"type":"union","value":[{"type":"string"},{"type":"null"}]},"optional":true},"id":{"fieldType":{"type":"number"},"optional":true},"maximumRowsRead":{"fieldType":{"type":"number"},"optional":true},"maximumBytesRead":{"fieldType":{"type":"number"},"optional":true}}},"optional":false}}}},
