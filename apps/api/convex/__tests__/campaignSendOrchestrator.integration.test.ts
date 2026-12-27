@@ -66,6 +66,10 @@ const modules = Object.fromEntries(
 
 beforeEach(() => {
 	vi.useFakeTimers();
+	// From UTC midnight on, capacity seeded the day before is read as the warm-up
+	// schedule's cap for the new day, far above the few mails `seedCapacity` allows.
+	// Noon keeps the tests that move the clock by minutes on the day they seeded.
+	vi.setSystemTime(new Date('2026-07-01T12:00:00Z'));
 });
 
 afterEach(() => {
