@@ -184,5 +184,7 @@
  *      the bar. A columns block in a container draws its own background,
  *      border, padding and margin. The text part keeps a tag such as `<b>`
  *      that a link's text spells out. Other emails are unchanged.
+ *   46  The body cells of a table are in the theme's text colour. An email whose
+ *      theme names none is unchanged.
  */
-export const EMAIL_RENDERER_VERSION = 45;
+export const EMAIL_RENDERER_VERSION = 46;

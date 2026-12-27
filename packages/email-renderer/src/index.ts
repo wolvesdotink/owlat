@@ -3,6 +3,7 @@ export {
 	renderBlockFragment,
 	renderCanvasBlock,
 	canvasBlockStyles,
+	DEFAULT_THEME,
 } from './renderer';
 export { buildRenderOptions } from './renderOptions';
 export type {

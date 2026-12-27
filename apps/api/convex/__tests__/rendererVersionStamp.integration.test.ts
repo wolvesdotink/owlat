@@ -63,8 +63,8 @@ const RENDERED_V1 = {
 };
 
 describe('renderer version', () => {
-	it('is 45 since columns in a container draw a background of their own', () => {
-		expect(CURRENT_RENDERER_VERSION).toBe(45);
+	it('is 46 since table cells take the text colour of the theme', () => {
+		expect(CURRENT_RENDERER_VERSION).toBe(46);
 	});
 });
 

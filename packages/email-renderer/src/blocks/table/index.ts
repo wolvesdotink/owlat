@@ -91,6 +91,8 @@ const renderTableContent = (
 	const headerBg = escapeCss(content.headerBackgroundColor || '#f5f5f5');
 	const headerColor = escapeCss(content.headerTextColor || '#333333');
 	const stripedBg = escapeCss(content.stripeColor || '#fafafa');
+	const bodyColor = escapeCss(ctx.theme.bodyTextColor);
+	const bodyStyle = `${bodyColor ? `color:${bodyColor};` : ''}font-family:inherit`;
 	const columns = content.columns;
 	const responsiveMode = content.responsiveMode || 'default';
 	const stacks = responsiveMode === 'stack';
@@ -183,7 +185,7 @@ const renderTableContent = (
 			]);
 			// A merged cell belongs to several columns, so no single name fits it.
 			const label = stacks && spanned === 1 ? stackLabel(content.headers[column]) : '';
-			return `<td${colSpan}${rowSpan}${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${align};${bg}${fw}font-family:inherit${breaks(cell.content)}">${label}${escapeHtml(cell.content)}</td>`;
+			return `<td${colSpan}${rowSpan}${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${align};${bg}${fw}${bodyStyle}${breaks(cell.content)}">${label}${escapeHtml(cell.content)}</td>`;
 		});
 	} else {
 		bodyHtml = renderBody(content.rows, (cell, _rowIdx, colIdx, striped) => {
@@ -193,7 +195,7 @@ const renderTableContent = (
 				stripeClass(striped),
 			]);
 			const label = stacks ? stackLabel(content.headers[colIdx]) : '';
-			return `<td${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};${stripeStyle(striped)}font-family:inherit${breaks(cell)}">${label}${escapeHtml(cell)}</td>`;
+			return `<td${classes} style="${borderStyle};padding:${cellPadding}px;text-align:${alignOf(colIdx)};${stripeStyle(striped)}${bodyStyle}${breaks(cell)}">${label}${escapeHtml(cell)}</td>`;
 		});
 	}
 
