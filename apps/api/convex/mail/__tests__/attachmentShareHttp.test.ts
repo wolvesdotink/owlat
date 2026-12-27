@@ -128,6 +128,25 @@ describe('GET /attachment-share/{token}', () => {
 		expect(malformed.status).toBe(404);
 		expect(await revoked.json()).toEqual(await malformed.json());
 	});
+
+	it('answers a link paused with its mailbox identically to an unknown one', async () => {
+		const t = setupTest();
+		const shareId = await seedLiveShare(t);
+		await t.run(async (ctx) => {
+			const share = await ctx.db.get(shareId);
+			await ctx.db.patch(share!.mailboxId, { status: 'deleted' });
+		});
+
+		const paused = await t.fetch(`${ATTACHMENT_SHARE_PATH}${TOKEN}`, { method: 'GET' });
+		const unknown = await t.fetch(`${ATTACHMENT_SHARE_PATH}nosuchtoken0123456789abcdefghijk`, {
+			method: 'GET',
+		});
+
+		expect(paused.status).toBe(404);
+		expect(paused.status).toBe(unknown.status);
+		expect([...paused.headers]).toEqual([...unknown.headers]);
+		expect(await paused.text()).toBe(await unknown.text());
+	});
 });
 
 // The route follows the common public-token policy

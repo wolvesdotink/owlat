@@ -13,6 +13,7 @@
  *   - a row exists for it,
  *   - it has not been revoked and has not expired,
  *   - it is scoped to `anyone` (a link narrowed to `mailbox` is dead out here),
+ *   - its mailbox is active (not disconnected or removed),
  *   - the bytes still exist.
  *
  * That decision lives in `attachmentShares.consumeShareToken`, which also
@@ -20,9 +21,10 @@
  * one that was forwarded around, and a serving path that forgets to count makes
  * the management list quietly untrue.
  *
- * EVERY REFUSAL IS THE SAME 404. Revoked, expired, narrowed, never-existed and
- * malformed are indistinguishable from outside, so the route cannot be used to
- * enumerate which tokens are real or to learn that a file was once there.
+ * EVERY REFUSAL IS THE SAME 404. Revoked, expired, narrowed, paused with its
+ * mailbox, never-existed and malformed are indistinguishable from outside, so
+ * the route cannot be used to enumerate which tokens are real or to learn that
+ * a file was once there.
  * (Once a caller has spent its failure budget, refusals turn into 429s
  * instead; a token that can be served is never charged to that budget.)
  *
