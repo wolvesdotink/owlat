@@ -36,6 +36,7 @@ import { deleteFolderCounters, deleteMailboxCounters } from '../messageCounters'
 import { deleteLabelMembershipState } from '../labelMessageIndex';
 import { dropFolderMembership } from '../folderMembership';
 import { isFeatureEnabled } from '../../lib/featureFlags';
+import { logError } from '../../lib/runtimeLog';
 import { cancelActiveMigrationForAccount } from './accountShared';
 import { deleteStoredAccessToken } from './accessTokenStore';
 import { listMailboxesOnAddress } from '../mailbox/addressResolution';
@@ -43,7 +44,11 @@ import type { Doc } from '../../_generated/dataModel';
 import { deleteMailThreadCatchUps } from '../legacySummaryRows';
 import { deleteBackfill } from '../interpret/backfill';
 import { purgeThreadBrief } from '../interpret/purgeRun';
-import { deleteResourceUploads, mailThreadUploadKey } from '../../storage/uploads';
+import {
+	deleteOwnedUpload,
+	deleteResourceUploads,
+	mailThreadUploadKey,
+} from '../../storage/uploads';
 import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
 
 /** Messages deleted per purge step; the step re-schedules itself while more remain. */
@@ -262,6 +267,18 @@ export const _purgeChunk = internalMutation({
 			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
 			.paginate({ ...DRAFT_PAGE, cursor: null });
 		for (const d of drafts.page) {
+			// Only files this draft owns: a saved reply's stay with the reply. Not
+			// `deleteDraftRow`, which counts the draft as discarded and so writes
+			// new rows for the mailbox.
+			for (const file of d.attachments) {
+				try {
+					await deleteOwnedUpload(ctx, file.storageId, `mailDrafts:${d._id}`);
+				} catch (err) {
+					// Storage refuses to delete a file that is already gone. Throwing
+					// here would stop the whole purge for good.
+					logError('[mail purge] draft file delete failed', { draftId: d._id, err });
+				}
+			}
 			// Ask sessions quote the mail and hold the owner's answers and draft stream.
 			await deleteAskSessionsForDraft(ctx, d._id);
 			await ctx.db.delete(d._id);

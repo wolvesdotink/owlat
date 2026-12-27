@@ -13,6 +13,7 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
+import type { Id } from '../_generated/dataModel';
 import { SYNC_STAMP_REFRESH_MS, takeLiveSeedAccounts } from '../mail/external/accountShared';
 import { stopExternalAccountSync } from '../mail/external/accountTeardown';
 import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
@@ -441,6 +442,142 @@ describe('what a purge takes with the mailbox: drafts', () => {
 				}
 			});
 		}
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			draft: await ctx.db.query('mailDrafts').first(),
+		}));
+		expect(left).toEqual({ mailbox: null, draft: null });
+	});
+});
+
+describe('what a purge takes with the mailbox: draft files', () => {
+	it('deletes the files its drafts own and leaves every file something else holds', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const files = await t.run(async (ctx) => {
+			const now = Date.now();
+			const store = async (name: string, resourceKey?: string) => {
+				const storageId = await ctx.storage.store(new Blob([name]));
+				if (resourceKey) {
+					await ctx.db.insert('storageUploads', {
+						userId: 'user-A',
+						organizationId: 'org-1',
+						status: 'bound',
+						storageId,
+						resourceKey,
+					});
+				}
+				return storageId;
+			};
+			const savedReplyId = await ctx.db.insert('mailSnippets', {
+				organizationId: 'org-1',
+				scope: 'personal',
+				ownerUserId: 'user-A',
+				name: 'Price list',
+				shortcut: 'prices',
+				bodyHtml: '<p>Attached.</p>',
+				createdAt: now,
+				updatedAt: now,
+			});
+			const draftId = await ctx.db.insert('mailDrafts', {
+				mailboxId,
+				toAddresses: ['friend@example.com'],
+				ccAddresses: [],
+				bccAddresses: [],
+				fromAddress: 'me@example.com',
+				subject: 'Files',
+				bodyHtml: '<p>See attached</p>',
+				attachments: [],
+				state: 'draft',
+				lastEditedAt: now,
+				createdAt: now,
+			});
+			const uploaded = await store('uploaded', `mailDrafts:${draftId}`);
+			const inline = await store('inline', `mailDrafts:${draftId}`);
+			const borrowed = await store('borrowed', `mailSnippets:${savedReplyId}`);
+			const heldElsewhere = await store('held elsewhere', 'mailDrafts:another-draft');
+			const unowned = await store('no receipt');
+			const attached = (storageId: Id<'_storage'>, filename: string) => ({
+				storageId,
+				filename,
+				contentType: 'text/plain',
+				size: filename.length,
+				isInline: filename === 'inline',
+			});
+			await ctx.db.patch(draftId, {
+				attachments: [
+					attached(uploaded, 'uploaded'),
+					attached(inline, 'inline'),
+					{ ...attached(borrowed, 'borrowed'), savedReplyId },
+					attached(heldElsewhere, 'held elsewhere'),
+					attached(unowned, 'unowned'),
+				],
+			});
+			return { uploaded, inline, borrowed, heldElsewhere, unowned };
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => {
+			const isStored = async (id: Id<'_storage'>) => (await ctx.db.system.get(id)) !== null;
+			return {
+				draft: await ctx.db.query('mailDrafts').first(),
+				uploaded: await isStored(files.uploaded),
+				inline: await isStored(files.inline),
+				borrowed: await isStored(files.borrowed),
+				heldElsewhere: await isStored(files.heldElsewhere),
+				unowned: await isStored(files.unowned),
+				receipts: (await ctx.db.query('storageUploads').collect()).map((row) => row.storageId),
+			};
+		});
+		expect(left).toEqual({
+			draft: null,
+			uploaded: false,
+			inline: false,
+			borrowed: true,
+			heldElsewhere: true,
+			unowned: true,
+			receipts: [files.borrowed, files.heldElsewhere],
+		});
+	});
+
+	it('finishes when a file of a draft is already gone from storage', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		await t.run(async (ctx) => {
+			const now = Date.now();
+			const storageId = await ctx.storage.store(new Blob(['gone']));
+			const draftId = await ctx.db.insert('mailDrafts', {
+				mailboxId,
+				toAddresses: ['friend@example.com'],
+				ccAddresses: [],
+				bccAddresses: [],
+				fromAddress: 'me@example.com',
+				subject: 'Files',
+				bodyHtml: '<p>See attached</p>',
+				attachments: [
+					{ storageId, filename: 'gone.txt', contentType: 'text/plain', size: 4, isInline: false },
+				],
+				state: 'draft',
+				lastEditedAt: now,
+				createdAt: now,
+			});
+			await ctx.db.insert('storageUploads', {
+				userId: 'user-A',
+				organizationId: 'org-1',
+				status: 'bound',
+				storageId,
+				resourceKey: `mailDrafts:${draftId}`,
+			});
+			await ctx.storage.delete(storageId);
+		});
 
 		await drainPurge(t);
 
