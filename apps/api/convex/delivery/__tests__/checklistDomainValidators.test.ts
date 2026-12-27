@@ -1080,6 +1080,20 @@ describe('domain checklist validation', () => {
 		resolveCname.mockRestore();
 	});
 
+	it('credits a sending subdomain with the tracking domain its mail uses', async () => {
+		const siblingContext = context({ domain: 'mail.example.test' }, {});
+		siblingContext.tracking = [
+			{ domain: 'links.unrelated.test', isVerified: true, createdAt: 1 },
+			{ domain: 'links.example.test', isVerified: true, createdAt: 2 },
+		] as ChecklistVerificationContext['tracking'];
+		await expect(
+			observeDomainCheck({} as never, 'domain.tracking', siblingContext, false)
+		).resolves.toMatchObject({
+			status: 'pass',
+			observedValues: expect.arrayContaining(['tracking-domain=links.example.test']),
+		});
+	});
+
 	it('records an absent Postmaster source as not measured', async () => {
 		for (const itemId of ['domain.postmaster', 'domain.spam_rate'] as const) {
 			await expect(

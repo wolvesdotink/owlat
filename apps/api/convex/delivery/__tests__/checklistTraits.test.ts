@@ -33,7 +33,10 @@ describe('deliverability checklist trait registry', () => {
 		]);
 		expect(checklistTraits('deployment.tls').contextDependencies).toEqual(['mta_health']);
 		expect(checklistTraits('deployment.relay').contextDependencies).toEqual(['relay']);
-		expect(checklistTraits('domain.tracking').contextDependencies).toEqual(['tracking']);
+		expect(checklistTraits('domain.tracking').contextDependencies).toEqual([
+			'tracking',
+			'tracking_check',
+		]);
 		expect(checklistTraits('domain.spam_rate').contextDependencies).toEqual(['postmaster']);
 		for (const traits of Object.values(CHECKLIST_ITEM_TRAITS)) {
 			// The identity verdicts arrive inside the warming payload.
