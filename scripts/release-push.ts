@@ -24,6 +24,8 @@ import { join } from 'node:path';
 import { github, repository } from './ci/github';
 import { findMainEvidence } from './ci/main-evidence';
 import type { Run } from './ci/reuse';
+import { classifyReleaseTag } from './ci/release-policy';
+import { changelogSection, hasLeadIn } from './release-body';
 import { arrayOf, decodeJson, integer, nullable, object, optional, string } from './json';
 
 const PULL_REQUEST_FIELDS =
@@ -143,6 +145,13 @@ export async function pushCandidate(
 	if (deps.git('branch', '--list', branch) === '')
 		throw new Error(`there is no branch ${branch} here; cut the candidate first (release:cut)`);
 	const sha = deps.git('rev-parse', `refs/heads/${branch}^{commit}`);
+	const version = classifyReleaseTag(tag)?.base ?? tag.replace(/^v/, '');
+	const notes = changelogSection(deps.git('show', `${sha}:CHANGELOG.md`), version);
+	if (!notes || !hasLeadIn(notes))
+		throw new Error(
+			`the CHANGELOG.md section for ${version} has to open with one to three sentences on what is new, ` +
+				`above **Upgrading.** and the change lists. Add them, commit on ${branch} and run this again`
+		);
 	const commit = await mergeCandidate(tag, sha, deps);
 	deps.git('fetch', '--quiet', 'origin', 'main');
 	if (deps.git('rev-parse', `${commit}^{tree}`) !== deps.git('rev-parse', `${sha}^{tree}`))

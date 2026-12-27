@@ -96,6 +96,15 @@ version, so the candidate ships the deb and the AppImage
 Other prerelease tags (`vX.Y.Z-beta.1`) still publish a prerelease the same
 way, but can never be promoted.
 
+Curate the section in this order:
+
+1. One to three sentences on what is new, for someone who runs Owlat. GitHub's
+   feed cards and the in-app update card open with them, and `release:push`
+   refuses a section without them.
+2. `**Upgrading.**` with what every operator has to know, then one bullet for
+   each case that needs an action. Leave out what needs none.
+3. The change lists: `### Security`, `### Added`, `### Changed`, `### Fixed`.
+
 The curated section is also the release's notes: `release.yml` builds the
 GitHub Release body with `scripts/release-body.ts`, which puts that section
 first and the update instructions after it, and the in-app update card shows
@@ -104,6 +113,10 @@ release-candidate note, so the candidate and the stable release carry the same
 notes. A tag without a CHANGELOG section fails before anything is built.
 Preview the body with
 `bun scripts/release-body.ts <X.Y.Z> --repo wolvesdotink/owlat`.
+
+The picture on GitHub's release and link cards is the repository's social
+preview. GitHub has no API for it: an admin uploads it under **Settings →
+General → Social preview**.
 
 `release:cut` also moves the schema-compatibility guard forward: it snapshots
 HEAD's table validators and the argument validators of the functions its

@@ -68,6 +68,24 @@ describe('buildReleaseBody', () => {
 		expect(body).toContain('**Images:** `web`, `mta` — all `ghcr.io/wolvesdotink/<name>:0.6.9`');
 	});
 
+	it('links the desktop installers of the release', () => {
+		for (const file of [
+			'universal.dmg',
+			'x64-setup.exe',
+			'x64_en-US.msi',
+			'amd64.AppImage',
+			'amd64.deb',
+		])
+			expect(body).toContain(
+				`](https://github.com/${REPO}/releases/download/v0.6.9/Owlat_0.6.9_${file})`
+			);
+	});
+
+	it('keeps HTML out of the half that installed update cards render', () => {
+		expect(body.slice(0, body.indexOf('## Updating'))).not.toContain('<');
+		expect(body).toContain('</details>');
+	});
+
 	it('links the compare view against the previous release', () => {
 		expect(previousVersion(CHANGELOG, '0.6.9')).toBe('0.6.8');
 		expect(body).toContain(`https://github.com/${REPO}/compare/v0.6.8...v0.6.9`);
