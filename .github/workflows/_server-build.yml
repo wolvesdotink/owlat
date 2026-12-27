@@ -46,14 +46,17 @@ jobs:
       git_sha: ${{ steps.meta.outputs.git_sha }}
       build_date: ${{ steps.meta.outputs.build_date }}
       images: ${{ steps.images.outputs.images }}
+      groups: ${{ steps.images.outputs.groups }}
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          fetch-depth: 0
+          bun-version-file: package.json
 
       # Gate every downstream job on a strict-semver version BEFORE anything
       # builds or signs. `inputs.version` is interpolated into several later
@@ -109,41 +112,42 @@ jobs:
             exit 1
           }
           echo "images=$(jq -c . docker/images.json)" >> "$GITHUB_OUTPUT"
+          echo "groups=$(bun scripts/ci/release-bake.ts groups docker/images.json)" >> "$GITHUB_OUTPUT"
           jq -r '.[].name' docker/images.json
 
-  # ── Build + push each image, natively per architecture ───────────────────────
+  # ── Build + push each image group, natively per architecture ─────────────────
   # Every image is published for linux/amd64 AND linux/arm64 (Hetzner CAX,
   # Oracle Ampere, AWS Graviton, Raspberry Pi — the cheapest tier at most
   # providers is arm64, and an amd64-only image fails the install with
   # "no matching manifest for linux/arm64/v8"). Each architecture builds on a
   # NATIVE runner (`ubuntu-24.04-arm` for arm64, free for public repos) rather
   # than under QEMU: bun-driven builds are both painfully slow and flaky under
-  # user-mode emulation. Each leg pushes an untagged, per-arch image BY DIGEST;
-  # the `merge-manifests` job below stitches the two into one multi-arch
+  # user-mode emulation. Heavy images get a runner each per architecture while
+  # fast service/wrapper images share one Docker Buildx Bake runner per
+  # architecture (keeping peak release concurrency under GitHub's 20-job cap).
+  # Each leg pushes untagged per-arch images BY DIGEST and uploads their
+  # digests; `merge-manifests` below stitches the two into one multi-arch
   # manifest list per tag, and that list digest is what gets signed, attested,
   # and pinned into the release compose.
   build-and-push:
-    name: Build ${{ matrix.image.name }} (${{ matrix.platform }})
+    name: Build ${{ matrix.group.id }} (${{ matrix.platform }})
     needs: resolve
     runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
-      # One `image` value is a whole docker/images.json entry, so each
-      # combination carries its own dockerfile and context. Keep it that way
-      # rather than going back to a name list plus `include:`: include entries
-      # whose keys are not base matrix keys all merge into the SAME
-      # combinations, and v0.4.10 built nothing but tinyproxy.
       matrix:
         platform: [linux/amd64, linux/arm64]
-        image: ${{ fromJSON(needs.resolve.outputs.images) }}
+        group: ${{ fromJSON(needs.resolve.outputs.groups) }}
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          fetch-depth: 0
+          bun-version-file: package.json
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -155,21 +159,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
-        with:
-          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
-          tags: |
-            type=semver,pattern={{version}},value=v${{ inputs.version }}
-          # Per-image title and description from docker/images.json. Without
-          # them, metadata-action's defaults give every image the repository's
-          # name and description. source, licenses, version, revision and
-          # created stay as metadata-action computes them.
-          labels: |
-            org.opencontainers.image.title=${{ matrix.image.title }}
-            org.opencontainers.image.description=${{ matrix.image.description }}
-
       # Derive a filesystem-safe arch suffix (linux/arm64 → arm64) for the
       # cache scope and the digest artifact name.
       - name: Resolve platform pair
@@ -178,47 +167,46 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: echo "arch=${PLATFORM#linux/}" >> "$GITHUB_OUTPUT"
 
-      # `push-by-digest` publishes an UNTAGGED per-arch image and returns its
-      # digest; `tags` therefore carries only the bare image name. The tags
-      # from `meta` are applied by merge-manifests to the combined list.
+      - name: Write release bake file
+        env:
+          RELEASE_GROUP_IMAGES: ${{ toJSON(matrix.group.images) }}
+          IMAGE_PREFIX: ${{ env.IMAGE_PREFIX }}
+          PLATFORM: ${{ matrix.platform }}
+          OWLAT_VERSION: ${{ inputs.version }}
+          OWLAT_GIT_SHA: ${{ needs.resolve.outputs.git_sha }}
+          OWLAT_BUILD_DATE: ${{ needs.resolve.outputs.build_date }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: bun scripts/ci/release-bake.ts bake > .ci-release-bake.json
+
       - name: Build and push (by digest)
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        id: bake
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
-          context: ${{ matrix.image.context }}
-          file: ${{ matrix.image.dockerfile }}
-          platforms: ${{ matrix.platform }}
-          tags: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
-          labels: ${{ steps.meta.outputs.labels }}
-          outputs: type=image,push-by-digest=true,name-canonical=true,push=true
-          # Main CI produces the amd64 scope. Tags restore it without exporting
-          # large caches that another release ref cannot read.
-          cache-from: |
-            type=gha,scope=${{ matrix.image.name }}
-            type=gha,scope=release-${{ matrix.image.name }}-${{ steps.platform.outputs.arch }}
-          provenance: mode=max
-          sbom: true
-          build-args: |
-            OWLAT_VERSION=${{ inputs.version }}
-            OWLAT_GIT_SHA=${{ needs.resolve.outputs.git_sha }}
-            OWLAT_BUILD_DATE=${{ needs.resolve.outputs.build_date }}
+          source: .
+          files: .ci-release-bake.json
 
       # Matrix jobs cannot share job outputs (last writer wins), so each leg
-      # publishes its per-arch digest as a tiny artifact for merge-manifests.
-      - name: Record per-arch digest
+      # writes each image's per-arch digest under /tmp/arch-digest/<name>/<arch>.txt.
+      - name: Record per-arch digests
         env:
-          DIGEST: ${{ steps.build.outputs.digest }}
+          METADATA: ${{ steps.bake.outputs.metadata }}
+          GROUP_IMAGES: ${{ toJSON(matrix.group.images) }}
+          ARCH: ${{ steps.platform.outputs.arch }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/arch-digest
-          echo "${DIGEST}" > "/tmp/arch-digest/${{ steps.platform.outputs.arch }}.txt"
-          cat "/tmp/arch-digest/${{ steps.platform.outputs.arch }}.txt"
+          for name in $(jq -r '.[].name' <<<"$GROUP_IMAGES"); do
+            digest=$(jq -r --arg n "$name" '.[$n]["containerimage.digest"] // empty' <<<"$METADATA")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::missing digest for ${name} (${ARCH})"; exit 1; }
+            mkdir -p "/tmp/arch-digest/${name}"
+            echo "${digest}" > "/tmp/arch-digest/${name}/${ARCH}.txt"
+            echo "${name} (${ARCH}): ${digest}"
+          done
 
-      - name: Upload per-arch digest
+      - name: Upload per-arch digests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: arch-digest-${{ matrix.image.name }}-${{ steps.platform.outputs.arch }}
-          path: /tmp/arch-digest/${{ steps.platform.outputs.arch }}.txt
+          name: arch-digest-group-${{ matrix.group.id }}-${{ steps.platform.outputs.arch }}
+          path: /tmp/arch-digest/
           if-no-files-found: error
           retention-days: 1
 
@@ -241,7 +229,7 @@ jobs:
       - name: Collect per-arch digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: arch-digest-${{ matrix.image.name }}-*
+          pattern: arch-digest-group-*
           path: /tmp/arch-digest
           merge-multiple: true
 
@@ -262,8 +250,7 @@ jobs:
           images: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
           tags: |
             type=semver,pattern={{version}},value=v${{ inputs.version }}
-          # Same inputs as the build-and-push metadata step, so both compute
-          # the same metadata for the image.
+          # Per-image title and description from docker/images.json.
           labels: |
             org.opencontainers.image.title=${{ matrix.image.title }}
             org.opencontainers.image.description=${{ matrix.image.description }}
@@ -272,16 +259,17 @@ jobs:
         id: merge
         env:
           IMAGE: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
+          NAME: ${{ matrix.image.name }}
           TAGS: ${{ steps.meta.outputs.tags }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           # Exactly one digest per platform, or the release ships a half-built image.
           for arch in amd64 arm64; do
-            [ -s "/tmp/arch-digest/${arch}.txt" ] || { echo "::error::missing ${arch} digest for ${IMAGE}"; exit 1; }
+            [ -s "/tmp/arch-digest/${NAME}/${arch}.txt" ] || { echo "::error::missing ${arch} digest for ${IMAGE}"; exit 1; }
           done
           refs=()
-          for f in /tmp/arch-digest/*.txt; do refs+=("${IMAGE}@$(cat "$f")"); done
+          for f in "/tmp/arch-digest/${NAME}"/*.txt; do refs+=("${IMAGE}@$(cat "$f")"); done
           tag_args=()
           for tag in $TAGS; do tag_args+=(-t "$tag"); done
           docker buildx imagetools create "${tag_args[@]}" "${refs[@]}"
@@ -412,8 +400,6 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - name: Collect image digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
