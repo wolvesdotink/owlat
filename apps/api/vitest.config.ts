@@ -42,6 +42,7 @@ export default defineConfig({
 	plugins: [scheduledFailureSeam(), creationTimeSeam(), frozenClockSeam(), storageStoreSeam()],
 	test: {
 		...localWorkers(),
+		fsModuleCache: true,
 		setupFiles: ['./vitest.setup.ts'],
 		sequence: { sequencer: SizeBalancedSequencer },
 		server: { deps: { inline: ['convex-test'] } },
@@ -117,7 +118,7 @@ export default defineConfig({
 			// without flaking on run-to-run async variance. Raise as coverage
 			// climbs; never lower it without justification.
 			//
-			// CI shards this suite ×4. OWLAT_COVERAGE_COLLECT_ONLY drops all
+			// CI shards this suite ×6. OWLAT_COVERAGE_COLLECT_ONLY drops all
 			// floors during shard collection; the identified merge restores and
 			// enforces this threshold tree, including any future additional floors.
 			lines: 65,

@@ -139,7 +139,7 @@ jobs:
           retention-days: 14
 
   test-api:
-    name: Test api (shard ${{ matrix.shard }}/4)
+    name: Test api (shard ${{ matrix.shard }}/6)
     needs: detect
     if: needs.detect.outputs.api == 'true'
     runs-on: ubuntu-latest
@@ -147,15 +147,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-bun
+      - name: Restore Vitest module cache
+        id: vitest-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/api/node_modules/.vite/vitest
+          key: vitest-api-${{ runner.os }}-${{ hashFiles('bun.lock', 'apps/api/vitest.config.ts', 'vitest.shared.ts') }}-${{ github.sha }}
+          restore-keys: |
+            vitest-api-${{ runner.os }}-${{ hashFiles('bun.lock', 'apps/api/vitest.config.ts', 'vitest.shared.ts') }}-
       - name: Run coverage shard
-        run: bun scripts/ci/run-shard.ts api ${{ matrix.shard }} 4
+        run: bun scripts/ci/run-shard.ts api ${{ matrix.shard }} 6
+      - name: Save Vitest module cache on main
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1 && steps.vitest-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/api/node_modules/.vite/vitest
+          key: ${{ steps.vitest-cache.outputs.cache-primary-key }}
       - name: Upload identified blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -185,7 +199,7 @@ jobs:
           path: apps/api/.ci-downloads
           pattern: api-blob-*
       - name: Validate identities, merge and enforce all coverage floors
-        run: bun scripts/ci/merge-shards.ts api 4
+        run: bun scripts/ci/merge-shards.ts api 6
       - name: Upload coverage
         if: always() && github.event_name == 'push'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -216,8 +230,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
+      - name: Restore Vitest module cache
+        id: vitest-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/web/node_modules/.vite/vitest
+          key: vitest-web-${{ runner.os }}-${{ hashFiles('bun.lock', 'apps/web/vitest.config.ts', 'vitest.shared.ts') }}-${{ github.sha }}
+          restore-keys: |
+            vitest-web-${{ runner.os }}-${{ hashFiles('bun.lock', 'apps/web/vitest.config.ts', 'vitest.shared.ts') }}-
       - name: Run coverage shard
         run: bun scripts/ci/run-shard.ts web ${{ matrix.shard }} 3
+      - name: Save Vitest module cache on main
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1 && steps.vitest-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps/web/node_modules/.vite/vitest
+          key: ${{ steps.vitest-cache.outputs.cache-primary-key }}
       - name: Upload identified blob report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
