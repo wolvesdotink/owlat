@@ -40,16 +40,59 @@ function decodeEntities(text: string): string {
 }
 
 /**
+ * Every script and style element replaced by a space; one that nobody closes
+ * stays. A body can hold thousands of openings, in a quoted link title for
+ * example, so what is missing after one of them is not looked for again.
+ * `meter`, when given, counts the characters read.
+ */
+export function dropScriptAndStyle(html: string, meter?: { chars: number }): string {
+	const read = (from: number, to: number) => {
+		if (meter) meter.chars += (to === -1 ? html.length : to) - from;
+	};
+	const opening = /<(script|style)\b/gi;
+	const closing: Record<string, RegExp | null> = { script: /<\/script>/gi, style: /<\/style>/gi };
+	let out = '';
+	let kept = 0;
+	let scanned = 0;
+	let tagEnd = -1;
+	for (let open = opening.exec(html); open; open = opening.exec(html)) {
+		read(scanned, open.index);
+		scanned = open.index;
+		if (tagEnd < open.index) {
+			tagEnd = html.indexOf('>', open.index);
+			read(open.index, tagEnd);
+			if (tagEnd === -1) break;
+		}
+		const name = open[1]!.toLowerCase();
+		const close = closing[name];
+		if (!close) continue;
+		close.lastIndex = tagEnd + 1;
+		const end = close.exec(html);
+		read(tagEnd, end ? end.index : -1);
+		if (!end) {
+			closing[name] = null;
+			continue;
+		}
+		out += `${html.slice(kept, open.index)} `;
+		kept = close.lastIndex;
+		scanned = kept;
+		opening.lastIndex = kept;
+	}
+	return out + html.slice(kept);
+}
+
+/**
  * The visible text of an HTML fragment: script/style contents dropped, tags
  * replaced by a space (so `<b>at</b>tached` never welds into a false match),
  * entities decoded, whitespace collapsed.
  */
 export function draftPlainText(html: string): string {
-	return decodeEntities(
-		html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')
-	)
-		.replace(/\s+/g, ' ')
-		.trim();
+	const markup = dropScriptAndStyle(html);
+	// Up to the last `>` every `<` finds an end. After it none does, and looking
+	// for one from each `<` would cost the square of their number.
+	const lastTagEnd = markup.lastIndexOf('>') + 1;
+	const text = markup.slice(0, lastTagEnd).replace(/<[^>]*>/g, ' ') + markup.slice(lastTagEnd);
+	return decodeEntities(text).replace(/\s+/g, ' ').trim();
 }
 
 const MAX_DISPLAY_LENGTH = 40;

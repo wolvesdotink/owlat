@@ -127,6 +127,11 @@ describe('detectMissingAttachment — the quoted chain', () => {
 		).toBe('forwardedQuote');
 	});
 
+	it('looks for the separator once per line of dashes', () => {
+		const bodyHtml = `<p>FYI</p><blockquote>forwarded ${'-'.repeat(400_000)} attached</blockquote>`;
+		expect(draft({ subject: 'contract for you', bodyHtml })).toBeNull();
+	});
+
 	it('says nothing about a forward whose original mentioned no attachment', () => {
 		expect(
 			draft({

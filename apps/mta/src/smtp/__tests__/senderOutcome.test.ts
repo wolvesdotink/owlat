@@ -82,6 +82,14 @@ describe('sendToMx outcome classification', () => {
 		expect(result.remoteMessageId).toBe('remote-id@mx.example.com');
 	});
 
+	it('reads a reply full of opening brackets once', async () => {
+		const text = '<'.repeat(400_000);
+		sendEnvelopeMock.mockResolvedValue({ accepted: [], rejected: [], response: okReply(text) });
+		const result = await sendToMx(createJob(), config, redis, '10.0.0.1');
+		expect(result.success).toBe(true);
+		expect(result.remoteMessageId).toBeUndefined();
+	});
+
 	it('returns hard bounce on 5xx SMTP error and stops trying', async () => {
 		sendEnvelopeMock.mockRejectedValue(
 			smtpError({

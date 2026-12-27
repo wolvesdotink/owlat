@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { preflightDraft } from '../postboxPreflight';
-import { draftPlainText, draftTextParts } from '../postboxDraftText';
+import { draftPlainText, draftTextParts, dropScriptAndStyle } from '../postboxDraftText';
 
 const ids = (input: { subject: string; bodyHtml: string }) =>
 	preflightDraft(input).map((f) => f.id);
@@ -25,6 +25,23 @@ describe('draftPlainText', () => {
 
 	it('drops script and style contents entirely', () => {
 		expect(draftPlainText('<style>a{}</style><p>hi</p>')).toBe('hi');
+	});
+
+	it.each(['<script>', '<script ', '<style><script>', '<script>x</script >', '<style></script>'])(
+		'reads each character a fixed number of times on many %s',
+		(unit) => {
+			for (const end of ['', '>', '</script>']) {
+				const html = unit.repeat(20_000) + end;
+				const meter = { chars: 0 };
+				dropScriptAndStyle(html, meter);
+				expect(meter.chars).toBeGreaterThan(0);
+				expect(meter.chars).toBeLessThanOrEqual(4 * html.length);
+			}
+		}
+	);
+
+	it('keeps the brackets nobody closes, however many', () => {
+		expect(draftPlainText(`<b>a</b>${'<'.repeat(400_000)}`)).toHaveLength(400_002);
 	});
 
 	it('leaves an unknown entity alone rather than mangling it', () => {

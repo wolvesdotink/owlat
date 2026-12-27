@@ -75,6 +75,12 @@ describe('normalizeSubject', () => {
 		expect(normalizeSubject('Antw: Offerte')).toBe('offerte');
 	});
 
+	it('reads a long run of blanks after a marker once', () => {
+		const blanks = ' '.repeat(400_000);
+		expect(normalizeSubject(`Re${blanks}x`)).toBe(`re${blanks}x`);
+		expect(normalizeSubject(`Re${blanks}(3)${blanks}:${blanks}x`)).toBe('x');
+	});
+
 	it('leaves a word that merely starts like a prefix alone', () => {
 		expect(normalizeSubject('Report: Q3')).toBe('report: q3');
 		expect(normalizeSubject('Svelte: migration')).toBe('svelte: migration');

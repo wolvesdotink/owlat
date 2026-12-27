@@ -16,7 +16,8 @@ import { normalizeEmail, parseAddress } from '@owlat/shared/address';
 // One leading reply/forward marker: the English `Re:` / `Fwd:` / `Fw:` plus the
 // common localized forms (German AW/WG, Scandinavian SV, Finnish VS, Dutch
 // Antw, Polish Odp), optionally counted as Outlook does (`Re[2]:`, `AW(3):`).
-const SUBJECT_PREFIX = /^\s*(re|fwd|fw|aw|wg|sv|vs|antw|odp)\s*(?:\[\d+\]|\(\d+\))?\s*:\s*/i;
+// Blanks belong to one `\s*` only: a sender can put a million of them there.
+const SUBJECT_PREFIX = /^\s*(re|fwd|fw|aw|wg|sv|vs|antw|odp)\s*(?:(?:\[\d+\]|\(\d+\))\s*)?:\s*/i;
 
 // The subset of those markers that mean "this is a reply" (forwards are not).
 const REPLY_PREFIXES = new Set(['re', 'aw', 'sv', 'vs', 'antw', 'odp']);

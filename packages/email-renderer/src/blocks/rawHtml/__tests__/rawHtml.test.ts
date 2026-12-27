@@ -91,6 +91,11 @@ describe('rawHtml: rounded borders on tables', () => {
 		expect(codes(table('border:0 solid #1e3a8a;border-radius:12px'))).toEqual([]);
 		expect(codes(`<div style="${rounded}">a</div>`)).toEqual([]);
 	});
+
+	it('reads a long number and tables nobody closes once', () => {
+		expect(codes(table(`border:${'1'.repeat(400_000)}`))).toEqual([]);
+		expect(codes('<table '.repeat(80_000))).toEqual([]);
+	});
 });
 
 describe('text: strikethrough', () => {

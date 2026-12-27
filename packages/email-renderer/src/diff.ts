@@ -33,6 +33,41 @@ export interface EmailDiff {
 }
 
 /**
+ * The value of the last `attribute` in every `tag` that has one: the same as
+ * `/<tag[^>]*attribute="([^"]*)"[^>]*>/gi`, whose three open ends cost the cube of
+ * a long tag. Each search starts where the last one ended. Both patterns carry
+ * the `g` flag, and `attribute` ends with the opening quote.
+ */
+const attributeValues = (html: string, tag: RegExp, attribute: RegExp): string[] => {
+	const values: string[] = [];
+	const lastTagEnd = html.lastIndexOf('>');
+	let name = attribute.exec(html);
+	let quote = -1;
+	while (tag.test(html)) {
+		const from = tag.lastIndex;
+		const tagEnd = html.indexOf('>', from);
+		if (tagEnd === -1) break;
+		let value: [start: number, end: number] | undefined;
+		if (name && name.index < from) {
+			attribute.lastIndex = from;
+			name = attribute.exec(html);
+		}
+		while (name && name.index < tagEnd) {
+			const start = attribute.lastIndex;
+			if (quote < start) {
+				const at = html.indexOf('"', start);
+				quote = at === -1 ? html.length : at;
+			}
+			if (quote < lastTagEnd) value = [start, quote];
+			name = attribute.exec(html);
+		}
+		if (value) values.push(html.slice(...value));
+		tag.lastIndex = (value ? html.indexOf('>', value[1]) : tagEnd) + 1;
+	}
+	return values;
+};
+
+/**
  * Extract structural elements from HTML for comparison.
  */
 const extractElements = (html: string): Map<string, string[]> => {
@@ -40,34 +75,31 @@ const extractElements = (html: string): Map<string, string[]> => {
 
 	// Extract text content blocks
 	const textBlocks: string[] = [];
-	const textRegex =
-		/<(?:p|h[1-6]|td|th|div|span|a)[^>]*>([\s\S]*?)<\/(?:p|h[1-6]|td|th|div|span|a)>/gi;
-	let match: RegExpExecArray | null;
-	while ((match = textRegex.exec(html)) !== null) {
-		const text = htmlToPlainText(match[1]!, { preserveBreaks: true });
+	const openTag = /<(?:p|h[1-6]|td|th|div|span|a)/gi;
+	const closeTag = /<\/(?:p|h[1-6]|td|th|div|span|a)>/gi;
+	while (openTag.test(html)) {
+		// Without an end for this tag, or a closing tag after it, no later one has any.
+		const tagEnd = html.indexOf('>', openTag.lastIndex);
+		if (tagEnd === -1) break;
+		closeTag.lastIndex = tagEnd + 1;
+		const close = closeTag.exec(html);
+		if (!close) break;
+		const text = htmlToPlainText(html.slice(tagEnd + 1, close.index), { preserveBreaks: true });
 		if (text) textBlocks.push(text);
+		openTag.lastIndex = closeTag.lastIndex;
 	}
 	elements.set('text', textBlocks);
 
 	// Extract images
-	const images: string[] = [];
-	const imgRegex = /<img[^>]*src="([^"]*)"[^>]*>/gi;
-	while ((match = imgRegex.exec(html)) !== null) {
-		images.push(match[1]!);
-	}
-	elements.set('images', images);
+	elements.set('images', attributeValues(html, /<img/gi, /src="/gi));
 
 	// Extract links
-	const links: string[] = [];
-	const linkRegex = /<a[^>]*href="([^"]*)"[^>]*>/gi;
-	while ((match = linkRegex.exec(html)) !== null) {
-		links.push(match[1]!);
-	}
-	elements.set('links', links);
+	elements.set('links', attributeValues(html, /<a/gi, /href="/gi));
 
 	// Extract inline styles
 	const styles: string[] = [];
 	const styleRegex = /style="([^"]*)"/gi;
+	let match: RegExpExecArray | null;
 	while ((match = styleRegex.exec(html)) !== null) {
 		styles.push(match[1]!);
 	}

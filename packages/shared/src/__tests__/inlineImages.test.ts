@@ -105,3 +105,18 @@ describe('stripInlineImages (#1293)', () => {
 		expect(removed).toBe(2);
 	});
 });
+
+describe('markup of any length', () => {
+	it('keeps image tags nobody closes, however many', () => {
+		const open = '<img '.repeat(80_000);
+		expect(rewriteInlineImageCids(`<img data-inline-cid="a">${open}`).html).toBe(
+			`<img src="cid:a">${open}`
+		);
+	});
+
+	it('reads a long run of blanks once, as in the alt text of a quoted mail', () => {
+		const image = `<img alt="a${' '.repeat(400_000)}b" src="https://cdn.example/x.png">`;
+		const marked = '<img data-inline-cid="a">';
+		expect(rewriteInlineImageCids(image + marked).html).toBe(`${image}<img src="cid:a">`);
+	});
+});

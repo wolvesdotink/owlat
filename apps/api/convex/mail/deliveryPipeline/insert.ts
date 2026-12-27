@@ -41,7 +41,7 @@ import { invalidateSenderMemoryOnAuthFailure } from '../../decision/senderMemory
 import { inboxLastMessageAt } from '../threadInboxRecency';
 
 function extractName(field: string): string | undefined {
-	const match = field.match(/^([^<]+?)\s*<[^>]+>$/);
+	const match = field.match(/^([^<]+)<[^>]+>$/);
 	return match?.[1]?.trim().replace(/^"|"$/g, '') || undefined;
 }
 

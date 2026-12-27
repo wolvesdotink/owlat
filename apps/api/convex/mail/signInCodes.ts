@@ -72,7 +72,7 @@ const SIGN_IN_LINK_WORDING = /\b(?:sign[- ]?in|log[- ]?in|login|magic|anmelde)[-
  * "code expires" never count.
  */
 const CODE_AFTER_KEYWORD =
-	/\b(?:code|pin|passcode|otp|bestätigungscode|sicherheitscode|anmeldecode|einmalcode|verifizierungscode)\b(?:\s+(?:is|lautet|ist|est))?\s*[:\-–]?\s*(\d{3}[ -]\d{3}|[A-Za-z0-9]{4,10})\b/gi;
+	/\b(?:code|pin|passcode|otp|bestätigungscode|sicherheitscode|anmeldecode|einmalcode|verifizierungscode)\b(?:\s+(?:is|lautet|ist|est))?\s*(?:[:\-–]\s*)?(\d{3}[ -]\d{3}|[A-Za-z0-9]{4,10})\b/gi;
 
 /** "482913 is your Northwind code" (common in subjects). */
 const CODE_BEFORE_PHRASE = /\b(\d{4,8}) (?:is your|ist dein|ist ihr|est votre)\b/gi;
@@ -132,7 +132,7 @@ function collectLinks(input: { text: string; html?: string }, fromDomain: string
 	];
 	const links = new Set<string>();
 	for (const raw of candidates) {
-		const url = raw.replace(/[.,;:!?]+$/, '');
+		const url = raw.replace(/(?<![.,;:!?])[.,;:!?]+$/, '');
 		if (url.length > MAX_LINK_CHARS) continue;
 		const host = httpsHostOf(url);
 		if (!host || !isIdentifierAligned(host, fromDomain)) continue;
@@ -157,17 +157,17 @@ export function extractSignInCode(input: {
 	fromDomain: string;
 }): Pick<MailSignInCode, 'kind' | 'value'> | null {
 	const text = input.text.slice(0, HEAD_CHARS);
-	if (PROMO_WORDING.test(input.subject) || PROMO_WORDING.test(text)) return null;
-	const isCodeMail =
-		isCodeOrSignInMail({ subject: input.subject, text }) || CODE_SUBJECT_PHRASE.test(input.subject);
+	const subject = input.subject.slice(0, HEAD_CHARS);
+	if (PROMO_WORDING.test(subject) || PROMO_WORDING.test(text)) return null;
+	const isCodeMail = isCodeOrSignInMail({ subject, text }) || CODE_SUBJECT_PHRASE.test(subject);
 	if (isCodeMail) {
 		const codes = new Set<string>();
-		collectCodes(input.subject, codes);
+		collectCodes(subject, codes);
 		collectCodes(text, codes);
 		const [code] = codes;
 		if (code !== undefined) return codes.size === 1 ? { kind: 'code', value: code } : null;
 	}
-	if (!isCodeMail && !SIGN_IN_LINK_WORDING.test(input.subject) && !SIGN_IN_LINK_WORDING.test(text))
+	if (!isCodeMail && !SIGN_IN_LINK_WORDING.test(subject) && !SIGN_IN_LINK_WORDING.test(text))
 		return null;
 	const links = collectLinks(
 		{ text, html: input.html?.slice(0, HEAD_CHARS * 4) },
