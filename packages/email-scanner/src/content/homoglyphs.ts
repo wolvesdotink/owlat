@@ -13,6 +13,9 @@
  */
 
 import type { ContentFlag } from '../types.js';
+import { decodeHtmlEntities } from './htmlEntities.js';
+import { linkHost } from './phishingUrls.js';
+import { decodeLabel } from './punycode.js';
 import { registerContentRule } from './rule.js';
 
 // ============ UNICODE SCRIPT RANGES ============
@@ -73,6 +76,11 @@ const CONFUSABLE_MAP: Map<number, string> = new Map([
 	[0x0455, 's'], // ѕ → s
 	[0x0443, 'y'], // у → y (visually closer to 'y' in most sans-serif fonts)
 	[0x0445, 'x'], // х → x
+	[0x04cf, 'l'], // ӏ → l
+	[0x0501, 'd'], // ԁ → d
+	[0x051b, 'q'], // ԛ → q
+	[0x051d, 'w'], // ԝ → w
+	[0x0475, 'v'], // ѵ → v
 	[0x0410, 'A'], // А → A
 	[0x0412, 'B'], // В → B
 	[0x0421, 'C'], // С → C
@@ -114,14 +122,8 @@ const CONFUSABLE_MAP: Map<number, string> = new Map([
 
 // ============ DETECTION FUNCTIONS ============
 
-/**
- * Detect which non-Latin scripts are present in a string.
- *
- * Exported so sibling rules (e.g. sender-impersonation, which inspects the
- * From/Reply-To domains the URL scanner never sees) can reuse the same
- * script-range table instead of re-deriving it.
- */
-export function detectScripts(text: string): Set<string> {
+/** Detect which of the scripts with Latin look-alikes are present in a string. */
+function detectScripts(text: string): Set<string> {
 	const scripts = new Set<string>();
 
 	for (let i = 0; i < text.length; i++) {
@@ -145,43 +147,6 @@ export function detectScripts(text: string): Set<string> {
 	}
 
 	return scripts;
-}
-
-/**
- * Check if a string contains Latin characters. Exported for reuse by the
- * sender-impersonation rule's mixed-script domain check.
- */
-export function hasLatinChars(text: string): boolean {
-	return /[a-zA-Z]/.test(text);
-}
-
-/**
- * Find confusable characters in a string and return them with their Latin equivalents.
- */
-function findConfusables(
-	text: string
-): Array<{ char: string; codePoint: number; mimics: string; position: number }> {
-	const found: Array<{ char: string; codePoint: number; mimics: string; position: number }> = [];
-
-	for (let i = 0; i < text.length; i++) {
-		const codePoint = text.codePointAt(i);
-		if (codePoint === undefined) continue;
-
-		const mimic = CONFUSABLE_MAP.get(codePoint);
-		if (mimic) {
-			found.push({
-				char: String.fromCodePoint(codePoint),
-				codePoint,
-				mimics: mimic,
-				position: i,
-			});
-		}
-
-		// Handle surrogate pairs
-		if (codePoint > 0xffff) i++;
-	}
-
-	return found;
 }
 
 /**
@@ -210,22 +175,83 @@ export function deconfuse(text: string): string {
 	return result;
 }
 
-// ============ MAIN SCANNER ============
+// ============ LOOK-ALIKE DOMAINS ============
 
 /**
- * Extract the raw hostname from a URL string WITHOUT punycode conversion.
- * The standard `new URL()` constructor converts Unicode hostnames to punycode,
- * which destroys the confusable characters we need to detect.
+ * Names worth imitating with a word that uses no Latin letter, or only accented
+ * ones. Such a word may just as well be an honest one in its own language, so
+ * it has to spell one of these before it counts.
  */
-function extractRawHostname(href: string): string | undefined {
-	// Match scheme://hostname pattern, capturing the hostname
-	const match = /^https?:\/\/([^/:?#]+)/i.exec(href);
-	if (!match) return undefined;
-	return match[1];
+const IMITATED_NAMES = new Set([
+	'amazon',
+	'apple',
+	'chase',
+	'cisco',
+	'facebook',
+	'google',
+	'microsoft',
+	'paypal',
+	'skype',
+	'yahoo',
+]);
+
+/** The dots a browser accepts between the labels of a domain. */
+const LABEL_SEPARATOR = /[.\u3002\uff0e\uff61]/;
+
+const withoutAccents = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '');
+
+/**
+ * The Latin letters a word looks like, without accents and case. Some letters
+ * look Latin only as capitals and some only in lower case, so both are read.
+ */
+function skeleton(word: string): string {
+	return deconfuse(deconfuse(withoutAccents(word)).toLowerCase());
 }
 
 /**
- * Scan URLs and link text for homoglyph spoofing and mixed-script content.
+ * How `domain` imitates another one, in words that follow its name, or
+ * undefined when it does not. Punycode is decoded first, so a domain is judged
+ * the same in either spelling.
+ *
+ * Each word of a label is judged by itself. An honest name keeps to one
+ * alphabet, but may stand next to a Latin word or under a Latin top-level
+ * domain.
+ */
+export function describeLookalike(domain: string): string | undefined {
+	const labels = domain.split(LABEL_SEPARATOR).map(decodeLabel);
+	let imitates = false;
+	const mixed = new Set<string>();
+	for (const word of labels.flatMap((label) => label.split('-'))) {
+		const scripts = detectScripts(word);
+		if (/\p{Script=Latin}/u.test(word)) scripts.add('Latin');
+		if (scripts.size > 1) for (const script of scripts) mixed.add(script);
+		else if (/\P{ASCII}/u.test(word) && IMITATED_NAMES.has(skeleton(word))) imitates = true;
+	}
+	if (!imitates && mixed.size === 0) return undefined;
+	const shown = labels.join('.');
+	const reads = imitates ? skeleton(shown) : deconfuse(shown);
+	return reads === shown
+		? `mixes alphabets (${Array.from(mixed).join(', ')})`
+		: `uses look-alike characters: it reads as "${reads}"`;
+}
+
+// ============ MAIN SCANNER ============
+
+/** The host of a link that no browser opens, as it is written. */
+function writtenHost(href: string): string | undefined {
+	const authority = /^(?:https?:)?\/\/([^/\\?#]+)/i.exec(decodeHtmlEntities(href).trim())?.[1];
+	return authority?.slice(authority.lastIndexOf('@') + 1).split(':', 1)[0];
+}
+
+/** The runs of a link's text that a domain can be written with. */
+const DOMAIN_LIKE = /[\p{L}\p{N}\p{M}.\u3002\uff0e\uff61-]+/gu;
+
+/** Two labels with a dot between them. */
+const HAS_LABELS = /[^.\u3002\uff0e\uff61][.\u3002\uff0e\uff61][^.\u3002\uff0e\uff61]/;
+
+/**
+ * Scan URLs and link text for domains that imitate another one with letters of
+ * a different script.
  *
  * @param urls - Array of extracted URLs with their display text
  * @returns Array of content flags for detected spoofing attempts
@@ -234,51 +260,29 @@ export function scanHomoglyphs(urls: Array<{ href: string; text: string }>): Con
 	const flags: ContentFlag[] = [];
 
 	for (const { href, text } of urls) {
-		// Extract domain from raw href string (NOT via new URL() which converts to punycode)
-		const domain = extractRawHostname(href);
+		const domain = linkHost(href) || writtenHost(href);
 		if (!domain) continue;
 
-		// Check domain for confusable characters
-		if (domain) {
-			const domainConfusables = findConfusables(domain);
-			if (domainConfusables.length > 0) {
-				const deconfused = deconfuse(domain);
-				flags.push({
-					type: 'homoglyph_spoofing',
-					severity: 'high',
-					description: `Domain "${domain}" contains confusable Unicode characters — appears as "${deconfused}" to humans`,
-					match: href,
-				});
-			}
-
-			// Check for mixed scripts in domain (e.g., Cyrillic + Latin)
-			const domainScripts = detectScripts(domain);
-			if (domainScripts.size > 0 && hasLatinChars(domain)) {
-				const scriptNames = Array.from(domainScripts).join(', ');
-				// Only flag if not already flagged for confusables
-				if (domainConfusables.length === 0) {
-					flags.push({
-						type: 'homoglyph_spoofing',
-						severity: 'high',
-						description: `Domain "${domain}" uses mixed scripts (Latin + ${scriptNames}) — possible IDN homograph attack`,
-						match: href,
-					});
-				}
-			}
+		const lookalike = describeLookalike(domain);
+		if (lookalike) {
+			flags.push({
+				type: 'homoglyph_spoofing',
+				severity: 'high',
+				description: `Domain "${domain}" ${lookalike}`,
+				match: href,
+			});
 		}
 
-		// Check link display text for confusable characters that make it look like a trusted domain
-		if (text && text.includes('.')) {
-			const textConfusables = findConfusables(text);
-			if (textConfusables.length > 0) {
-				const deconfused = deconfuse(text);
-				flags.push({
-					type: 'homoglyph_spoofing',
-					severity: 'high',
-					description: `Link text "${text}" contains confusable Unicode characters — appears as "${deconfused}"`,
-					match: text,
-				});
-			}
+		for (const [shown] of decodeHtmlEntities(text).matchAll(DOMAIN_LIKE)) {
+			const shownLookalike = HAS_LABELS.test(shown) && describeLookalike(shown);
+			if (!shownLookalike) continue;
+			flags.push({
+				type: 'homoglyph_spoofing',
+				severity: 'high',
+				description: `Link text "${text}" ${shownLookalike}`,
+				match: text,
+			});
+			break;
 		}
 	}
 

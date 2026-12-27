@@ -94,34 +94,45 @@ export function textUrlsBeyond(
 	text: string,
 	htmlUrls: ReadonlyArray<{ href: string }>
 ): Array<{ href: string; text: string }> {
-	const linked = new Set(htmlUrls.map(({ href }) => extractDomain(normalizeHref(href))));
+	const linked = new Set(htmlUrls.map(({ href }) => linkHost(href)));
 	return extractTextUrls(text)
-		.filter((href) => !linked.has(extractDomain(normalizeHref(href))))
+		.filter((href) => !linked.has(linkHost(href)))
 		.map((href) => ({ href, text: '' }));
 }
 
 /**
  * Extract domain from URL.
  */
-export function extractDomain(url: string): string | null {
+export function extractDomain(url: string, base?: string): string | null {
 	try {
-		const parsed = new URL(url);
+		const parsed = new URL(url, base);
 		return parsed.hostname.toLowerCase();
 	} catch {
 		return null;
 	}
 }
 
+/** What a link without a host of its own resolves to. */
+const NO_HOST = 'relative.invalid';
+
 /**
- * Normalize a URL by decoding percent-encoded characters and HTML entities.
- * Prevents bypass via encoded domains like `paypal%2ecom` or `paypal&#46;com`.
+ * The host a link opens, read as a browser reads it. The URL parser decodes the
+ * host; decoding the whole address first would move the end of the host.
+ */
+export function linkHost(href: string): string | null {
+	const url = decodeHtmlEntities(href).trim();
+	const host = extractDomain(url) ?? extractDomain(url, `https://${NO_HOST}`);
+	return host && host !== NO_HOST ? host : null;
+}
+
+/**
+ * Normalize a URL by decoding percent-encoded characters and HTML entities, to
+ * read its scheme and to show it.
  */
 function normalizeHref(href: string): string {
-	// Trim surrounding whitespace so schemes like ` javascript:` (which browsers
-	// tolerate) cannot evade the dangerous-scheme check below.
-	let normalized = decodeHtmlEntities(href.trim())
-		.replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
-		.replace(/&#x([0-9a-fA-F]+);/g, (_m, code) => String.fromCharCode(parseInt(code, 16)));
+	// Browsers tolerate whitespace around a scheme like ` javascript:`, so it
+	// must not evade the dangerous-scheme check below.
+	let normalized = decodeHtmlEntities(href).trim();
 	// Decode percent-encoded characters (handles %2e → . etc.)
 	try {
 		normalized = decodeURIComponent(normalized);
@@ -166,7 +177,7 @@ export function scanExtractedUrls(urls: Array<{ href: string; text: string }>): 
 			continue;
 		}
 
-		const domain = extractDomain(href);
+		const domain = linkHost(rawHref);
 		if (!domain) continue;
 
 		// Check for URL shorteners

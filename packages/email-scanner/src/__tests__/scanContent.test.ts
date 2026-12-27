@@ -225,6 +225,17 @@ describe('hasPhishingSigns', () => {
 		expect(signs([link('https://раураl.com/x')])).toBe(true);
 	});
 
+	it('reports a look-alike domain in a link or the sender, and no honest international one', () => {
+		const imitation = 'xn--pypal-4ve.com';
+		expect(signs([link(`https://user:secret@${imitation}/`)])).toBe(true);
+		expect(signs([], '', { from: `a@${imitation}`, ownDomain: imitation })).toBe(true);
+		for (const honest of ['xn--mller-kva.example', 'xn--e1afmkfd.xn--p1ai']) {
+			const sender = { from: `a@${honest}`, ownDomain: honest };
+			expect(signs([link(`https://${honest}/`)], '', sender)).toBe(false);
+			expect(signs([link(`https://${honest}/`)])).toBe(false);
+		}
+	});
+
 	it('reports a request for a password only with a link that leaves the site', () => {
 		const request = 'Please verify your password.';
 		expect(signs([link('https://evil.example/a')], request)).toBe(true);

@@ -6,8 +6,8 @@
  * the `From:` and `Reply-To:` headers, not the content.
  *
  * Two content-only signals (no network, no database — the scanner boundary
- * holds): the From domain visually spoofs a real one (Unicode homoglyphs or a
- * punycode/IDN label), or the Reply-To domain differs from the From domain so a
+ * holds): the From domain visually spoofs a real one (letters of another script,
+ * written in Unicode or in punycode), or the Reply-To domain differs from the From domain so a
  * reply silently leaves the apparent sender's domain.
  *
  * Deeper heuristics that need data the scanner cannot see — is this a
@@ -18,7 +18,7 @@
 
 import type { ContentFlag } from '../types.js';
 import { registerContentRule } from './rule.js';
-import { deconfuse, detectScripts, hasLatinChars } from './homoglyphs.js';
+import { describeLookalike } from './homoglyphs.js';
 
 /**
  * What the first non-empty `<...>` in `text` encloses. The search ends at the
@@ -96,52 +96,21 @@ export function registrableDomain(domain: string): string {
 }
 
 /**
- * Detect homoglyph/punycode spoofing in the From domain and a Reply-To domain
+ * Detect look-alike letters in the From domain and a Reply-To domain
  * that leaves the From domain. Pure over the header strings.
  */
 export function scanSenderImpersonation(from?: string, replyTo?: string): ContentFlag[] {
 	const flags: ContentFlag[] = [];
 
 	const fromDomain = from ? extractHeaderDomain(from) : undefined;
-	if (fromDomain) {
-		// Unicode homoglyphs — the domain deconfuses to a different ASCII string,
-		// i.e. it contains characters that mimic Latin letters.
-		const deconfused = deconfuse(fromDomain);
-		if (deconfused !== fromDomain) {
-			flags.push({
-				type: 'sender_impersonation',
-				severity: 'high',
-				description: `Sender domain "${fromDomain}" uses look-alike characters — it reads as "${deconfused}"`,
-				match: fromDomain,
-			});
-		} else {
-			// Mixed-script (Latin + another script) without a confusable match is
-			// still a homograph signal — flag it only when we did not already flag
-			// the confusable case above, to avoid a double flag on one domain.
-			const scripts = detectScripts(fromDomain);
-			if (scripts.size > 0 && hasLatinChars(fromDomain)) {
-				const scriptNames = Array.from(scripts).join(', ');
-				flags.push({
-					type: 'sender_impersonation',
-					severity: 'high',
-					description: `Sender domain "${fromDomain}" mixes alphabets (Latin + ${scriptNames}) — a common look-alike trick`,
-					match: fromDomain,
-				});
-			}
-		}
-
-		// Punycode / IDN label: an ASCII-encoded internationalised label in the
-		// sender domain. Legitimate senders occasionally use IDNs, so this is a
-		// softer signal than a decoded homoglyph — flag it as worth a look.
-		const hasPunycodeLabel = fromDomain.split('.').some((label) => label.startsWith('xn--'));
-		if (hasPunycodeLabel) {
-			flags.push({
-				type: 'sender_impersonation',
-				severity: 'medium',
-				description: `Sender domain "${fromDomain}" uses a punycode (internationalised) label — verify it is who it claims to be`,
-				match: fromDomain,
-			});
-		}
+	const lookalike = fromDomain && describeLookalike(fromDomain);
+	if (lookalike) {
+		flags.push({
+			type: 'sender_impersonation',
+			severity: 'high',
+			description: `Sender domain "${fromDomain}" ${lookalike}`,
+			match: fromDomain,
+		});
 	}
 
 	// Reply-To that leaves the From organisation. Compared on registrable domain
