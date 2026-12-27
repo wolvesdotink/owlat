@@ -53,7 +53,7 @@ export interface WorkerWireWindow {
 
 const WIRE_WINDOWS: Readonly<Record<Exclude<WorkerService, 'imap'>, WorkerWireWindow>> = {
 	'mail-sync': { current: 3, minSupported: 0 },
-	mta: { current: 3, minSupported: 0 },
+	mta: { current: 4, minSupported: 0 },
 	'code-worker': { current: 1, minSupported: 0 },
 };
 
@@ -73,6 +73,12 @@ const WIRE_WINDOWS: Readonly<Record<Exclude<WorkerService, 'imap'>, WorkerWireWi
  * - mta 3: the MTA asks `/webhooks/mta-mailbox-allowance` before it accepts
  *   mail submitted from a mailbox. An older backend has no such route, and the
  *   MTA then accepts the mail without a limit.
+ * - mta 4: the MTA answers `/send/decision` with the relay reasons
+ *   `sending_limit` and `no_owned_ip` to a caller that names them in a header,
+ *   and reports `isRelayAllowed` with the reputation snapshot. An older backend
+ *   sends no header and gets the answers it knows. A backend that talks to an
+ *   older MTA never sees the two reasons, and treats the missing report as
+ *   "not allowed".
  */
 export function workerWireWindow(service: WorkerService): WorkerWireWindow {
 	if (service === 'imap') {

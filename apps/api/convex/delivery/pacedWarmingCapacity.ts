@@ -67,14 +67,18 @@ export async function loadPacedWarmingCapacity(
 	// The unmodified dial is the overwhelmingly common reading, and it must not
 	// cost the projection a rebuild — nor round it.
 	if (multiplier >= PACE_INITIAL_MULTIPLIER) return projection;
-	const [remainingToday] = applyPaceToCapacityByDay([projection.remainingToday], multiplier);
+	const [remainingToday, fullToday] = applyPaceToCapacityByDay(
+		[projection.remainingToday, projection.fullToday],
+		multiplier
+	);
 	return {
 		...projection,
 		byDay: applyPaceToCapacityByDay(projection.byDay, multiplier),
-		// Both halves of the projection are dialed by the SAME multiplier: they are
+		// All parts of the projection are dialed by the SAME multiplier: they are
 		// two questions about one population, and dialing one alone is how "fits
 		// today" and "takes four days" end up describing different deployments.
 		remainingToday: remainingToday ?? projection.remainingToday,
+		fullToday: fullToday ?? projection.fullToday,
 	};
 }
 

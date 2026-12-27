@@ -1,7 +1,6 @@
 /**
  * Shared types for the inbound webhook pipeline and the outbound webhook
- * event modules. See CONTEXT.md for the vocabulary (Inbound event, Webhook
- * event module).
+ * event modules. Vocabulary: Inbound event, Webhook event module (CONTEXT.md).
  */
 
 import type { Validator } from 'convex/values';
@@ -29,9 +28,8 @@ export type ChannelKind = 'sms' | 'whatsapp' | 'generic';
  * Every send provider that keeps a suppression list has its own words for why
  * an address is on it — Mandrill reports ten `reject_reason`s, Emailit a free
  * text `status`, a plugin whatever its provider publishes. Those words are
- * VENDOR SPELLINGS, and they are translated exactly once, in the adapter that
- * knows the vendor. What crosses into the host is one of these members, and the
- * host decides the CONSEQUENCE from it (`webhooks/providerSuppression.ts`).
+ * VENDOR SPELLINGS, translated exactly once, in the vendor's adapter. The host
+ * decides the CONSEQUENCE of a member (`webhooks/providerSuppression.ts`).
  *
  * That split is the whole point: an adapter says what its provider observed, the
  * host says what Owlat does about it. A provider cannot invent a consequence,
@@ -334,7 +332,8 @@ export type InboundEvent =
 			externalMessageId?: string;
 			metadata?: Record<string, unknown>;
 	  }
-	| { kind: 'internal.circuit_breaker_tripped'; message: string; bounceRate?: number }
+	// `at` is the mail server's clock when it stopped the organization's mail.
+	| { kind: 'internal.circuit_breaker_tripped'; message: string; bounceRate?: number; at: number }
 	// A recipient mailed the signed `mailto:` unsubscribe address of an MTA message.
 	| { kind: 'internal.mailed_unsubscribe'; providerMessageId: string; at: number }
 	| {

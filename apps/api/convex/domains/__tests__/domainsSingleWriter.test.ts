@@ -1,11 +1,11 @@
 /**
  * Guard: `domains/lifecycle.ts` is the only module that writes `domains` rows.
  *
- * The lifecycle is split across a pure reducer, an effect runner and four
+ * The lifecycle is split across a pure reducer, an effect runner and five
  * feature editors (`lifecycleDmarc`, `lifecycleReceiving`, `lifecycleReturnPath`,
- * `lifecycleDkim`). The editors hold no write of their own: each one goes
+ * `lifecycleDkim`, `relayConfirmation`). The editors hold no write of their own: each one goes
  * through `patchDomainRecords`, so the single-writer rule stays one function
- * rather than five files that each promise to keep it. The source scan makes
+ * rather than six files that each promise to keep it. The source scan makes
  * that structural: a `ctx.db.patch/replace/delete` on a domain id, or a
  * `ctx.db.insert('domains', …)`, anywhere else in `convex/` fails here unless it
  * is on the short, explained allowlist below.
@@ -22,6 +22,7 @@ const EDITORS = [
 	'domains/lifecycleReceiving.ts',
 	'domains/lifecycleReturnPath.ts',
 	'domains/lifecycleDkim.ts',
+	'domains/relayConfirmation.ts',
 ];
 
 /**

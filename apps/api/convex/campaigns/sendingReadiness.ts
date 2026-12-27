@@ -26,12 +26,20 @@ import { authedQuery } from '../lib/authedFunctions';
 import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
 import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 import type { SendProviderKind } from '../lib/sendProviders/types';
+import { fallbackUsability, readyFallbackKind } from '../lib/sendProviders/fallbackUsability';
+import { sendProviderCatalogEntry } from '../lib/sendProviders/catalog';
+import { loadSendRouteFacts } from '../lib/sendProviders/route';
+import { relayDomainVerifiedFor } from '../lib/sendProviders/routeInputs';
 import { campaignWarmingCapBinds } from '../lib/sendProviders/warmingCapGate';
 import { DAY_MS } from '../lib/constants';
 import { utcDayStart } from '../lib/clock';
 import { logWarn } from '../lib/runtimeLog';
 import type { CapacityUnknownReason } from './capacityPreflight';
-import { loadOverflowCapacity, loadRelayCapacity, type CampaignDayCapacity } from './dayCapacity';
+import {
+	loadCampaignDayCapacity,
+	loadRelayCapacity,
+	type CampaignDayCapacity,
+} from './dayCapacity';
 
 type Ctx = MutationCtx | QueryCtx;
 
@@ -65,6 +73,16 @@ export type SendingReadiness =
 				| 'relay_limits_unknown';
 	  }
 	| {
+			capped: false;
+			/**
+			 * Our server still has a daily amount, and nobody knows what the fallback's
+			 * account allows. The whole campaign is queued at once, and what the provider
+			 * refuses until the deadline is not sent.
+			 */
+			reason: 'fallback_limits_unknown';
+			ownToday: number;
+	  }
+	| {
 			capped: true;
 			/** Campaign volume still sendable today, at the pace the walker meters. */
 			today: number;
@@ -80,7 +98,21 @@ export type SendingReadiness =
 			growsAt: number | null;
 			/** What a whole day carries. Set when relays limit campaigns and no warm-up does. */
 			relayPerDay?: number;
+			/** How `today` divides, when a fallback takes what our server has no room for. */
+			split?: { ownToday: number; relayToday: number };
 	  };
+
+/**
+ * What happens to campaign mail the own server has no room for, for every member:
+ * no provider set up, one that takes it, or one that cannot yet (its domain is
+ * not confirmed, its account is not connected, or it only covers outages). What is
+ * wrong is an admin's question (`delivery/fallbackProvider.ts`).
+ */
+export interface FallbackReadiness {
+	state: 'none' | 'ready' | 'unready';
+	/** The provider's name. Null without one. */
+	label: string | null;
+}
 
 /** Non-negative finite integer, or 0 for anything hostile (NaN, -1, Infinity). */
 function sanitizeCount(value: number): number {
@@ -100,18 +132,24 @@ function sanitizeCount(value: number): number {
  * is actually left today, which is exactly the comparison below.
  */
 export function summarizeProjectedCapacity(
-	projection: Pick<CampaignDayCapacity, 'byDay' | 'remainingToday'>,
+	projection: Pick<CampaignDayCapacity, 'byDay' | 'remainingToday' | 'split'>,
 	now: number
 ): Extract<SendingReadiness, { capped: true }> {
 	const today = sanitizeCount(projection.remainingToday);
+	const split = projection.split && {
+		split: {
+			ownToday: sanitizeCount(projection.split.ownToday),
+			relayToday: sanitizeCount(projection.split.relayToday),
+		},
+	};
 	const dayZero = utcDayStart(now);
 	for (let day = 1; day < projection.byDay.length; day += 1) {
 		const capacity = sanitizeCount(projection.byDay[day] ?? 0);
 		if (capacity > today) {
-			return { capped: true, today, growsTo: capacity, growsAt: dayZero + day * DAY_MS };
+			return { capped: true, today, growsTo: capacity, growsAt: dayZero + day * DAY_MS, ...split };
 		}
 	}
-	return { capped: true, today, growsTo: null, growsAt: null };
+	return { capped: true, today, growsTo: null, growsAt: null, ...split };
 }
 
 /** The same question for campaigns that go through relays alone: their accounts' limits. */
@@ -134,18 +172,26 @@ async function measureSendingReadiness(
 	now: number
 ): Promise<SendingReadiness> {
 	// Does the own-MTA warming cap bind this deployment's campaign traffic at
-	// all? Asked FIRST and exactly as the binding gate asks it: warm-up overflow
-	// to a verified relay, or a campaign route that never touches the own MTA,
-	// leaves only the limits of the relays' accounts to quote, if they are known.
+	// all? Asked FIRST and exactly as the binding gate asks it: a campaign route
+	// that never touches the own MTA has no cap to quote, and saying otherwise
+	// would invent a limit.
 	const verdict = await campaignWarmingCapBinds(ctx, { fromEmail, now });
 	if (!verdict.binds && verdict.why === 'warmup_overflow_absorbs') {
-		const capacity = await loadOverflowCapacity(ctx, verdict.relay, { now });
-		return capacity === null
+		// Nothing waits, but the walker still plans the day over what both take.
+		const capacity = await loadCampaignDayCapacity(ctx, { now, fromEmail });
+		if (capacity !== null) return summarizeProjectedCapacity(capacity, now);
+		const own = await loadPacedWarmingCapacity(ctx, { now });
+		return own === null
 			? { capped: false, reason: verdict.why }
-			: summarizeProjectedCapacity(capacity, now);
+			: {
+					capped: false,
+					reason: 'fallback_limits_unknown',
+					ownToday: sanitizeCount(own.remainingToday),
+				};
 	}
 	if (!verdict.binds) {
-		const relays = verdict.why === 'not_own_mta' ? await loadCampaignRelays(ctx, now) : null;
+		const relays =
+			verdict.why === 'not_own_mta' ? await loadCampaignRelays(ctx, { now, fromEmail }) : null;
 		return relays === null
 			? { capped: false, reason: verdict.why }
 			: await relayReadiness(ctx, relays, now);
@@ -188,6 +234,38 @@ export async function readSendingReadiness(
 	}
 }
 
+/** The fallback of campaign mail. Without a From address the domain is not judged. */
+export async function readFallbackReadiness(
+	ctx: Ctx,
+	fromEmail: string | undefined,
+	now: number
+): Promise<FallbackReadiness> {
+	try {
+		return await measureFallbackReadiness(ctx, fromEmail, now);
+	} catch (err) {
+		logWarn('sendingReadiness: the fallback could not be read', err);
+		return { state: 'none', label: null };
+	}
+}
+
+async function measureFallbackReadiness(
+	ctx: Ctx,
+	fromEmail: string | undefined,
+	now: number
+): Promise<FallbackReadiness> {
+	const { routeConfig, readyKinds } = await loadSendRouteFacts(ctx, 'campaign');
+	const fallback = routeConfig?.deliverabilityFallback;
+	if (!fallback?.isEnabled) return { state: 'none', label: null };
+	const isReady = (kind: SendProviderKind) => readyKinds.has(kind);
+	const isVerified =
+		fromEmail === undefined || (await relayDomainVerifiedFor(ctx, routeConfig, fromEmail, now));
+	const kind = readyFallbackKind(routeConfig, isReady);
+	return {
+		state: fallbackUsability(routeConfig, isReady, isVerified).takesOverflow ? 'ready' : 'unready',
+		label: kind === null ? fallback.relayProviderType : sendProviderCatalogEntry(kind).label,
+	};
+}
+
 /**
  * Today's sending headroom, for the surfaces that have to say it BEFORE the send
  * button: the campaign send/schedule flow and the getting-started checklist.
@@ -207,6 +285,11 @@ export async function readSendingReadiness(
 // campaigns or not.
 export const getSendingReadiness = authedQuery({
 	args: { fromEmail: v.optional(v.string()) },
-	handler: async (ctx, args): Promise<SendingReadiness> =>
-		await readSendingReadiness(ctx, args.fromEmail, Date.now()),
+	handler: async (ctx, args): Promise<SendingReadiness & { fallback: FallbackReadiness }> => {
+		const now = Date.now();
+		return {
+			...(await readSendingReadiness(ctx, args.fromEmail, now)),
+			fallback: await readFallbackReadiness(ctx, args.fromEmail, now),
+		};
+	},
 });

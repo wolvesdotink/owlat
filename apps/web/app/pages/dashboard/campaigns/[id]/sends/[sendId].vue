@@ -86,7 +86,11 @@ const contactName = computed(() => {
 										})
 									}}
 								</span>
-								<DashboardSendStatusBadge :status="send.status" fallback="queued" />
+								<DashboardSendStatusBadge
+									:status="send.status"
+									:stage="send.state.stage"
+									fallback="queued"
+								/>
 								<div v-if="send.campaign" class="flex items-center gap-2">
 									<MegaphoneIcon class="w-4 h-4" />
 									<span>{{ send.campaign.name }}</span>
@@ -102,6 +106,7 @@ const contactName = computed(() => {
 				<!-- Timeline -->
 				<DashboardEmailSendTimeline
 					:status="send.status"
+					:state="send.state"
 					:queued-at="send.queuedAt"
 					:sent-at="send.sentAt"
 					:delivered-at="send.deliveredAt"

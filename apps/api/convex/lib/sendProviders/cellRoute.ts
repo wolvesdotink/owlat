@@ -187,7 +187,6 @@ export async function prepareCellMixResolver(
 					[globalState, providerCell.streamless, providerCell.perStream],
 					context.now
 				),
-				isWarmupOverflow: false,
 				isRelayDomainVerified,
 			},
 			mixContext

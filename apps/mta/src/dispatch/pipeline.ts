@@ -15,6 +15,7 @@
  */
 
 import type { BounceCause } from '@owlat/shared/smtpBlockCategories';
+import type { RoutingReentryReason } from '../queue/routingReentryHandoff.js';
 import type { BasePhaseCtx, PhaseDeps } from './types.js';
 import {
 	compose as composeGeneric,
@@ -34,13 +35,15 @@ import {
  *   on a limit, a breaker or an IP shortage of our own, so running out of time
  *   there says nothing about the address. A phase that stands in for a
  *   recipient-side failure names `recipient`.
+ * - `routing_reentry` hands the message back to Convex, which routes it again.
+ *   `reentryReason` travels to Convex; `reason` is for people.
  * - `drop` ends the attempt without a re-queue (used by content screening
  *   and the suppression check, which also withdraws marketing mail to an
  *   address that unsubscribed).
  */
 export type DispatchTerminal =
 	| { kind: 'defer'; delayMs: number; reason: string; bounceCause?: BounceCause }
-	| { kind: 'routing_reentry'; reason: string }
+	| { kind: 'routing_reentry'; reentryReason: RoutingReentryReason; reason: string }
 	| { kind: 'drop'; status: 'screened' | 'suppressed' | 'unsubscribed'; reason: string };
 
 /**

@@ -13,7 +13,13 @@ import { transportEnvOptional } from '../lib/sendProviders/transportEnv';
 import { defaultSendTransportId, resolveSendTransport } from '../lib/sendProviders/transports';
 import { selectSendProviderKind } from '../lib/sendProviders/types';
 import { LOCAL_DEFER_MS } from '../lib/sendProviders/errors';
-import { heldRetryMs } from './sendRetryPlan';
+import {
+	deferralOf,
+	fallbackReasonOf,
+	POLICY_HOLD_RETRY_MS,
+	routeAroundOutage,
+	routeToFallback,
+} from './fallbackRouting';
 import type { DeliveryHold } from './workerOutcome';
 
 interface LastMileInput {
@@ -45,6 +51,12 @@ interface LastMileRoutingReady {
 	route: ResolvedRoute | null;
 	organizationId: string;
 	routingLease?: string;
+	/**
+	 * Whether the mail server was offered to hand this message back when it has no
+	 * room. The lease holds the same answer, and `/send` refuses a lease that does
+	 * not match the request, so this is carried and never worked out again.
+	 */
+	allowWarmupOverflow?: boolean;
 	/**
 	 * The return-path host a relay send may stamp as its VERP envelope sender,
 	 * so a bounce the relay generates reaches our own bounce server. Carried on
@@ -98,9 +110,6 @@ export interface LastMileRoutingDeferred {
 	 */
 	origin: 'governed' | 'local';
 }
-
-/** Poll at the deliverability signal's own freshness horizon while held. */
-const POLICY_HOLD_RETRY_MS = 10 * 60 * 1000;
 
 type LastMileRoutingResult = LastMileRoutingReady | LastMileRoutingDeferred;
 
@@ -227,6 +236,10 @@ async function routeFromPlan(
 		return { kind: 'defer', retryAfterMs: LOCAL_DEFER_MS, origin: 'local' };
 	}
 
+	// A reconciliation asks for our own server and nothing else: it has to post the
+	// same attempt again to learn whether the first one arrived.
+	const fallback = input.mtaReconciliation ? undefined : plan.fallback;
+	const allowWarmupOverflow = fallback?.takesOverflow === true;
 	const decision = await resolveMtaRoutingDecision(
 		mtaTransport,
 		{
@@ -241,33 +254,28 @@ async function routeFromPlan(
 			from: input.from,
 			candidateProvider: baseProviderKind === OWN_ARM_TRANSPORT_KIND ? 'mta' : 'relay',
 			ipPool: (plan.baseRoute?.ipPool ?? input.ipPool) as MtaIpPool | undefined,
-			allowWarmupOverflow: Boolean(
-				input.messageType === 'campaign' && plan.baseRoute?.warmupOverflowEnabled
-			),
+			allowWarmupOverflow,
 			requireProviderProbe: route?.deliverabilityReason === 'breaker_open',
 		},
-		input.correlationId
+		input.correlationId,
+		[
+			...(allowWarmupOverflow ? (['sending_limit'] as const) : []),
+			...(fallback?.isUsable ? (['no_owned_ip'] as const) : []),
+		]
 	);
-	if (decision.kind === 'defer' && decision.isUnreachable) {
-		// Nothing was decided and no MTA work exists, so waiting is safe: the next
-		// attempt asks for a fresh lease under the same idempotency key.
-		console.warn('[lastMileRouting] holding delivery: MTA_UNREACHABLE');
-		return {
-			kind: 'defer',
-			retryAfterMs: heldRetryMs(input.startedAt, Date.now()),
-			hold: 'mta_unreachable',
-			origin: 'local',
-		};
-	}
 	if (decision.kind === 'defer') {
-		// CARRIED, never re-derived, because three cases arrive here looking
-		// identical and only the adapter can tell them apart: the MTA answered
-		// `defer` about THIS IDENTITY (`governed`), it answered `defer` about our
-		// own infrastructure — a Redis failure while taking the lease, see
-		// `MTA_DEFER_REASON_ORIGIN` (`local`) — or it was never reached at all, so
-		// nobody judged anything (`local`). This layer sees one `retryAfterMs` for
-		// all three, so re-deriving the origin here could only guess.
-		return { kind: 'defer', retryAfterMs: decision.retryAfterMs, origin: decision.origin };
+		// Nothing was decided and no MTA work exists for this message, so both waiting
+		// and the fallback are safe.
+		const around =
+			decision.isUnreachable && fallback?.isUsable ? await routeAroundOutage(ctx, input) : null;
+		return around
+			? {
+					kind: 'ready',
+					...around,
+					organizationId,
+					relayReturnPathHost: plan.relayReturnPathHost,
+				}
+			: deferralOf(decision, input.startedAt, Date.now());
 	}
 	if (decision.kind === 'mta') {
 		if (baseProviderKind !== OWN_ARM_TRANSPORT_KIND) {
@@ -291,6 +299,7 @@ async function routeFromPlan(
 			route: plan.baseRoute,
 			organizationId,
 			routingLease: decision.leaseToken,
+			allowWarmupOverflow,
 			relayReturnPathHost: plan.relayReturnPathHost,
 		};
 	}
@@ -306,45 +315,10 @@ async function routeFromPlan(
 	// `forceRelayReason` — two relays, one configuration, two code paths, told
 	// apart by name.
 	if (baseProviderKind === OWN_ARM_TRANSPORT_KIND && !isRelayTransportKind(route?.providerType)) {
-		const relayReason = decision.reason === 'warmup_overflow' ? 'warmup_overflow' : 'breaker_open';
-		const relay = await ctx.runQuery(internal.lib.sendProviders.route.resolveGovernedRelayRoute, {
-			messageType: input.messageType,
-			to: input.to,
-			from: input.from,
-			...(input.sendId !== undefined ? { sendId: input.sendId } : {}),
-			forceRelayReason: relayReason,
-		});
+		const relay = await routeToFallback(ctx, input, fallbackReasonOf(decision.reason));
+		if (!('providerKind' in relay)) return relay;
 		route = relay.route;
-		providerKind = selectSendProviderKind(route?.providerType);
-		// The MTA has already declined this message, so there is nowhere to send
-		// it right now. Hold rather than terminalizing a message the policy
-		// intends to pause.
-		if (relay.deferralCode || !providerKind || providerKind === OWN_ARM_TRANSPORT_KIND) {
-			console.warn(
-				`[lastMileRouting] holding delivery: ${relay.deferralCode ?? 'relay_unavailable'}`
-			);
-			return {
-				kind: 'defer',
-				retryAfterMs: POLICY_HOLD_RETRY_MS,
-				hold: 'routing_policy',
-				// THREE HOLDS AT ONE RETURN SITE, and only one of them is evidence.
-				//
-				// `breaker_open` with no relay to catch it is the MTA refusing to carry
-				// this identity on evidence it gathered about the identity — exactly
-				// the pressure gate 2 exists to see.
-				//
-				// `warmup_overflow` is NOT. The cap is a schedule WE set and its
-				// designed relief valve is the relay; a deployment running without one
-				// (the standalone twin is a first-class configuration here) would
-				// otherwise push every over-cap message into gate 2's numerator, cross
-				// the 25% halt line on its own ramp plan, and take the share to the
-				// floor with the graduation pin revoked — for a 4xx no receiver ever
-				// sent. The warming cap has its own actuator; it is not this one.
-				//
-				// A `deferralCode` from the relay route is our own configuration too.
-				origin: relay.deferralCode || relayReason === 'warmup_overflow' ? 'local' : 'governed',
-			};
-		}
+		providerKind = relay.providerKind;
 	}
 	// The warm-up-overflow / breaker-open relay fallback resolved above carries
 	// most relay traffic during a ramp, so it is the LAST route that may drop the

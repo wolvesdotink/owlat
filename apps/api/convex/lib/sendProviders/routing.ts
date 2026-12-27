@@ -14,6 +14,7 @@
 
 import { getOptional } from '../env';
 import { isFallbackRelayEligible, routeCarriesOwnArm } from './fallbackEligibility';
+import type { CapacityFallbackReason, FallbackReason } from '../validators/fallbackReason';
 import { isSendProviderKind } from './types';
 import type { SendProviderKind } from './types';
 import { strategyFor, isSendRouteStrategyKind } from './strategies';
@@ -47,11 +48,10 @@ export interface ProviderRouteConfig {
 	};
 }
 
-type DeliverabilityReason = NonNullable<ResolvedRoute['deliverabilityReason']>;
-
 export interface DeliverabilityRouteInput {
-	activeReasons: readonly Exclude<DeliverabilityReason, 'warmup_overflow'>[];
-	isWarmupOverflow: boolean;
+	activeReasons: readonly Exclude<FallbackReason, CapacityFallbackReason>[];
+	/** The own server declined the message because it has no room for it now. */
+	capacityReason?: CapacityFallbackReason | undefined;
 	isRelayDomainVerified: boolean;
 	isGlobalBreakerOpen?: boolean;
 }
@@ -146,24 +146,29 @@ export function resolveRoute(
 	}
 	if (!deliverability) return resolved;
 
+	const [safetyReason] = deliverability.activeReasons;
 	const reason =
-		deliverability.activeReasons[0] ??
-		(fallbackConfig?.isWarmupOverflowEnabled && deliverability.isWarmupOverflow
-			? 'warmup_overflow'
-			: undefined);
+		safetyReason ??
+		(fallbackConfig?.isWarmupOverflowEnabled ? deliverability.capacityReason : undefined);
 	if (!reason || !fallbackConfig?.isEnabled) return resolved;
+	// Mail the own server merely has no room for today waits there. Only a reason
+	// against the own server may stop it when the fallback cannot help.
+	const refuse = (why: 'unverified' | 'unavailable'): ResolvedRoute => {
+		if (safetyReason !== undefined) throw new DeliverabilityRouteError(why);
+		return resolved;
+	};
 	// A CAPABILITY question, not an identity check. Judged against this
 	// resolution's own readiness predicate — the same one `enabledEntries` was
 	// filtered by — so the gate and the relay lookup below can never disagree
 	// about whether a transport is configured.
 	if (!isFallbackRelayEligible(fallbackConfig.relayProviderType, isReady)) {
-		throw new DeliverabilityRouteError('unavailable');
+		return refuse('unavailable');
 	}
 	const relay = enabledEntries.find(
 		(entry) => entry.providerType === fallbackConfig.relayProviderType
 	);
-	if (!relay) throw new DeliverabilityRouteError('unavailable');
-	if (!deliverability.isRelayDomainVerified) throw new DeliverabilityRouteError();
+	if (!relay) return refuse('unavailable');
+	if (!deliverability.isRelayDomainVerified) return refuse('unverified');
 	return {
 		providerType: relay.providerType,
 		source: 'deliverability_fallback',

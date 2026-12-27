@@ -6,19 +6,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { computed } from 'vue';
+import { getFunctionName, type FunctionReference } from 'convex/server';
 import { MULTI_RELAY_DETAIL_PREFIX } from '@owlat/shared/deliverabilityAlignment';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
 const stubs = {};
 
-async function mountNotice(arms: unknown) {
+async function mountNotice(arms: unknown, routes?: { strategy: string }[]) {
 	vi.stubGlobal('computed', computed);
 	// The notice's copy flows through vue-i18n now; `useI18n` is a Nuxt
 	// auto-import, so it has to exist as a bare global for the setup.
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
-	vi.stubGlobal('useOrganizationQuery', () => ({ data: { value: arms } }));
+	vi.stubGlobal('useOrganizationQuery', (query: FunctionReference<'query'>) => ({
+		data: { value: getFunctionName(query).endsWith('listRoutes') ? routes : arms },
+	}));
 	const component = (await import('../ReferenceRelayNotice.vue')).default;
-	return mount(component, { global: { stubs, plugins: [createTestI18n()] } });
+	return mount(component, {
+		props: { splitOnly: routes !== undefined },
+		global: { stubs, plugins: [createTestI18n()] },
+	});
 }
 
 // NOT `unstubAllGlobals`: the shared setup file installs Vue's reactivity
@@ -56,5 +62,16 @@ describe('ReferenceRelayNotice', () => {
 		});
 		expect(wrapper.text()).toContain('Verify this sending domain');
 		expect(wrapper.text()).not.toContain('Keep exactly one relay enabled');
+	});
+
+	it('stays quiet about two providers while no route divides mail between them', async () => {
+		const arms = {
+			reference: { kind: 'unknown', detail: `${MULTI_RELAY_DETAIL_PREFIX} (mandrill, ses).` },
+		};
+		const notice = '[data-testid="reference-relay-notice"]';
+		const fallbackOnly = await mountNotice(arms, [{ strategy: 'priority_failover' }]);
+		expect(fallbackOnly.find(notice).exists()).toBe(false);
+		const divided = await mountNotice(arms, [{ strategy: 'adaptive_mix' }]);
+		expect(divided.find(notice).exists()).toBe(true);
 	});
 });

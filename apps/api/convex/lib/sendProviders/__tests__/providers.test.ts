@@ -328,6 +328,15 @@ describe('sesSendProvider', () => {
 				EmailErrorCode.AUTH_FAILED
 			);
 		});
+		it('maps a refused IAM permission to AUTH_FAILED', () => {
+			for (const name of ['AccessDenied', 'AccessDeniedException']) {
+				expect(
+					sesSendProvider.categorizeError(
+						`${name}: User is not authorized to perform ses:SendRawEmail on resource`
+					)
+				).toBe(EmailErrorCode.AUTH_FAILED);
+			}
+		});
 		it('maps SES MessageRejected to CONTENT_REJECTED', () => {
 			expect(sesSendProvider.categorizeError('MessageRejected: spam content')).toBe(
 				EmailErrorCode.CONTENT_REJECTED
@@ -572,6 +581,13 @@ describe('resendSendProvider', () => {
 			expect(resendSendProvider.categorizeError('not_verified: example.com')).toBe(
 				EmailErrorCode.INVALID_SENDER
 			);
+		});
+		it('maps an unverified From domain to INVALID_SENDER although Resend calls it a validation error', () => {
+			expect(
+				resendSendProvider.categorizeError(
+					'validation_error: The example.com domain is not verified. Please, add and verify your domain on https://resend.com/domains'
+				)
+			).toBe(EmailErrorCode.INVALID_SENDER);
 		});
 		it('maps missing_api_key / invalid_api_key to AUTH_FAILED', () => {
 			expect(resendSendProvider.categorizeError('missing_api_key: header absent')).toBe(

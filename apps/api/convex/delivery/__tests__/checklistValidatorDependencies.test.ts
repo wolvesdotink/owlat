@@ -24,6 +24,7 @@ const domainContext = {
 	warming: null,
 	routes: [],
 	relayIdentities: [],
+	verifiedDomains: [],
 	tracking: [],
 	postmaster: null,
 } as unknown as ChecklistVerificationContext;

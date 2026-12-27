@@ -65,7 +65,7 @@ export const circuitBreakerPhase: Phase<BasePhaseCtx, BasePhaseCtx> = {
 			);
 			const reason = `Circuit breaker route changed for org ${ctx.job.organizationId}`;
 			return ctx.job.routingReentryToken
-				? { kind: 'routing_reentry', reason }
+				? { kind: 'routing_reentry', reentryReason: 'circuit_breaker_changed', reason }
 				: {
 						kind: 'defer',
 						delayMs: globalResult.retryAfter ?? providerResult.retryAfter ?? 60_000,

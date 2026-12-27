@@ -269,7 +269,6 @@ export function describeSendPathConformance(subject: SendProviderConformanceSubj
 			expect(
 				resolveRoute(fallbackRoute(), [], configured, {
 					activeReasons: ['dnsbl_listed'],
-					isWarmupOverflow: false,
 					isRelayDomainVerified: true,
 				})
 			).toEqual({
@@ -286,7 +285,6 @@ export function describeSendPathConformance(subject: SendProviderConformanceSubj
 			expect(() =>
 				resolveRoute(fallbackRoute(), [], configured, {
 					activeReasons: ['dnsbl_listed'],
-					isWarmupOverflow: false,
 					isRelayDomainVerified: false,
 				})
 			).toThrow(DeliverabilityRouteError);

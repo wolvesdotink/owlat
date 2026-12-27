@@ -397,6 +397,24 @@ describe('exclusions', () => {
 		});
 	});
 
+	it('counts a send the fallback carried for neither arm, except its deferral at the own server', async () => {
+		const t = convexTest(schema, modules);
+		await t.run(async (ctx) => {
+			const { sendId } = await seedAssignedSend(ctx, { status: 'sent', assignment: {} });
+			await ctx.db.patch(sendId, { fallbackReason: 'warmup_overflow' });
+
+			for (const event of ['sent', 'delivered', 'hard_bounced', 'complained'] as const) {
+				expect(await recordTransportOutcomeForSend(ctx, { sendId, event })).toBe(
+					'carried_by_fallback'
+				);
+			}
+			expect(await readBuckets(ctx)).toHaveLength(0);
+			expect(await recordTransportOutcomeForSend(ctx, { sendId, event: 'deferred' })).toBe(
+				'recorded'
+			);
+		});
+	});
+
 	it('records nothing for a transactional `test` preview', async () => {
 		// The exclusion is `withoutTestSendEffects` blanking the whole effect
 		// array one layer up. Pin it here: a future change that applied the

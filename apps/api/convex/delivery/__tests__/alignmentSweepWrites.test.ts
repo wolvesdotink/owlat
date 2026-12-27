@@ -33,9 +33,6 @@ const SWEEP = 'delivery/alignmentPreflightGather:runAlignmentPreflightSweep';
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.setSystemTime(NOW);
-	// One relay with no signing identity: the reference arm is `unknown`, so
-	// every domain with an own-MTA identity is a target.
-	vi.stubEnv('EMAIL_PROVIDER', 'ses');
 	vi.stubEnv('MTA_IP_POOLS', '203.0.113.10');
 	dns.records.clear();
 	_resetSingletonOrgCacheForTests();
@@ -52,6 +49,20 @@ async function harness(): Promise<TestConvex<typeof schema>> {
 	await t.mutation(components.betterAuth.adapter.create, {
 		input: { model: 'organization', data: { name: 'Owlat', slug: 'owlat', createdAt: NOW } },
 	} as never);
+	// One relay with no signing identity shares a stream with the own server: the
+	// reference arm is `unknown`, so every domain with an own-MTA identity is a target.
+	await t.run((ctx) =>
+		ctx.db.insert('providerRoutes', {
+			messageType: 'campaign',
+			strategy: 'adaptive_mix',
+			providers: [
+				{ providerType: 'mta', isEnabled: true },
+				{ providerType: 'ses', isEnabled: true },
+			],
+			createdAt: NOW,
+			updatedAt: NOW,
+		})
+	);
 	return t;
 }
 

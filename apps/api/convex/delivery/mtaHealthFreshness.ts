@@ -39,7 +39,13 @@ export const MTA_HEALTH_MAX_AGE_MS =
 
 /** The snapshot without the timestamps every poll refreshes. */
 function signals(snapshot: MtaHealthSnapshot): unknown {
-	const { observedAt: _observedAt, smtpOutbound, smtpTls, ...rest } = snapshot;
+	const {
+		observedAt: _observedAt,
+		unreachableSince: _unreachableSince,
+		smtpOutbound,
+		smtpTls,
+		...rest
+	} = snapshot;
 	return {
 		...rest,
 		...(smtpOutbound ? { smtpOutbound: { ...smtpOutbound, checkedAt: undefined } } : {}),

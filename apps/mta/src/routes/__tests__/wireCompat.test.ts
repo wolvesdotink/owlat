@@ -38,7 +38,8 @@ import {
 	IP_REPUTATION_SNAPSHOT_BYTES,
 	WIRE_FIXTURE_NOW,
 } from '@owlat/mta-protocol/wireFixtures';
-import { normalizeIpReputationPayload } from '@owlat/mta-protocol/ipReputation';
+import { acceptedRelayReasonsHeader, MTA_OPT_IN_RELAY_REASONS } from '@owlat/mta-protocol';
+import { normalizeIpReputationPayload, readIsRelayAllowed } from '@owlat/mta-protocol/ipReputation';
 import { warmingBulkDailyKey } from '../../intelligence/warmingKeys.js';
 
 const canSend = vi.hoisted(() => vi.fn());
@@ -47,6 +48,7 @@ const relayAllowed = vi.hoisted(() => vi.fn());
 const reserveProbe = vi.hoisted(() => vi.fn());
 const reserveWarmingSlot = vi.hoisted(() => vi.fn());
 const selectIpWithLease = vi.hoisted(() => vi.fn());
+const checkOrgLimit = vi.hoisted(() => vi.fn());
 const getWarmingState = vi.hoisted(() => vi.fn());
 const getPoolStatus = vi.hoisted(() => vi.fn());
 const getIpMetrics = vi.hoisted(() => vi.fn());
@@ -81,8 +83,10 @@ vi.mock('../../scaling/poolRules.js', () => ({
 vi.mock('../../scaling/ipPool.js', () => ({
 	selectIpWithLease,
 	isIpEligibilityLeaseValid: vi.fn().mockResolvedValue(true),
+	otherIpLeases: vi.fn().mockResolvedValue([]),
 	getPoolStatus,
 }));
+vi.mock('../../intelligence/orgLimits.js', () => ({ check: checkOrgLimit }));
 vi.mock('../../monitoring/collector.js', () => ({ getIpMetrics, getIspMetrics }));
 vi.mock('../../scaling/fcrdns.js', () => ({
 	getFcrdnsReadiness: vi.fn().mockResolvedValue(null),
@@ -142,6 +146,7 @@ beforeEach(() => {
 	reserveProbe.mockResolvedValue(true);
 	reserveWarmingSlot.mockResolvedValue({ allowed: true, reservation: undefined });
 	selectIpWithLease.mockResolvedValue({ ip: '192.0.2.10', eligibilityGeneration: 1 });
+	checkOrgLimit.mockResolvedValue({ allowed: true });
 	getWarmingState.mockResolvedValue({ phase: 'ramp', currentDay: 5 });
 	getPoolStatus.mockResolvedValue([
 		{ ip: '192.0.2.10', pool: 'campaign', active: true, blockReasons: [] },
@@ -157,7 +162,10 @@ afterEach(() => {
 
 // ─── POST /send/decision ───────────────────────────────────────────────────
 
-async function decide(overrides: Record<string, unknown> = {}): Promise<string> {
+async function decide(
+	overrides: Record<string, unknown> = {},
+	headers: Record<string, string> = {}
+): Promise<string> {
 	const redis = { set: vi.fn().mockResolvedValue('OK'), del: vi.fn() } as unknown as Redis;
 	const app = new Hono<AuthEnv>();
 	app.use('/send/decision', async (c, next) => {
@@ -167,7 +175,7 @@ async function decide(overrides: Record<string, unknown> = {}): Promise<string> 
 	app.post('/send/decision', createRoutingDecisionHandler(redis, { ipPools: {} } as MtaConfig));
 	const response = await app.request('/send/decision', {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
+		headers: { 'Content-Type': 'application/json', ...headers },
 		body: JSON.stringify({
 			messageId: REQUEST.messageId,
 			workAttemptId: REQUEST.workAttemptId,
@@ -239,9 +247,48 @@ describe('routing decision answers', () => {
 		expect(await decide()).toBe(DECISION_DEFER_BYTES.global_probe);
 	});
 
-	it('answers an empty owned pool with the frozen defer bytes', async () => {
-		selectIpWithLease.mockResolvedValue(null);
-		expect(await decide()).toBe(DECISION_DEFER_BYTES.no_owned_ip);
+	describe('for a backend older than the opt-in relay reasons, which sends no header', () => {
+		it('answers an empty owned pool with the frozen defer bytes', async () => {
+			relayAllowed.mockResolvedValue(true);
+			selectIpWithLease.mockResolvedValue(null);
+			expect(await decide()).toBe(DECISION_DEFER_BYTES.no_owned_ip);
+		});
+
+		it('takes mail over the send limit into its own queue', async () => {
+			relayAllowed.mockResolvedValue(true);
+			checkOrgLimit.mockResolvedValue({ allowed: false });
+			expect(JSON.parse(await decide({ allowWarmupOverflow: true }))).toMatchObject({
+				decision: 'mta',
+			});
+		});
+	});
+
+	describe('for a backend that names the opt-in relay reasons', () => {
+		const accepting = acceptedRelayReasonsHeader(MTA_OPT_IN_RELAY_REASONS);
+
+		it('answers an empty owned pool with the frozen relay bytes', async () => {
+			relayAllowed.mockResolvedValue(true);
+			selectIpWithLease.mockResolvedValue(null);
+			expect(await decide({}, accepting)).toBe(DECISION_RELAY_REASON_BYTES.no_owned_ip);
+		});
+
+		it('answers a used-up send limit with the frozen relay bytes', async () => {
+			relayAllowed.mockResolvedValue(true);
+			checkOrgLimit.mockResolvedValue({ allowed: false });
+			expect(await decide({ allowWarmupOverflow: true }, accepting)).toBe(
+				DECISION_RELAY_REASON_BYTES.sending_limit
+			);
+		});
+
+		it('answers both with the frozen safety bytes while the global breaker is half-open', async () => {
+			canSend.mockResolvedValue({ allowed: true, state: 'half-open', generation: 0 });
+			selectIpWithLease.mockResolvedValue(null);
+			expect(await decide({}, accepting)).toBe(DECISION_DEFER_BYTES.global_safety);
+			checkOrgLimit.mockResolvedValue({ allowed: false });
+			expect(await decide({ allowWarmupOverflow: true }, accepting)).toBe(
+				DECISION_DEFER_BYTES.global_safety
+			);
+		});
 	});
 
 	it('answers a lease-write failure with the frozen defer bytes, classified local', async () => {
@@ -644,6 +691,23 @@ describe('ip-reputation snapshot', () => {
 		const response = await app.request('/ip-reputation');
 		expect(response.status).toBe(200);
 		expect(await response.text()).toBe(IP_REPUTATION_SNAPSHOT_BYTES);
+	});
+
+	it('says whether mail may go through a relay only to a caller that names its organization', async () => {
+		const redis = {} as unknown as Redis;
+		const config = {
+			ipPools: { transactional: [], campaign: ['192.0.2.10'] },
+		} as unknown as MtaConfig;
+		const app = new Hono();
+		app.route('/ip-reputation', createIpReputationRoutes(redis, config));
+		const relayingFor = async (query: string) =>
+			readIsRelayAllowed(await (await app.request(`/ip-reputation${query}`)).json());
+
+		expect(await relayingFor('')).toBeUndefined();
+		expect(await relayingFor('?organizationId=org-1')).toBe(false);
+		relayAllowed.mockResolvedValue(true);
+		expect(await relayingFor('?organizationId=org-1')).toBe(true);
+		expect(await relayingFor(`?organizationId=${'o'.repeat(129)}`)).toBeUndefined();
 	});
 
 	it('carries the providers an address is narrowed for, up to the stored row', async () => {

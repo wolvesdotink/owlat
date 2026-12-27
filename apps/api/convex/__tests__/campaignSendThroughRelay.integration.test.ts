@@ -320,7 +320,9 @@ describe('a campaign with a relay for what is over the warm-up', () => {
 		expect((await readJob(t)).phase).toBe('done');
 		expect(await t.query(api.campaigns.sendingReadiness.getSendingReadiness, FROM)).toEqual({
 			capped: false,
-			reason: 'warmup_overflow_absorbs',
+			reason: 'fallback_limits_unknown',
+			ownToday: 50,
+			fallback: { label: 'Amazon SES', state: 'ready' },
 		});
 		expect(
 			await t.query(api.analytics.reputationQueries.getCampaignSendEstimate, {
@@ -340,6 +342,8 @@ describe('a campaign with a relay for what is over the warm-up', () => {
 			today: 140,
 			growsTo: 190,
 			growsAt: MIDNIGHT + DAY_MS,
+			fallback: { label: 'Amazon SES', state: 'ready' },
+			split: { ownToday: 50, relayToday: 90 },
 		});
 		expect(
 			await t.query(api.analytics.reputationQueries.getCampaignSendEstimate, {
@@ -450,7 +454,10 @@ describe('getSendingReadiness — campaigns through relays', () => {
 			resend: { operator: operator({ maxPer24Hours: 1_000 }) },
 			ses: null,
 		});
-		expect(await readiness(unknown)).toEqual({ capped: false, reason: 'relay_limits_unknown' });
+		expect(await readiness(unknown)).toMatchObject({
+			capped: false,
+			reason: 'relay_limits_unknown',
+		});
 	});
 
 	it('leaves out a relay that is failing', async () => {

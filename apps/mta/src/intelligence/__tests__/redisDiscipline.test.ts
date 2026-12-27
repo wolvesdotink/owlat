@@ -7,7 +7,6 @@ import {
 	recordProviderWarmingSend,
 	evaluateProviderWarmingDay,
 	providerCapVerdict,
-	readProviderVolumePressure,
 	readWarmingCapGateInputs,
 } from '../warmingProviderStore.js';
 import { resolveProviderCap } from './helpers/providerCapGate.js';
@@ -197,8 +196,6 @@ describe('per-provider warming Redis discipline', () => {
 			capMultiplier: 1,
 			providerCap: 1000,
 		});
-		// The narrow reservation-path read fails open the same way.
-		expect(await readProviderVolumePressure(broken, ip, 'gmail')).toBe(0);
 	});
 
 	it('creates no key when the daily evaluation has nothing to evaluate', async () => {

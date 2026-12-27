@@ -197,6 +197,7 @@ export const INTENTIONALLY_IDENTICAL_KEYS: readonly string[] = [
 	'dashboard.admin.backups.pageTitle',
 	'dashboard.admin.backups.title',
 	'dashboard.admin.delivery.advanced.independence.pageTitle',
+	'dashboard.admin.delivery.outgoing.kind.automation',
 	'dashboard.admin.delivery.providerRouting.editModal.title',
 	'dashboard.admin.delivery.transport.config.listSeparator',
 	'dashboard.admin.delivery.webhooks.pageTitle',

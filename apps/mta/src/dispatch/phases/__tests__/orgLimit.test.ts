@@ -5,6 +5,9 @@ vi.mock('../../../intelligence/orgLimits.js', () => ({
 	checkAndIncrement: vi.fn(),
 }));
 
+const releaseWarmingSlot = vi.hoisted(() => vi.fn());
+vi.mock('../../../intelligence/warming.js', () => ({ releaseWarmingSlot }));
+
 import { orgLimitPhase } from '../orgLimit.js';
 import { orgCountPhase } from '../orgCount.js';
 import { mainPipeline } from '../index.js';
@@ -18,7 +21,7 @@ const makeCtx = () => makeDispatchCtx({ job: createOwlatJob({ organizationId: 'o
 
 const deps: PhaseDeps = { redis: {} as never, config: {} as MtaConfig };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => vi.resetAllMocks());
 
 describe('orgLimitPhase', () => {
 	it('continues when the limit check allows', async () => {
@@ -45,6 +48,70 @@ describe('orgLimitPhase', () => {
 		const out = await orgLimitPhase.run(deps, makeCtx());
 		expect(out.kind).toBe('defer');
 		if (out.kind === 'defer') expect(out.delayMs).toBe(60_000);
+	});
+});
+
+describe('a message over the limit whose sender has a relay for it', () => {
+	const reservation = {
+		ip: '192.0.2.10',
+		messageId: 'msg-7',
+		utcDate: '2026-03-22',
+		expiresAt: 1,
+	};
+
+	function makeSwitchingCtx(successorAttempt: number) {
+		return {
+			...makeCtxWithIp({
+				job: createOwlatJob({
+					organizationId: 'org-7',
+					messageId: 'msg-7',
+					routingLease: {
+						token: 'lease-1',
+						destinationProvider: 'gmail',
+						probe: false,
+						warmingReservation: reservation,
+						switchesAtSendingLimit: true,
+					},
+					routingReentryToken: 'reentry-token',
+					routingReentry: {
+						envelopeInput: { kind: 'transactional' },
+						retryState: {
+							attempt: successorAttempt,
+							startedAt: Date.now(),
+							idempotencyKey: 'msg-7',
+						},
+					},
+				}),
+			}),
+			providerVolumePressure: 0,
+			utcDate: '2026-03-22',
+		};
+	}
+
+	beforeEach(() => {
+		vi.mocked(orgLimits.check).mockResolvedValueOnce({ allowed: false, retryAfter: 1_800_000 });
+		vi.mocked(orgLimits.checkAndIncrement).mockResolvedValueOnce({
+			allowed: false,
+			retryAfter: 1_800_000,
+		});
+	});
+
+	it.each([
+		['the early check', (ctx: ReturnType<typeof makeSwitchingCtx>) => orgLimitPhase.run(deps, ctx)],
+		['the count', (ctx: ReturnType<typeof makeSwitchingCtx>) => orgCountPhase.run(deps, ctx)],
+	])('goes back to routing at %s and gives its warming slot up', async (_label, run) => {
+		expect(await run(makeSwitchingCtx(2))).toMatchObject({
+			kind: 'routing_reentry',
+			reentryReason: 'warming_capacity_changed',
+		});
+		expect(releaseWarmingSlot).toHaveBeenCalledWith(deps.redis, reservation);
+	});
+
+	it('waits here after its last routing try, because one more would fail the mail', async () => {
+		expect(await orgLimitPhase.run(deps, makeSwitchingCtx(9))).toMatchObject({
+			kind: 'defer',
+			delayMs: 1_800_000,
+		});
 	});
 });
 

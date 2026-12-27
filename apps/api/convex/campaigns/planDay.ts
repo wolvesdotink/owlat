@@ -20,6 +20,8 @@ export interface SendPlanCapacity {
 	readonly isPlannedTotalCounted: boolean;
 	/** What relays still take today, counted live (`capacityOfDay`). */
 	readonly relayRoomToday?: number;
+	/** This walk's part of the whole of today, before anything was sent. */
+	readonly fullToday?: number;
 	/** The mailbox providers that take only part of the day. Absent for none. */
 	readonly providerShares?: ProviderShares;
 	/** The campaign's mail still waiting from earlier days, when it was counted. */
@@ -66,11 +68,11 @@ export function needsProviderCount(
  * Today's part of the capacity, as `planTodaysSlice` meters it: what the day had
  * room for when it began.
  *
- * What is left of a relay's day falls with every accepted message, this walk's
- * own included. Taking the day's counter off that as well would charge each
- * message twice, so the day keeps the number it started with. What the relay
- * still takes now bounds it, for the other mail that uses the account. That bound
- * is the relay's whole remainder and not this walk's share of it: the share also
+ * What is left of a relay's day, alone or together with a warm-up, falls with
+ * every accepted message, this walk's own included. Taking the day's counter off
+ * that as well would charge each message twice, so the day keeps the number it
+ * started with. What is still taken now bounds it, for the other mail that uses the
+ * account. That bound is the whole remainder and not this walk's share of it: the share also
  * shrinks when another campaign has merely sent more of its own part.
  *
  * The number only ever falls. When a limit drops during the day, the mail that
@@ -88,8 +90,10 @@ export function capacityOfDay(
 		return { byDay: capacity.capacityByDay, planDayCapacity: undefined };
 	}
 	if (startsPlanDay(job, now)) return { byDay: capacity.capacityByDay, planDayCapacity: left };
-	// Without a later day `left` is only the rest of this one.
-	const fullDay = later[0] ?? job.planDayCapacity ?? left;
+	// The next day stands in for an answer without it. That fits a relay, whose days
+	// are alike; a warm-up grows, so its next day would be too much for today. Without a
+	// later day `left` is only the rest of this one.
+	const fullDay = capacity.fullToday ?? later[0] ?? job.planDayCapacity ?? left;
 	const today = Math.min(
 		job.planDayCapacity ?? fullDay,
 		fullDay,

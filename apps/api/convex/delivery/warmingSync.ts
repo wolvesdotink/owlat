@@ -3,7 +3,7 @@ import { internalAction, type MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { internal } from '../_generated/api';
 import { getMtaConfig, mtaFetch } from '../mail/mtaClient';
-import { normalizeIpReputationPayload } from '@owlat/mta-protocol/ipReputation';
+import { normalizeIpReputationPayload, readIsRelayAllowed } from '@owlat/mta-protocol/ipReputation';
 import { normalizeDeliverabilityRoutingSnapshot } from '@owlat/shared/deliverabilityRouting';
 import {
 	applyRoutingSnapshot,
@@ -15,6 +15,7 @@ import { logError, logWarn } from '../lib/runtimeLog';
 import type { AssertTrue, Exact } from '../lib/typeAssert';
 import { ipv6SendingAddresses } from './checklistIpv6';
 import { resolveIpv6RegressionAlerts } from './checklistEvidence';
+import { recordRelaySafetyReport, relaySafetyReportFields } from './relaySafety';
 
 /**
  * The re-check re-observes every configured address from live DNS before it
@@ -124,6 +125,11 @@ export const syncWarmingState = internalAction({
 				});
 			}
 
+			const isRelayAllowed = readIsRelayAllowed(payload);
+			// An "allowed" is only worth something while it is current. A stop is
+			// taken whenever it was said.
+			const isAnswerKept = isRelayAllowed === false || isRoutingFresh;
+
 			await ctx.runMutation(internal.delivery.warmingSync.commitWarmingSync, {
 				...normalized,
 				syncedAt: now,
@@ -134,6 +140,14 @@ export const syncWarmingState = internalAction({
 								generatedAt: routing.generatedAt,
 								signals: routing.signals,
 								appliedAt: now,
+							},
+						}
+					: {}),
+				...(organizationId && routing
+					? {
+							relaySafety: {
+								observedAt: routing.generatedAt,
+								...(isAnswerKept ? { isRelayAllowed } : {}),
 							},
 						}
 					: {}),
@@ -184,8 +198,9 @@ async function writeWarmingState(
 }
 
 /**
- * The warming sync's one commit: the warming snapshot and, when the MTA's
- * routing snapshot was fresh, that snapshot onto the route states.
+ * The warming sync's one commit: the warming snapshot, when the MTA's routing
+ * snapshot was fresh, that snapshot onto the route states, and what the MTA said
+ * about the fallback.
  */
 export const commitWarmingSync = internalMutation({
 	args: {
@@ -197,12 +212,14 @@ export const commitWarmingSync = internalMutation({
 				appliedAt: routingSnapshotFields.appliedAt,
 			})
 		),
+		relaySafety: v.optional(v.object(relaySafetyReportFields)),
 	},
-	handler: async (ctx, { routing, ...snapshot }) => {
+	handler: async (ctx, { routing, relaySafety, ...snapshot }) => {
 		await writeWarmingState(ctx, snapshot);
 		if (routing && snapshot.organizationId) {
 			await applyRoutingSnapshot(ctx, { organizationId: snapshot.organizationId, ...routing });
 		}
+		if (relaySafety) await recordRelaySafetyReport(ctx, relaySafety);
 	},
 });
 

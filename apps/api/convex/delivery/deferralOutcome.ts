@@ -179,7 +179,10 @@ async function stampAndRecordDeferralDay(
 }
 
 /** Where a RELAY-reported deferral ended up — returned, never thrown. */
-type RecordRelayDeferralResult = RecordDeferralOutcomeResult | 'send_not_found';
+type RecordRelayDeferralResult =
+	| RecordDeferralOutcomeResult
+	| 'send_not_found'
+	| 'carried_by_fallback';
 
 /**
  * THE SECOND WRITER the module docstring said there could be: a deferral a
@@ -219,6 +222,9 @@ export const recordRelayDeferral = internalMutation({
 		if (!ref) return 'send_not_found';
 		const send = await ctx.db.get(ref.id);
 		if (!send) return 'send_missing';
+		// The relay's deferral of a message the own arm was assigned, so it is
+		// evidence about neither arm.
+		if (send.fallbackReason) return 'carried_by_fallback';
 		return await stampAndRecordDeferralDay(ctx, send, ref, args.at);
 	},
 });

@@ -51,6 +51,13 @@ describe('send failure copy', () => {
 		expect(failureFixLink('unknown')).toBeNull();
 	});
 
+	it('names what a send waited for until its deadline', () => {
+		expect(failureClassOfCode('NO_SENDING_IP')).toBe('noSendingAddress');
+		expect(failureClassOfCode('RELAY_REFUSED')).toBe('fallbackRefused');
+		expect(failureFixLink('noSendingAddress')).toEqual(failureFixLink('mailServerUnreachable'));
+		expect(failureFixLink('fallbackRefused')).toEqual(failureFixLink('credentials'));
+	});
+
 	it('reads every Mandrill reject reason as a provider refusal, except an invalid sender', () => {
 		expect(failureClassOfCode('MANDRILL_REJECT_SPAM')).toBe('providerRefused');
 		expect(failureClassOfCode('MANDRILL_REJECT_INVALID_SENDER')).toBe('sender');

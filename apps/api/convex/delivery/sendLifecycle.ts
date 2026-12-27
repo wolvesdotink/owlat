@@ -44,9 +44,8 @@ import { refuse } from '../lib/lifecycle';
 import { finalizeSendSource } from './sendLifecycle/sourceFinalization';
 import { applyProviderFeedback } from './sendCompletionFailures';
 import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive_mix';
-import { bounceCauseValidator, bounceTypeValidator } from '../lib/literalValidators';
-import { openAgentValidator } from './automatedOpens';
-import { clickAgentValidator } from './automatedClicks';
+import { countableSendRefValidator } from '../lib/validators/send';
+import { transitionInputValidator } from './sendLifecycle/validators';
 
 // ============================================================================
 // Send lifecycle — the single writer of `emailSends.status` and
@@ -84,48 +83,6 @@ export type {
 	TransitionInput,
 	TransitionOutcome,
 } from './sendLifecycle/reducers';
-
-// ─── Validators ─────────────────────────────────────────────────────────────
-
-const sendRefValidator = v.union(
-	v.object({ kind: v.literal('campaign'), id: v.id('emailSends') }),
-	v.object({
-		kind: v.literal('transactional'),
-		id: v.id('transactionalSends'),
-	})
-);
-
-const transitionInputValidator = v.union(
-	v.object({
-		to: v.literal('sent'),
-		at: v.number(),
-		providerMessageId: v.string(),
-		providerType: v.optional(v.string()),
-	}),
-	v.object({
-		to: v.literal('failed'),
-		at: v.number(),
-		errorMessage: v.string(),
-		errorCode: v.string(),
-	}),
-	v.object({ to: v.literal('cancelled'), at: v.number() }),
-	v.object({ to: v.literal('delivered'), at: v.number() }),
-	v.object({ to: v.literal('opened'), at: v.number(), agent: v.optional(openAgentValidator) }),
-	v.object({
-		to: v.literal('clicked'),
-		at: v.number(),
-		url: v.string(),
-		agent: v.optional(clickAgentValidator),
-	}),
-	v.object({
-		to: v.literal('bounced'),
-		at: v.number(),
-		bounceType: bounceTypeValidator,
-		bounceCause: v.optional(bounceCauseValidator),
-		bounceMessage: v.optional(v.string()),
-	}),
-	v.object({ to: v.literal('complained'), at: v.number() })
-);
 
 // ─── Dispatcher — the one place that fans transition kinds to reducers ─────
 
@@ -284,6 +241,10 @@ async function dispatch(
 				: result.applied,
 	});
 
+	// Whatever the Send waited for, it is over once it leaves `queued`.
+	if (send.waiting && result.patch['status'] !== undefined) {
+		result.patch = { ...result.patch, waiting: undefined };
+	}
 	if (Object.keys(result.patch).length > 0) {
 		// Per-kind narrowing for the patch call — Convex's patch signature is
 		// table-specific.
@@ -368,7 +329,7 @@ export async function applySendTransition(
  * via TransitionOutcome — never thrown. Webhook adapters must not 5xx.
  */
 export const transition = internalMutation({
-	args: { send: sendRefValidator, transition: transitionInputValidator },
+	args: { send: countableSendRefValidator, transition: transitionInputValidator },
 	handler: async (ctx, args): Promise<TransitionOutcome> => {
 		return await applySendTransition(ctx, args.send, args.transition);
 	},
@@ -401,7 +362,7 @@ export const transitionByProviderMessageId = internalMutation({
 
 /** Bind the deterministic MTA identity before crossing the network boundary. */
 export const bindMtaProviderIdentity = internalMutation({
-	args: { send: sendRefValidator, providerMessageId: v.string() },
+	args: { send: countableSendRefValidator, providerMessageId: v.string() },
 	handler: async (ctx, args) => {
 		const send = await loadSend(ctx, args.send);
 		if (!send) return { ok: false as const, reason: 'send_not_found' as const };

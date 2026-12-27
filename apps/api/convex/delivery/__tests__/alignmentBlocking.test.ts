@@ -81,11 +81,15 @@ const PASSING_CHECKS: AlignmentCheckResult[] = ALIGNMENT_CHECK_IDS.map((id) => (
 }));
 
 /** An enabled route entry for `kind`, i.e. "a relay is really configured". */
-async function seedRelayRoute(t: TestConvex<typeof schema>, kind: string): Promise<void> {
+async function seedRelayRoute(
+	t: TestConvex<typeof schema>,
+	kind: string,
+	strategy: 'adaptive_mix' | 'workload_split' | 'priority_failover' = 'adaptive_mix'
+): Promise<void> {
 	await t.run(async (ctx) => {
 		await ctx.db.insert('providerRoutes', {
 			messageType: 'campaign',
-			strategy: 'priority_failover',
+			strategy,
 			providers: [
 				{ providerType: 'mta', isEnabled: true },
 				{ providerType: kind, isEnabled: true },
@@ -270,11 +274,33 @@ describe('what counts as a second arm comes from the transport surface', () => {
 		}
 	);
 
-	it('treats EMAIL_PROVIDER on its own as a configured relay', async () => {
+	it('leaves a relay alone that only takes over when the own server cannot send', async () => {
 		stubTransportEnv();
 		vi.stubEnv('EMAIL_PROVIDER', 'resend');
 		const t = convexTest(schema, modules);
 		await seedDomain(t, { relay: null });
+		await seedRelayRoute(t, 'resend', 'priority_failover');
+		const page = await t.query(
+			internal.delivery.alignmentPreflight.listDueAlignmentTargets,
+			firstPage(NOW)
+		);
+		expect(page.targets).toEqual([]);
+
+		// A verdict from the time when the two shared a stream is not shown any more.
+		await record(t, {
+			verdict: 'blocked',
+			checks: BLOCKING_CHECKS,
+			checkedAt: NOW,
+			nextCheckDueAt: NOW + ALIGNMENT_RECHECK_INTERVAL_MS,
+		});
+		expect(await t.query(api.delivery.alignmentPreflight.getAlignmentReadiness, {})).toEqual([]);
+	});
+
+	it('compares the two under a fixed split as well', async () => {
+		stubTransportEnv();
+		const t = convexTest(schema, modules);
+		await seedDomain(t, { relay: null });
+		await seedRelayRoute(t, 'resend', 'workload_split');
 		const page = await t.query(
 			internal.delivery.alignmentPreflight.listDueAlignmentTargets,
 			firstPage(NOW)
@@ -481,7 +507,7 @@ describe('the readiness read', () => {
 	it('reports single_arm as a plain verdict with no remedy copy', async () => {
 		stubTransportEnv();
 		const t = convexTest(schema, modules);
-		await seedDomain(t, { relay: null });
+		await seedDomain(t, { relay: 'ses' });
 		await record(t, {
 			verdict: 'single_arm',
 			checks: ALIGNMENT_CHECK_IDS.map((id) => ({
@@ -504,7 +530,7 @@ describe('the readiness read', () => {
 	it('filters to one domain when asked', async () => {
 		stubTransportEnv();
 		const t = convexTest(schema, modules);
-		await seedDomain(t, { relay: null });
+		await seedDomain(t, { relay: 'ses' });
 		await seedDomain(t, { relay: null, domain: 'other.example' });
 		await record(t, {
 			verdict: 'aligned',

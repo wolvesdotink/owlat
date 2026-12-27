@@ -5,6 +5,7 @@ import { sendStatusValidator } from '../lib/literalValidators';
 import { isLiveContact } from '../lib/contactHelpers';
 import { isSharedInboxReader } from '../inbox/access';
 import { hasPermission } from '../lib/sessionOrganization';
+import { sendStageOf } from '../delivery/sendStage';
 import { withDataVariablesForViewer } from './sendDataRetention';
 
 // Get all sends for a transactional email
@@ -115,6 +116,7 @@ export const get = transactionalQuery({
 
 		return {
 			...withDataVariablesForViewer(send, hasPermission(session.role, 'templates:manage')),
+			state: sendStageOf(send),
 			transactionalEmail: transactionalEmail
 				? {
 						name: transactionalEmail.name,

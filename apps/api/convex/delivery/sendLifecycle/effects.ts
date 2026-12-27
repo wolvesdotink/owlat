@@ -76,6 +76,8 @@ export type Effect =
 	| {
 			kind: 'campaign_stats_sent';
 			campaignId: Id<'campaigns'>;
+			/** The fallback carried it, which has a counter of its own. */
+			isFallback: boolean;
 			// The A/B variant, which gets its own counters too.
 			abVariant?: 'A' | 'B';
 	  }
@@ -308,6 +310,7 @@ export async function applyEffects(
 			case 'campaign_stats_sent': {
 				await bumpCampaignStats(ctx, effect.campaignId, {
 					statsSent: 1,
+					...(effect.isFallback ? { statsFallback: 1 } : {}),
 					...abVariantStatDelta(effect.abVariant, 'sent'),
 				});
 				break;

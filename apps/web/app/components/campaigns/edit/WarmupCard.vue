@@ -52,6 +52,8 @@ const isGraduated = computed(
 );
 const day = computed(() => warmupDay(props.warming.ips ?? []));
 const remainingToday = computed(() => warmupCapacityToday(props.readiness));
+/** Both parts of today, while a fallback takes what our server has no room for. */
+const split = computed(() => (props.readiness?.capped ? props.readiness.split : undefined));
 const slowProviders = computed(() => props.sendEstimate?.slowProviders ?? []);
 </script>
 
@@ -147,6 +149,12 @@ const slowProviders = computed(() => props.sendEstimate?.slowProviders ?? []);
 						}}
 					</p>
 				</div>
+				<LazyCampaignsSendSplitBar
+					v-if="split"
+					:own="split.ownToday"
+					:fallback="split.relayToday"
+					:provider="readiness?.fallback?.label ?? null"
+				/>
 			</template>
 
 			<!-- The multi-day schedule: previewed BEFORE the send, and re-rendered

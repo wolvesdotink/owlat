@@ -1,6 +1,7 @@
 import type { BounceCause } from '@owlat/shared/smtpBlockCategories';
 import type { Doc, Id } from '../../_generated/dataModel';
 import type { LifecycleReason } from '../../lib/lifecycle';
+import type { FallbackReason } from '../../lib/validators/fallbackReason';
 import type { OpenAgent } from '../automatedOpens';
 import type { ClickAgent } from '../automatedClicks';
 import type { Effect } from './effects';
@@ -33,7 +34,14 @@ export type SendStatus =
 	| 'cancelled';
 
 export type TransitionInput =
-	| { to: 'sent'; at: number; providerMessageId: string; providerType?: string }
+	| {
+			to: 'sent';
+			at: number;
+			providerMessageId: string;
+			providerType?: string;
+			/** Why the fallback carried it; absent for the provider the route chose. */
+			fallbackReason?: FallbackReason;
+	  }
 	| { to: 'failed'; at: number; errorMessage: string; errorCode: string }
 	// Campaign sends only: withdrawn before any transport had it.
 	| { to: 'cancelled'; at: number }

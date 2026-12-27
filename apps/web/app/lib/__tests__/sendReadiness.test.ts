@@ -11,7 +11,12 @@
  */
 import { describe, it, expect } from 'vitest';
 
-import { sendReadinessNote, type ReadinessMessage, type SendingReadiness } from '../sendReadiness';
+import {
+	fallbackAdvice,
+	sendReadinessNote,
+	type ReadinessMessage,
+	type SendingReadiness,
+} from '../sendReadiness';
 import { createTestI18n } from '~/__tests__/i18n';
 
 /**
@@ -48,15 +53,42 @@ describe('sendReadinessNote — nothing is claimed without a measurement', () =>
 
 	it('reassures — without a number — when no cap applies to this send', () => {
 		const overflow = sendReadinessNote(
-			{ capped: false, reason: 'warmup_overflow_absorbs' },
+			{
+				capped: false,
+				reason: 'warmup_overflow_absorbs',
+				fallback: { state: 'ready', label: 'Resend' },
+			},
 			{ now: NOW }
 		);
 		expect(overflow?.tone).toBe('ready');
 		expect(text(overflow?.headline)).toBe('No warm-up limit applies to this send');
-		expect(text(overflow?.detail)).toContain('verified relay');
+		expect(text(overflow?.detail)).toContain('Resend sends the rest');
 
 		const provider = sendReadinessNote({ capped: false, reason: 'not_own_mta' }, { now: NOW });
 		expect(text(provider?.detail)).toContain('sending provider');
+	});
+});
+
+describe('sendReadinessNote — a fallback whose daily limit nobody knows', () => {
+	const readiness = {
+		capped: false,
+		reason: 'fallback_limits_unknown',
+		ownToday: 200,
+		fallback: { state: 'ready', label: 'Resend' },
+	} as const;
+
+	it.each([5_000, null])('warns that emails can be refused (audience %s)', (audienceSize) => {
+		const note = sendReadinessNote(readiness, { now: NOW, audienceSize });
+		expect(note?.tone).toBe('caution');
+		expect(text(note?.headline)).toBe("Resend's daily limit is unknown");
+		expect(text(note?.detail)).toContain('still refuses after 4 days are not sent');
+		expect(text(note?.detail)).toContain('about 200');
+	});
+
+	it('has nothing to warn about while our own server can take them all', () => {
+		const note = sendReadinessNote(readiness, { now: NOW, audienceSize: 200 });
+		expect(note?.tone).toBe('ready');
+		expect(text(note?.detail)).toContain("fits in today's capacity");
 	});
 });
 
@@ -181,5 +213,43 @@ describe('sendReadinessNote — a spent day', () => {
 
 		const unknown = sendReadinessNote(capped({ today: 0 }), { now: NOW });
 		expect(text(unknown?.detail)).toContain('schedule the campaign');
+	});
+});
+
+describe('a fallback provider beside our own server', () => {
+	const split = {
+		...capped({ today: 5_000, split: { ownToday: 500, relayToday: 4_500 } }),
+		fallback: { state: 'ready' as const, label: 'Resend' },
+	};
+
+	it('names both parts of today once the audience needs the provider', () => {
+		const note = sendReadinessNote(split, { audienceSize: 2_000, now: NOW, locale: 'en' });
+		expect(note?.tone).toBe('ready');
+		expect(text(note?.detail)).toBe(
+			'About 500 go out through your own mail server today. Resend sends the rest.'
+		);
+	});
+
+	it('leaves the provider out while our own server is enough', () => {
+		const note = sendReadinessNote(split, { audienceSize: 400, now: NOW, locale: 'en' });
+		expect(text(note?.detail)).not.toContain('Resend');
+	});
+
+	it('says that several days are needed when both together are not enough', () => {
+		const note = sendReadinessNote(split, { audienceSize: 20_000, now: NOW, locale: 'en' });
+		expect(note?.tone).toBe('paced');
+		expect(text(note?.detail)).toContain('over several days');
+		expect(fallbackAdvice(split, note?.tone)).toBeNull();
+	});
+
+	it('is advised only where our own daily amount holds the send up', () => {
+		const none = { ...capped(), fallback: { state: 'none' as const, label: null } };
+		const unready = { ...capped(), fallback: { state: 'unready' as const, label: 'Resend' } };
+		expect(fallbackAdvice(none, 'paced')).toBe('choose');
+		expect(fallbackAdvice(none, 'waiting')).toBe('choose');
+		expect(fallbackAdvice(none, 'ready')).toBeNull();
+		expect(fallbackAdvice(unready, 'paced')).toBe('finish');
+		expect(fallbackAdvice({ ...none, relayPerDay: 500 }, 'paced')).toBeNull();
+		expect(fallbackAdvice(undefined, undefined)).toBeNull();
 	});
 });

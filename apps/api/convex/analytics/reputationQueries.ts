@@ -17,12 +17,11 @@ import type { RiskLevel } from './reputationEnforcement';
 import { summarizeDomainSpamRateGroups, type SpamRateSummary } from './spamRate';
 import { readSuspensionLift } from './reputationEvidence';
 import { sendingStopScope } from '../workspaces/abuseGate';
-import { loadPacedWarmingCapacity } from '../delivery/pacedWarmingCapacity';
 import type { ProviderShares } from '../delivery/providerShares';
-import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 import { microsoftHeldIps, readSndsIpStandings } from '../delivery/sndsStanding';
 import { buildCapacitySchedule } from '../campaigns/capacityPlan';
-import { loadOverflowCapacity } from '../campaigns/dayCapacity';
+import { loadCampaignDayCapacity } from '../campaigns/dayCapacity';
 
 /** The reputation card's UI shape, or `null` when there's no in-window activity. */
 type ReputationDto = {
@@ -162,7 +161,7 @@ function slowProvidersOf(
 export const getCampaignSendEstimate = authedQuery({
 	args: {
 		recipientCount: v.number(),
-		/** Decides whether a relay takes what is over the warm-up; without it none does. */
+		/** Whether the fallback may carry the campaign, which shortens the estimate. */
 		fromEmail: v.optional(v.string()),
 	},
 	handler: async (ctx, args) => {
@@ -185,14 +184,7 @@ export const getCampaignSendEstimate = authedQuery({
 		// The warm-up sets no pace for campaigns that go through relays alone. The
 		// readiness line says how long the relays' accounts take
 		// (`campaigns/sendingReadiness.ts`).
-		// With a relay that takes what is over the warm-up, both carry the day, and
-		// there is no limit to plan with when the relay's is unknown.
-		const overflow = await loadOverflowRelay(ctx, { fromEmail: args.fromEmail, now });
-		const overflowCapacity =
-			overflow && (await loadOverflowCapacity(ctx, overflow, { now, warmingState }));
-		if (
-			overflow === null ? (await loadCampaignRelays(ctx, now)) !== null : overflowCapacity === null
-		) {
+		if ((await loadCampaignRelays(ctx, { now, fromEmail: args.fromEmail })) !== null) {
 			return {
 				totalDailyCap,
 				remainingToday: Math.max(0, totalDailyCap - totalSentToday),
@@ -213,7 +205,7 @@ export const getCampaignSendEstimate = authedQuery({
 		// today" about a campaign the gate refused as a multi-day schedule. One
 		// projection, one IP population, one answer — and the pace actuator's dial is
 		// part of that one answer, so this readout goes through
-		// `loadPacedWarmingCapacity` exactly as the gate and the walker do.
+		// `loadCampaignDayCapacity` as the walker does, which adds what a fallback takes.
 		//
 		// ONE ANSWER ABOUT THE IPs — NOT ABOUT THE AUDIENCE. This readout meters the
 		// WHOLE `recipientCount` against that projection, exactly as the multi-day
@@ -227,8 +219,11 @@ export const getCampaignSendEstimate = authedQuery({
 		// than letting the projection read it again: one document charged instead
 		// of two, and — the reason that matters — the two halves of this answer
 		// cannot end up describing different rows.
-		const projection =
-			overflowCapacity ?? (await loadPacedWarmingCapacity(ctx, { now, warmingState }));
+		const projection = await loadCampaignDayCapacity(ctx, {
+			now,
+			fromEmail: args.fromEmail,
+			warmingState,
+		});
 
 		// `null` is "capacity unknown" — the gate is equally undecided there, so the
 		// stale roll-up is only ever a DISPLAY fallback and can no longer contradict

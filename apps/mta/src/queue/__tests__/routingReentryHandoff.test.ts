@@ -89,7 +89,7 @@ describe('routing re-entry handoff receipts', () => {
 			intakeReceiptId: 'work-attempt-1',
 			storedAttachments: { contentId, count: 1, bytes: 1 },
 		};
-		await handoffRoutingReentry(withFiles, { redis, config }, 'circuit breaker', 'job-1');
+		await handoffRoutingReentry(withFiles, { redis, config }, 'circuit_breaker_changed', 'job-1');
 		await expect(readContent(redis, contentId)).rejects.toThrow('no longer stored');
 		await redis.flushall();
 	});
@@ -106,7 +106,7 @@ describe('routing re-entry handoff receipts', () => {
 
 		await expect(resumeRoutingReentryHandoff('job-1', job, { redis, config })).resolves.toBe(false);
 		await expect(
-			handoffRoutingReentry(job, { redis, config }, 'circuit breaker', 'job-1')
+			handoffRoutingReentry(job, { redis, config }, 'circuit_breaker_changed', 'job-1')
 		).rejects.toThrow('unreadable');
 		expect(queueConvexWebhook).not.toHaveBeenCalled();
 		expect(await redis.get(KEY)).toBe(raw);

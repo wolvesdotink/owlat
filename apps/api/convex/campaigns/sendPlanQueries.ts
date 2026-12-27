@@ -28,7 +28,7 @@ import { campaignSendPlanProgress, type CampaignSendPlanProgress } from './sendP
 import type { ProviderShares } from '../delivery/providerShares';
 import { resolveDestinationProvider } from '../lib/sendProviders/destinationProvider';
 import { getLive } from '../lib/softDelete';
-import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignOverflowRelay, loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 
 /**
  * Documents the plan's audience count may read. Deliberately SMALLER than the
@@ -49,6 +49,8 @@ interface SendPlanCapacity {
 	readonly capacityByDay: number[];
 	/** What relays still take today, for all walks together. Set when they limit the day. */
 	readonly relayRoomToday?: number;
+	/** One walk's part of the whole of today, before anything was sent. Set with the above. */
+	readonly fullToday?: number;
 	/** The mailbox providers that take only part of the day. Absent for none. */
 	readonly providerShares?: ProviderShares;
 	/** Walks in flight that `capacityByDay` is shared between. */
@@ -81,10 +83,10 @@ export const getSendPlanCapacity = internalQuery({
 		audience: audienceValidator,
 		/** Skip the audience count once the walk already has a denominator. */
 		countAudienceSize: v.boolean(),
-		/** The campaign's sender, which decides whether a relay takes what is over the warm-up. */
-		fromEmail: v.optional(v.string()),
 		/** The hop's clock, so the capacity is of the day the hop plans. */
 		now: v.optional(v.number()),
+		/** The campaign's From address: whether the fallback may carry it. */
+		fromEmail: v.optional(v.string()),
 	},
 	handler: async (ctx, args): Promise<SendPlanCapacity> => {
 		const now = args.now ?? Date.now();
@@ -129,7 +131,13 @@ export const getSendPlanCapacity = internalQuery({
 		const day = {
 			capacityByDay,
 			walks,
-			...(projection?.limitedBy === 'relay' ? { relayRoomToday: projection.remainingToday } : {}),
+			// Both kinds of room fall with this walk's own accepted mail.
+			...(projection !== null && projection.limitedBy !== 'warmup'
+				? {
+						relayRoomToday: projection.remainingToday,
+						fullToday: Math.ceil(projection.fullToday / walks),
+					}
+				: {}),
 			...(projection?.providerShares ? { providerShares: projection.providerShares } : {}),
 		};
 		// The count stops at what can be planned at all. With no room on any day it
@@ -186,14 +194,14 @@ async function countActiveWalks(ctx: QueryCtx): Promise<number> {
 	return Math.max(1, campaigns.filter((campaign) => campaign?.status === 'sending').length);
 }
 
-/** The relays whose limits the day depends on; none while the own MTA carries campaigns alone. */
+/** The relays whose limits the day depends on: those that carry campaigns, or the fallback. */
 export const listCampaignRelays = internalQuery({
-	args: { fromEmail: v.optional(v.string()), now: v.number() },
-	handler: async (ctx, { fromEmail, now }): Promise<string[]> => {
-		const relays = await loadCampaignRelays(ctx, now);
+	args: { now: v.number(), fromEmail: v.optional(v.string()) },
+	handler: async (ctx, args): Promise<string[]> => {
+		const relays = await loadCampaignRelays(ctx, args);
 		if (relays !== null) return relays;
-		const overflow = await loadOverflowRelay(ctx, { fromEmail, now });
-		return overflow === null ? [] : [overflow];
+		const fallback = await loadCampaignOverflowRelay(ctx, args);
+		return fallback === null ? [] : [fallback];
 	},
 });
 

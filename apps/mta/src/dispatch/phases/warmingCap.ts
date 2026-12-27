@@ -13,11 +13,12 @@
  * A message its IP has no room for leaves from another IP of the pool that has,
  * and waits in this queue when none does.
  *
- * An attempt that already holds a live warming reservation OWNS its slot: the
- * routing layer promised it capacity, and withholding it here would strand the
- * reservation in the zset until TTL and could expire the routing lease. Such an
- * attempt short-circuits to `continue` exactly as the shipped phase did, before
- * any of the three gates run.
+ * An attempt that already holds a live warming reservation OWNS its slot of the
+ * daily cap, and it is not paced: only mail that may leave through a relay holds
+ * one, so nothing is gained by spreading it over the day. The reservation says
+ * nothing about the mailbox provider's part of the cap, so gate 2 still applies.
+ * A message over it goes back to routing, which reads the same counter and hands
+ * the message to the relay.
  *
  * Graduated IPs report `allowed: true` with an `Infinity` cap and pass gates 2
  * and 3 untouched.
@@ -29,10 +30,10 @@ import { utcDateKey } from '../../intelligence/warmingKeys.js';
 import { evaluateIntradayPacing, utcDayElapsedFraction } from '../../intelligence/warmingPacing.js';
 import {
 	providerCapVerdict,
-	readProviderVolumePressure,
 	readWarmingCapGateInputs,
 } from '../../intelligence/warmingProviderStore.js';
 import { logger } from '../../monitoring/logger.js';
+import { canHandBackToRouting } from '../../queue/routingReentryHandoff.js';
 import { releaseRoutingReservations } from '../../queue/routingReservations.js';
 import { isIpEligibilityLeaseValid, otherIpLeases } from '../../scaling/ipPool.js';
 import { reachableFamiliesOf } from '../../smtp/mxAddresses.js';
@@ -157,7 +158,11 @@ async function moveOrHold(
 	// Held behind an IP that can no longer send, a message would never reach the
 	// check before SMTP that lets routing choose a relay instead.
 	if (ctx.job.routingReentryToken && !(await isIpEligibilityLeaseValid(deps.redis, ctx))) {
-		return { kind: 'routing_reentry', reason: `Outbound IP ${ctx.ip} is no longer eligible` };
+		return {
+			kind: 'routing_reentry',
+			reentryReason: 'routing_lease_stale',
+			reason: `Outbound IP ${ctx.ip} is no longer eligible`,
+		};
 	}
 
 	let shortest = held;
@@ -190,6 +195,23 @@ async function moveOrHold(
 	return shortest;
 }
 
+/**
+ * A message that holds a reservation has no room left on its IP. Only a message
+ * that may overflow to a relay holds one, so routing has somewhere else to send
+ * it. After its last routing try it waits here instead.
+ */
+async function backToRoutingOrWait(
+	deps: PhaseDeps,
+	ctx: CtxWithIp,
+	reason: string,
+	delayMs: number
+): Promise<DispatchTerminal> {
+	await releaseRoutingReservations(ctx.job, deps);
+	return canHandBackToRouting(ctx.job)
+		? { kind: 'routing_reentry', reentryReason: 'warming_capacity_changed', reason }
+		: { kind: 'defer', delayMs, reason };
+}
+
 export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 	name: 'warming_cap',
 	async run(deps, ctx) {
@@ -198,21 +220,32 @@ export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 
 		const reservation = ctx.job.routingLease?.warmingReservation;
 		if (reservation?.ip === ctx.ip) {
-			// One extra key alongside the reservation refresh — and only one: a
-			// reserved attempt skips gates 2 and 3 by design, so their inputs would
-			// be read and thrown away. It still carries the retry-backoff signal
-			// into the outcome reducer.
-			const [current, volumePressure] = await Promise.all([
-				warming.ensureWarmingReservation(deps.redis, reservation),
-				readProviderVolumePressure(deps.redis, ctx.ip, providerKey),
+			// Checked before the reservation is renewed, so a message that is over the
+			// provider's part never takes a slot of the new day it cannot use.
+			const [dailyCap, gateInputs] = await Promise.all([
+				warming.getDailyCap(deps.redis, ctx.ip),
+				readWarmingCapGateInputs(deps.redis, {
+					ip: ctx.ip,
+					provider: providerKey,
+					utcDate: utcDateKey(now),
+				}),
 			]);
+			if (!providerCapVerdict(gateInputs, dailyCap).allowed) {
+				return backToRoutingOrWait(
+					deps,
+					ctx,
+					`Warming cap reached for IP ${ctx.ip} at ${providerKey}`,
+					capDeferDelayMs(now)
+				);
+			}
+			const current = await warming.ensureWarmingReservation(deps.redis, reservation);
 			if (!current.allowed) {
-				// Only a message that may overflow to a relay holds a reservation, so
-				// routing has somewhere else to send it.
-				const reason = `Warming reservation unavailable for IP ${ctx.ip}`;
-				return ctx.job.routingReentryToken
-					? { kind: 'routing_reentry', reason }
-					: { kind: 'defer', delayMs: RESERVATION_DEFER_DELAY_MS, reason };
+				return backToRoutingOrWait(
+					deps,
+					ctx,
+					`Warming reservation unavailable for IP ${ctx.ip}`,
+					RESERVATION_DEFER_DELAY_MS
+				);
 			}
 			const routingLease = { ...ctx.job.routingLease! };
 			if (current.reservation) {
@@ -227,7 +260,7 @@ export const warmingCapPhase: Phase<CtxWithIp, CtxWithProviderPressure> = {
 				ctx: {
 					...ctx,
 					job: { ...ctx.job, routingLease },
-					providerVolumePressure: volumePressure,
+					providerVolumePressure: gateInputs.volumePressure,
 					utcDate: utcDateKey(now),
 				},
 			};

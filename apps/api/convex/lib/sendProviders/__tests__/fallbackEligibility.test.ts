@@ -50,7 +50,6 @@ function resolveWithActiveFallback(
 ) {
 	return resolveRoute(route, undefined, isReady, {
 		activeReasons: ['breaker_open'],
-		isWarmupOverflow: false,
 		isRelayDomainVerified: true,
 	});
 }
@@ -197,7 +196,6 @@ describe('resolveRoute — deliverability fallback gate', () => {
 			try {
 				resolveRoute(hybridRoute(relay), undefined, allConfigured, {
 					activeReasons: ['breaker_open'],
-					isWarmupOverflow: false,
 					isRelayDomainVerified: false,
 				});
 				expect.unreachable(`${relay} must not relay an unverified domain`);
@@ -213,7 +211,6 @@ describe('resolveRoute — deliverability fallback gate', () => {
 		expect(
 			resolveRoute(hybridRoute('resend'), undefined, allConfigured, {
 				activeReasons: [],
-				isWarmupOverflow: false,
 				isRelayDomainVerified: true,
 			})
 		).toMatchObject({ providerType: 'mta', source: 'org_config' });

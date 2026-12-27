@@ -20,7 +20,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	MTA_DEFER_REASON_ORIGIN,
+	MTA_ACCEPTED_RELAY_REASONS_HEADER,
+	MTA_OPT_IN_RELAY_REASONS,
 	MTA_RELAY_DECISION_REASONS,
+	acceptedRelayReasonsHeader,
+	readAcceptedRelayReasons,
 	isMtaRelayDecisionReason,
 	mtaDeferReasonOrigin,
 	type MtaDeferReason,
@@ -162,6 +166,21 @@ describe('routing decision wire', () => {
 		expect(isMtaRelayDecisionReason('constructor')).toBe(false);
 		expect(isMtaRelayDecisionReason('__proto__')).toBe(false);
 		expect(isMtaRelayDecisionReason(undefined)).toBe(false);
+	});
+
+	it('names the opt-in relay reasons in a header both ends read the same way', () => {
+		const header = acceptedRelayReasonsHeader(MTA_OPT_IN_RELAY_REASONS);
+		expect(readAcceptedRelayReasons(header[MTA_ACCEPTED_RELAY_REASONS_HEADER])).toEqual(
+			new Set(MTA_OPT_IN_RELAY_REASONS)
+		);
+		expect(acceptedRelayReasonsHeader([])).toEqual({});
+	});
+
+	it('accepts no relay reason from a caller that named none or one this build does not know', () => {
+		for (const header of [undefined, '', 'warmup_overflow', 'reason-from-a-newer-backend']) {
+			expect(readAcceptedRelayReasons(header).size).toBe(0);
+		}
+		expect(readAcceptedRelayReasons('later_reason, no_owned_ip')).toEqual(new Set(['no_owned_ip']));
 	});
 
 	it('has a fixture for every defer reason, and no reason without one', () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, useId, watch } from "vue";
-import { eligibleFallbackRelays } from "~/utils/providerRouting";
+import { computed, useId, watch } from 'vue';
+import { eligibleFallbackRelays } from '~/utils/providerRouting';
 
 interface ProviderEntry {
 	providerType: string;
@@ -8,7 +8,6 @@ interface ProviderEntry {
 }
 
 const props = defineProps<{
-	messageType: "campaign" | "transactional" | "automation";
 	providers: ProviderEntry[];
 	providerLabel: (providerType: string) => string;
 }>();
@@ -19,9 +18,9 @@ const escapeHatchLabelId = `${idBase}-escape-hatch`;
 const escapeHatchHintId = `${idBase}-escape-hatch-hint`;
 const warmupOverflowLabelId = `${idBase}-warmup-overflow`;
 
-const isEnabled = defineModel<boolean>("enabled", { required: true });
-const relay = defineModel<string>("relay", { required: true });
-const isWarmupOverflowEnabled = defineModel<boolean>("warmupOverflow", { required: true });
+const isEnabled = defineModel<boolean>('enabled', { required: true });
+const relay = defineModel<string>('relay', { required: true });
+const isWarmupOverflowEnabled = defineModel<boolean>('warmupOverflow', { required: true });
 // Every enabled non-MTA transport, not "the one called ses" — the same
 // capability question `lib/sendProviders/fallbackEligibility.ts` asks.
 const enabledRelays = computed(() => eligibleFallbackRelays(props.providers));
@@ -30,10 +29,10 @@ watch(
 	enabledRelays,
 	(options) => {
 		if (!options.some((provider) => provider.providerType === relay.value)) {
-			relay.value = options[0]?.providerType ?? "";
+			relay.value = options[0]?.providerType ?? '';
 		}
 	},
-	{ immediate: true },
+	{ immediate: true }
 );
 </script>
 
@@ -75,9 +74,14 @@ watch(
 					{{ t('components.delivery.deliverabilityFallbackEditor.relayHint') }}
 				</p>
 			</div>
-			<div v-if="messageType === 'campaign'" class="flex items-start justify-between gap-3">
-				<span :id="warmupOverflowLabelId" class="text-sm text-text-secondary">
-					{{ t('components.delivery.deliverabilityFallbackEditor.warmupOverflowLabel') }}
+			<div class="flex items-start justify-between gap-3">
+				<span class="text-sm text-text-secondary">
+					<span :id="warmupOverflowLabelId" class="block">
+						{{ t('components.delivery.deliverabilityFallbackEditor.warmupOverflowLabel') }}
+					</span>
+					<span class="mt-0.5 block text-xs text-text-tertiary">
+						{{ t('components.delivery.deliverabilityFallbackEditor.warmupOverflowHint') }}
+					</span>
 				</span>
 				<UiSwitch v-model="isWarmupOverflowEnabled" :aria-labelledby="warmupOverflowLabelId" />
 			</div>

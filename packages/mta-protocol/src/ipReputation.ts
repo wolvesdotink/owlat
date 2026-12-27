@@ -57,6 +57,12 @@ export interface MtaIpReputationPayload {
 	 * from the rows alone. Optional: an MTA older than this field omits it.
 	 */
 	pools?: MtaIpReputationPools;
+	/**
+	 * Whether the organization-wide safety breaker lets mail leave through a
+	 * relay. Only in an answer to a caller that named its organization, and not
+	 * part of any guard. Read it with {@link readIsRelayAllowed}.
+	 */
+	isRelayAllowed?: boolean;
 	ips: Array<{
 		ip: string;
 		sent: number;
@@ -228,6 +234,16 @@ function readNarrowedProviders(value: unknown): NarrowedProvider[] {
 			? [{ provider, capMultiplier }]
 			: [];
 	});
+}
+
+/**
+ * What the snapshot says about relaying, `undefined` when it says nothing: an
+ * MTA older than the field, or a request without an organization.
+ */
+export function readIsRelayAllowed(value: unknown): boolean | undefined {
+	if (!isRecord(value)) return undefined;
+	const isRelayAllowed = value['isRelayAllowed'];
+	return typeof isRelayAllowed === 'boolean' ? isRelayAllowed : undefined;
 }
 
 /** Normalize rolling-upgrade MTA payloads into the optional Convex DTO shape. */

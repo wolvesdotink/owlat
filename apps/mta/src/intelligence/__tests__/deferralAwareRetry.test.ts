@@ -13,7 +13,7 @@ import {
 } from '../warmingProviderPolicy.js';
 import {
 	evaluateProviderWarmingDay,
-	readProviderVolumePressure,
+	readWarmingCapGateInputs,
 	recordProviderVolumePressure,
 } from '../warmingProviderStore.js';
 import { warmingProviderDailyStatsKey, warmingProviderStateKey } from '../warmingKeys.js';
@@ -262,8 +262,11 @@ describe('deferral-aware retry', () => {
 	});
 
 	describe('pressure feeds gate 2 (the per-provider cap)', () => {
+		const pressureAt = async (provider: 'microsoft' | 'gmail') =>
+			(await readWarmingCapGateInputs(redis, { ip, provider, utcDate })).volumePressure;
+
 		it('accumulates a bounded, readable pressure count per (IP x provider)', async () => {
-			expect(await readProviderVolumePressure(redis, ip, 'microsoft')).toBe(0);
+			expect(await pressureAt('microsoft')).toBe(0);
 			for (let index = 0; index < 3; index += 1) {
 				await recordProviderVolumePressure(
 					redis,
@@ -271,9 +274,9 @@ describe('deferral-aware retry', () => {
 					PROVIDER_WARMING_POLICY.retryPressureWindowTtlSeconds
 				);
 			}
-			expect(await readProviderVolumePressure(redis, ip, 'microsoft')).toBe(3);
+			expect(await pressureAt('microsoft')).toBe(3);
 			// Pressure on one provider says nothing about another.
-			expect(await readProviderVolumePressure(redis, ip, 'gmail')).toBe(0);
+			expect(await pressureAt('gmail')).toBe(0);
 		});
 
 		it('tightens the provider cap on sustained pressure even when the rates look clean', async () => {

@@ -119,6 +119,10 @@ export const domainTables = {
 		// any status change clears it. Absent on every other row, so no backfill.
 		// Written only by the **Sending domain lifecycle (module)**.
 		regressionSuspectedAt: v.optional(v.number()),
+		// Relay providers without an identity API at which an admin says this domain
+		// is set up. The word of a person, not a proof: it only lets the fallback
+		// carry the domain's mail. Written only by `domains/relayConfirmation.ts`.
+		confirmedRelayKinds: v.optional(v.array(v.string())),
 		// Marks rows inserted by /seed/demo or by dev shortcuts (e.g. force-verify)
 		// so they can be wiped on reset. Values: 'demo' | 'dev-forced'.
 		seedTag: v.optional(v.string()),

@@ -42,7 +42,7 @@ import {
 	type SendProviderModule,
 	type SmtpExtras,
 } from '../types';
-import { namesPausedAccount } from '../errors';
+import { namesPausedAccount, namesUnverifiedSender } from '../errors';
 import { sendProviderCatalogEntry } from '../catalog';
 import { toComposeInput } from '../composeInput';
 import type { SendTransportRecord } from '../transports';
@@ -109,7 +109,7 @@ export function classifySmtpError(err: {
 	}
 
 	if (err.replyCode !== undefined) {
-		const byCode = smtpReplyCodeToErrorCode(err.replyCode, err.message);
+		const byCode = smtpReplyCodeToErrorCode(err.replyCode, err.message, err.phase);
 		if (byCode !== undefined) return byCode;
 	}
 
@@ -454,7 +454,8 @@ function categorizeSmtpError(message: string, smtpReplyCode?: number): EmailErro
  */
 export function smtpReplyCodeToErrorCode(
 	code: number,
-	message: string
+	message: string,
+	phase?: SmtpPhase
 ): EmailErrorCode | undefined {
 	const lower = message.toLowerCase();
 
@@ -476,6 +477,11 @@ export function smtpReplyCodeToErrorCode(
 		// 530/534/535/538 — authentication required / failed.
 		if (code === 530 || code === 534 || code === 535 || code === 538) {
 			return EmailErrorCode.AUTH_FAILED;
+		}
+		// Relays refuse a sender that is not set up with them under the codes of a
+		// bad recipient. The answer to RCPT names one recipient, so it stays theirs.
+		if ((code === 550 || code === 553 || code === 554) && phase !== 'rcpt') {
+			if (namesUnverifiedSender(message)) return EmailErrorCode.INVALID_SENDER;
 		}
 		// 552 (message too large / storage) and 554 (transaction failed — often a
 		// spam/policy reject) are content problems.

@@ -25,24 +25,33 @@ import { CAPACITY_DAY_MS, formatCapacityDay } from '~/lib/campaignCapacityRefusa
 import type { LocalizedText } from '~/utils/localizedText';
 
 /** The readiness answer, in the shape `getSendingReadiness` returns it. */
-export type SendingReadiness =
-	| { capped: false; reason: string }
-	| {
-			capped: true;
-			today: number;
-			growsTo: number | null;
-			growsAt: number | null;
-			/** What a whole day carries, when the limits of a delivery provider apply. */
-			relayPerDay?: number;
-	  };
+export type SendingReadiness = {
+	/** Who takes campaign mail our own server has no room for. */
+	fallback?: { state: 'none' | 'ready' | 'unready'; label: string | null };
+} &
+	/** `ownToday` comes with `fallback_limits_unknown`: what our own server has room for. */
+	(
+		| { capped: false; reason: string; ownToday?: number }
+		| {
+				capped: true;
+				today: number;
+				growsTo: number | null;
+				growsAt: number | null;
+				/** What a whole day carries, when the limits of a delivery provider apply. */
+				relayPerDay?: number;
+				/** How `today` divides between our own server and the fallback. */
+				split?: { ownToday: number; relayToday: number };
+		  }
+	);
 
 /**
  * How the note should read.
  * - `ready` — everything the operator is about to send fits today.
  * - `paced` — it will go out, over more than one day. Informational, never red.
  * - `waiting` — nothing more can go out today; the cap returns later.
+ * - `caution` — it goes out at once, and a provider may refuse a part of it.
  */
-export type SendReadinessTone = 'ready' | 'paced' | 'waiting';
+export type SendReadinessTone = 'ready' | 'paced' | 'waiting' | 'caution';
 
 /**
  * One line of the note, as a catalog KEY (with its parameters when it has any).
@@ -124,6 +133,68 @@ function capacityMessage(
 	};
 }
 
+type Capped = Extract<SendingReadiness, { capped: true }>;
+
+/** Is this more than our own server has room for, so that the fallback takes a part? */
+function isFallbackNeeded({ split }: Capped, audienceSize: number): boolean {
+	return split !== undefined && audienceSize > split.ownToday;
+}
+
+function splitParams({ split, fallback }: Capped, locale?: string): Record<string, unknown> {
+	return {
+		own: (split?.ownToday ?? 0).toLocaleString(locale),
+		provider: fallback?.label ?? '',
+	};
+}
+
+/**
+ * Is it worth saying that a fallback provider would shorten this send? Only where our
+ * own server's daily amount is what holds it up.
+ */
+export function fallbackAdvice(
+	readiness: SendingReadiness | null | undefined,
+	tone: SendReadinessTone | undefined
+): 'choose' | 'finish' | null {
+	if (!readiness?.capped || readiness.relayPerDay !== undefined) return null;
+	if (tone !== 'paced' && tone !== 'waiting') return null;
+	if (readiness.fallback?.state === 'none') return 'choose';
+	return readiness.fallback?.state === 'unready' ? 'finish' : null;
+}
+
+function capacityHeadline(today: number, locale?: string): ReadinessMessage {
+	return {
+		key: `shared.sendReadiness.capacity.${today === 1 ? 'one' : 'other'}`,
+		params: { count: today.toLocaleString(locale) },
+	};
+}
+
+/** Our own server has a daily amount, and nobody knows what the fallback allows. */
+function unknownFallbackNote(
+	ownToday: number,
+	provider: string,
+	{ audienceSize, locale }: { audienceSize?: number | null; locale?: string }
+): SendReadinessNote {
+	const size = audienceSize ?? 0;
+	if (size > 0 && size <= ownToday) {
+		return {
+			tone: 'ready',
+			headline: capacityHeadline(ownToday, locale),
+			detail: {
+				key: 'shared.sendReadiness.audienceFits',
+				params: { audience: size.toLocaleString(locale) },
+			},
+		};
+	}
+	return {
+		tone: 'caution',
+		headline: { key: 'shared.sendReadiness.fallbackUnknown.headline', params: { provider } },
+		detail: {
+			key: 'shared.sendReadiness.fallbackUnknown.detail',
+			params: { own: ownToday.toLocaleString(locale), provider },
+		},
+	};
+}
+
 /**
  * The readiness note to render, or `null` when there is nothing honest to say.
  *
@@ -139,9 +210,20 @@ export function sendReadinessNote(
 ): SendReadinessNote | null {
 	if (!readiness) return null;
 
+	if (!readiness.capped && readiness.ownToday !== undefined) {
+		return unknownFallbackNote(readiness.ownToday, readiness.fallback?.label ?? '', options);
+	}
 	if (!readiness.capped) {
-		const detail = UNCAPPED_DETAIL[readiness.reason];
-		if (!detail) return null;
+		const key = UNCAPPED_DETAIL[readiness.reason];
+		if (!key) return null;
+		const provider = readiness.fallback?.label;
+		// This one line names the provider; without a name the headline stands alone.
+		const detail =
+			readiness.reason === 'warmup_overflow_absorbs'
+				? provider
+					? { key, params: { provider } }
+					: null
+				: key;
 		return { tone: 'ready', headline: 'shared.sendReadiness.uncapped.headline', detail };
 	}
 
@@ -156,13 +238,7 @@ export function sendReadinessNote(
 		};
 	}
 
-	const headline: ReadinessMessage = {
-		key:
-			readiness.today === 1
-				? 'shared.sendReadiness.capacity.one'
-				: 'shared.sendReadiness.capacity.other',
-		params: { count: readiness.today.toLocaleString(options.locale) },
-	};
+	const headline = capacityHeadline(readiness.today, options.locale);
 	// A NON-POSITIVE SIZE IS AN UNKNOWN ONE, never an audience of zero. The
 	// count is still loading on both surfaces that pass one (the wizard hands
 	// over `... ?? 0` while its count query resolves), and an empty segment has
@@ -179,7 +255,19 @@ export function sendReadinessNote(
 		return {
 			tone: 'ready',
 			headline,
-			detail: { key: 'shared.sendReadiness.audienceFits', params: { audience } },
+			detail: isFallbackNeeded(readiness, audienceSize)
+				? { key: 'shared.sendReadiness.split.fits', params: splitParams(readiness, options.locale) }
+				: { key: 'shared.sendReadiness.audienceFits', params: { audience } },
+		};
+	}
+	if (readiness.split) {
+		return {
+			tone: 'paced',
+			headline,
+			detail: {
+				key: 'shared.sendReadiness.split.paced',
+				params: { audience, ...splitParams(readiness, options.locale) },
+			},
 		};
 	}
 	const { relayPerDay } = readiness;

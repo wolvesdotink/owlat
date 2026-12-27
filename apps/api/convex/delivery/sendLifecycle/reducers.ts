@@ -151,6 +151,7 @@ export function reduceSent(
 		effects.push({
 			kind: 'campaign_stats_sent',
 			campaignId: (send as EmailSendDoc).campaignId,
+			isFallback: args.fallbackReason !== undefined,
 			...abVariantOf(send, ref),
 		});
 	}
@@ -226,6 +227,7 @@ export function reduceSent(
 			sentAt: args.at,
 			providerMessageId: args.providerMessageId,
 			...(args.providerType ? { providerType: args.providerType } : {}),
+			...(args.fallbackReason ? { fallbackReason: args.fallbackReason } : {}),
 		},
 		effects,
 		applied: 'transitioned',

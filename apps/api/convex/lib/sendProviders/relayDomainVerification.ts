@@ -14,19 +14,22 @@
  * (`domains/providers/<kind>/`) and this file only routes the question.
  */
 
+import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
 import { relayIdentityProviderFor } from '../../domains/providers';
+import { domainVerificationFor, isSendProviderKind } from './catalog';
+import { OWN_ARM_TRANSPORT_KIND } from './strategies/adaptive_mix';
 
 /**
- * True iff `domainName` carries a fresh, complete verification proof for the
- * configured relay provider.
+ * True iff `domainName` may be handed to the configured relay provider: a fresh,
+ * complete proof where the provider can be asked, an admin's confirmation where
+ * it cannot.
  *
- * Fails closed on the one thing it can be asked: a relay kind with no registered
- * relay-identity provider is UNVERIFIABLE — the honest posture for a transport
- * with no identity API (`smtp`, `resend`), for our own MTA (never a fallback
- * relay), and for a retired kind a stored route still names. It is not an error:
- * an unverifiable relay simply never gets handed the domain, and the routing gate
- * turns that into an actionable `DeliverabilityRouteError`.
+ * The confirmation never stands in for a proof that could be had. A kind with a
+ * registered identity provider is answered by that provider alone, and one that
+ * declares an identity API without a provider here stays unverifiable, as does
+ * our own MTA (never a fallback relay) and a retired kind a stored route names.
+ * An unverifiable relay is not an error: it simply never gets handed the domain.
  *
  * THE REGISTRY IS THE COMPOSED ONE, so a bundled plugin transport that
  * contributed a `domainIdentity` answers here exactly as `ses` and `mandrill` do
@@ -40,6 +43,29 @@ export async function relayDomainVerified(
 	now: number
 ): Promise<boolean> {
 	const provider = relayIdentityProviderFor(relayProviderType);
-	if (!provider) return false;
-	return await provider.relayDomainVerified(ctx, domainName, now);
+	if (provider) return await provider.relayDomainVerified(ctx, domainName, now);
+	if (!isConfirmableRelayKind(relayProviderType)) return false;
+	const domain = await ctx.db
+		.query('domains')
+		.withIndex('by_domain', (q) => q.eq('domain', domainName))
+		.first();
+	return domain !== null && isRelayDomainConfirmed(domain, relayProviderType);
+}
+
+/** A relay that cannot be asked whether it knows a domain, so a person has to say it. */
+export function isConfirmableRelayKind(kind: string): boolean {
+	return (
+		kind !== OWN_ARM_TRANSPORT_KIND &&
+		isSendProviderKind(kind) &&
+		domainVerificationFor(kind) === 'none' &&
+		relayIdentityProviderFor(kind) === undefined
+	);
+}
+
+/** The confirmation counts only while Owlat itself has the domain verified. */
+export function isRelayDomainConfirmed(
+	domain: Pick<Doc<'domains'>, 'status' | 'confirmedRelayKinds'>,
+	relayKind: string
+): boolean {
+	return domain.status === 'verified' && (domain.confirmedRelayKinds?.includes(relayKind) ?? false);
 }

@@ -36,6 +36,8 @@ vi.mock('../../scaling/poolRules.js', () => ({
 }));
 vi.mock('../../scaling/ipPool.js', () => ({
 	selectIpWithLease: vi.fn().mockResolvedValue({ ip: '192.0.2.10', eligibilityGeneration: 1 }),
+	otherIpLeases: vi.fn().mockResolvedValue([]),
+	isIpEligibilityLeaseValid: vi.fn().mockResolvedValue(true),
 }));
 
 const actualBreaker = await vi.importActual<typeof CircuitBreakerModule>(
@@ -371,6 +373,7 @@ describe('reservation rollback', () => {
 	function context(json: ReturnType<typeof vi.fn>): Context {
 		return {
 			req: {
+				header: () => undefined,
 				raw: new Request('http://mta.example/send/decision', {
 					method: 'POST',
 					body: JSON.stringify(rollbackRequest),

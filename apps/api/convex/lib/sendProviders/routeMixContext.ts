@@ -23,6 +23,7 @@ import {
 	mixCellStateFor,
 	type RouteStateCellRows,
 } from '../deliverabilityRouteState';
+import type { ForcedFallbackReason } from '../validators/fallbackReason';
 import type { MixContext } from './strategies';
 import { readAssignmentForSend } from '../../delivery/sendAssignments';
 import { getSingletonOrganizationId } from '../sessionOrganization';
@@ -61,7 +62,8 @@ interface MixAddressIdentity {
 export interface SendRouteAddressContext extends MixAddressIdentity {
 	from?: string;
 	baseOnly?: boolean;
-	forceRelayReason?: 'breaker_open' | 'warmup_overflow';
+	/** Why the own server does not take the message, when the last mile already asked it. */
+	forceRelayReason?: ForcedFallbackReason;
 }
 
 /**
@@ -72,6 +74,8 @@ export interface SendRouteAddressContext extends MixAddressIdentity {
  */
 export interface PrecomputedRouteInputs {
 	readonly mix: MixContext | undefined;
+	/** Whether the From domain is set up at the route's fallback provider. */
+	readonly isRelayDomainVerified: boolean;
 }
 
 /**

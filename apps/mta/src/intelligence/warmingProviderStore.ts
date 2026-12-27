@@ -262,28 +262,6 @@ export async function recordProviderVolumePressure(
 	return sanitizeCount(pressure);
 }
 
-/**
- * Recent volume-pressure count used to lengthen this attempt's retry backoff.
- *
- * The narrow read for the path that needs ONLY this signal: an attempt holding a
- * live warming reservation owns its slot and skips gates 2 and 3 by design, so
- * reading their inputs would be two wasted keys and two extra chances to fail on
- * the one path the phase promises capacity to. Degrades to `0` (no pressure, no
- * lengthening) for the same reason `readWarmingCapGateInputs` does.
- */
-export async function readProviderVolumePressure(
-	redis: Redis,
-	ip: string,
-	provider: DestinationProviderKey
-): Promise<number> {
-	try {
-		return sanitizeCount(await redis.get(warmingProviderPressureKey(ip, provider)));
-	} catch (err) {
-		logger.debug({ err, ip, provider }, 'Warming pressure read failed');
-		return 0;
-	}
-}
-
 /** A mailbox provider that takes less than the per-IP cap from one IP. */
 export interface NarrowedProvider {
 	readonly provider: DestinationProviderKey;

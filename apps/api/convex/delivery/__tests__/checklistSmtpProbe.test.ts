@@ -33,6 +33,7 @@ function context(ips: ProbeIp[], observedAt = Date.now()): ChecklistVerification
 		} as ChecklistVerificationContext['settings'],
 		routes: [],
 		relayIdentities: [],
+		verifiedDomains: [],
 		readyRelayKinds: [],
 		tracking: [],
 		postmaster: null,

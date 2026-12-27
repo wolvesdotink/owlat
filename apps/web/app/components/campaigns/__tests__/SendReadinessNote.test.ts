@@ -8,21 +8,34 @@
  */
 import { describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
+import { ref } from 'vue';
 
+import FallbackAdvice from '../FallbackAdvice.vue';
 import SendReadinessNote from '../SendReadinessNote.vue';
 import type { SendingReadiness } from '~/lib/sendReadiness';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+import { useFormat } from '~/composables/useFormat';
 
 // The note resolves the copy `~/lib/sendReadiness` derives, so `useI18n` has to
 // resolve exactly as it does in the app (an auto-import, hence a global).
-Object.assign(globalThis, i18nStubs);
+const estimate = ref<{ estimatedDays: number; isTruncated: boolean } | undefined>();
+const isAdmin = ref(true);
+Object.assign(globalThis, i18nStubs, {
+	useFormat,
+	usePermissions: () => ({ isAdmin }),
+	useOrganizationQuery: () => ({ data: estimate }),
+});
 
 const NOW = Date.UTC(2026, 0, 5, 12, 0);
 
 function mountNote(readiness: SendingReadiness | null, audienceSize: number | null = null) {
 	return mount(SendReadinessNote, {
 		props: { readiness, audienceSize, now: NOW },
-		global: { plugins: [createTestI18n()] },
+		global: {
+			plugins: [createTestI18n()],
+			components: { LazyCampaignsFallbackAdvice: FallbackAdvice },
+			stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } },
+		},
 	});
 }
 
@@ -61,5 +74,38 @@ describe('SendReadinessNote', () => {
 		expect(wrapper.text()).toContain("Today's sending capacity is used up");
 		expect(wrapper.text()).toContain('grows to about 700 tomorrow');
 		expect(wrapper.html()).toContain('warning');
+	});
+});
+
+describe('what a fallback provider would change', () => {
+	const paced = { capped: true as const, today: 500, growsTo: null, growsAt: null };
+	const advice = (state: 'none' | 'unready', label: string | null = null) =>
+		mountNote({ ...paced, fallback: { state, label } }, 20_000).find(
+			'[data-testid="fallback-advice"]'
+		);
+
+	it('says how many days the send takes without one, and links to the choice', () => {
+		estimate.value = { estimatedDays: 12, isTruncated: false };
+		expect(advice('none').text()).toContain('Without a fallback provider this takes about 12 days');
+		expect(advice('none').find('a').attributes('href')).toBe(
+			'/dashboard/admin/delivery/provider-routing'
+		);
+		estimate.value = { estimatedDays: 60, isTruncated: true };
+		expect(advice('none').text()).toContain('more than 60 days');
+	});
+
+	it('gives no number before the estimate is there', () => {
+		estimate.value = undefined;
+		expect(advice('none').text()).toContain('the rest waits for the next days');
+	});
+
+	it('names a provider that cannot take the mail yet', () => {
+		expect(advice('unready', 'Resend').text()).toContain('Resend is chosen as the fallback');
+	});
+
+	it('shows a member the days without a link they cannot follow', () => {
+		isAdmin.value = false;
+		expect(advice('none').find('a').exists()).toBe(false);
+		isAdmin.value = true;
 	});
 });

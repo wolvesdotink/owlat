@@ -15,9 +15,12 @@ import {
 	TriangleWarningIcon,
 	type IconComponent,
 } from '@coolicons/vue';
+import type { SendState } from '~/composables/useSendStateCopy';
 
 interface Props {
 	status: string;
+	/** Where a queued email is, so that one that waits does not read as one on its way. */
+	stage?: SendState['stage'];
 	/** Status config to fall back to when `status` is not in the map. */
 	fallback?: string;
 }
@@ -38,11 +41,29 @@ const STATUS_CONFIG: Record<string, { icon: IconComponent; variant: SendStatusVa
 	clicked: { icon: CursorClickIcon, variant: 'warning' },
 	bounced: { icon: CircleCloseIcon, variant: 'error' },
 	complained: { icon: TriangleWarningIcon, variant: 'error' },
+	failed: { icon: CircleCloseIcon, variant: 'error' },
 	cancelled: { icon: CircleCloseIcon, variant: 'neutral' },
 };
 
+const QUEUED_STAGE_CONFIG: Partial<
+	Record<SendState['stage'], { icon: IconComponent; variant: SendStatusVariant }>
+> = {
+	waiting: { icon: ClockIcon, variant: 'warning' },
+	at_own_server: { icon: PaperPlaneIcon, variant: 'neutral' },
+	awaiting_feedback: { icon: PaperPlaneIcon, variant: 'neutral' },
+};
+const queuedStage = computed(() =>
+	props.status === 'queued' && props.stage && QUEUED_STAGE_CONFIG[props.stage]
+		? props.stage
+		: undefined
+);
+
 const config = computed(
-	() => STATUS_CONFIG[props.status] ?? STATUS_CONFIG[props.fallback] ?? STATUS_CONFIG['queued']!
+	() =>
+		(queuedStage.value && QUEUED_STAGE_CONFIG[queuedStage.value]) ??
+		STATUS_CONFIG[props.status] ??
+		STATUS_CONFIG[props.fallback] ??
+		STATUS_CONFIG['queued']!
 );
 
 /**
@@ -57,10 +78,12 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
 	clicked: 'components.dashboard.sendStatusBadge.status.clicked',
 	bounced: 'components.dashboard.sendStatusBadge.status.bounced',
 	complained: 'components.dashboard.sendStatusBadge.status.complained',
+	failed: 'components.dashboard.sendStatusBadge.status.failed',
 	cancelled: 'components.dashboard.sendStatusBadge.status.cancelled',
 };
 
 const label = computed(() => {
+	if (queuedStage.value) return t(`shared.sendState.stage.${queuedStage.value}`);
 	const key = STATUS_LABEL_KEYS[props.status];
 	return key ? t(key) : capitalize(props.status);
 });

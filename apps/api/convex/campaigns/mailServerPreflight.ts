@@ -15,6 +15,12 @@
  * port 25, or every one of them is held. Other degradations (a TLS
  * certificate warning, a slow DNS resolver) stay warnings on the hub.
  *
+ * A fallback that can carry the campaign lifts the refusal where the send path
+ * would use it: when no address of the campaign pool may send, and when the server
+ * is away although it last said that this organization's mail may leave elsewhere.
+ * A blocked port 25 stays a refusal: the server itself does not know about it and
+ * would take the mail.
+ *
  * FAIL OPEN. A missing or stale snapshot never refuses, as the capacity gate
  * does with capacity it cannot measure: a sync that stopped says nothing about
  * the server, and refusing on no evidence would block every campaign on an
@@ -26,6 +32,9 @@ import type { Doc } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { sendingIpPosture } from '@owlat/shared/ipReadiness';
 import { messageTypeTransportKinds } from '../lib/sendProviders/capability';
+import { fallbackUsability } from '../lib/sendProviders/fallbackUsability';
+import { loadSendRouteFacts } from '../lib/sendProviders/route';
+import { relayDomainVerifiedFor } from '../lib/sendProviders/routeInputs';
 import { OWN_ARM_TRANSPORT_KIND } from '../lib/sendProviders/strategies/adaptive_mix';
 import { readInstanceCounter } from '../lib/instanceCounters';
 import { mtaInfrastructureState } from '../delivery/health';
@@ -98,12 +107,28 @@ export function campaignMailServerBlock(input: {
  */
 export async function assessCampaignMailServer(
 	ctx: QueryCtx | MutationCtx,
-	now: number
+	options: { readonly now: number; readonly fromEmail?: string | undefined }
 ): Promise<MailServerBlock | null> {
+	const { now, fromEmail } = options;
 	const routes = await ctx.db.query('providerRoutes').collect(); // bounded: one row per message type
 	const kinds = await messageTypeTransportKinds(ctx, routes, 'campaign');
 	if (!kinds.includes(OWN_ARM_TRANSPORT_KIND)) return null;
 	const { mtaHealth } = await readInstanceCounter(ctx.db, 'mtaHealth');
 	const warming = await ctx.db.query('warmingState').first();
-	return campaignMailServerBlock({ snapshot: mtaHealth, warming, now });
+	const block = campaignMailServerBlock({ snapshot: mtaHealth, warming, now });
+	if (block === null || block === 'port25Blocked') return block;
+	if (!(await isFallbackUsable(ctx, fromEmail, now))) return block;
+	if (block === 'allIpsHeld') return null;
+	const { relaySafety } = await readInstanceCounter(ctx.db, 'relaySafety');
+	return relaySafety?.isRelayAllowed === true ? null : block;
+}
+
+async function isFallbackUsable(
+	ctx: QueryCtx | MutationCtx,
+	fromEmail: string | undefined,
+	now: number
+): Promise<boolean> {
+	const { routeConfig, readyKinds } = await loadSendRouteFacts(ctx, 'campaign');
+	const isVerified = await relayDomainVerifiedFor(ctx, routeConfig, fromEmail, now);
+	return fallbackUsability(routeConfig, (kind) => readyKinds.has(kind), isVerified).isUsable;
 }

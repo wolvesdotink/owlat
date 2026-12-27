@@ -73,6 +73,7 @@ export const mtaHealthSnapshotValidator = v.object({
 		v.array(v.object({ domain: v.string(), cause: v.string(), since: v.number() }))
 	),
 	fullQueue: v.optional(mtaFullQueueValidator),
+	unreachableSince: v.optional(v.number()), // first failed poll of the current outage
 	observedAt: v.number(),
 });
 

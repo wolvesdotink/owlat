@@ -120,7 +120,7 @@ describe('completionReadsSend', () => {
 		expect(completionReadsSend(acceptanceUnknown(NOW))).toBe(true);
 		expect(completionReadsSend(accepted(true))).toBe(true);
 		expect(completionReadsSend(accepted(false))).toBe(false);
-		expect(completionReadsSend(deferred('governed'))).toBe(false);
+		expect(completionReadsSend(deferred('governed'))).toBe(true);
 		expect(completionReadsSend({ kind: 'suppressed' })).toBe(false);
 	});
 });
@@ -131,6 +131,7 @@ describe('planCompletionOutcome', () => {
 			kind: 'scheduleExpiry',
 			runAt: NOW - 9 + GOVERNED_MTA_MAX_MESSAGE_AGE_MS,
 			startedAt: NOW - 9,
+			waiting: { reason: 'confirmation', since: NOW, providerType: 'mandrill' },
 		});
 		expect(planFor(awaitingFeedback(NOW + 1_000)).step).toMatchObject({ startedAt: NOW });
 		expect(planFor(awaitingFeedback(EXPIRED)).step).toEqual({
@@ -162,6 +163,7 @@ describe('planCompletionOutcome', () => {
 			delayMs: 120_000,
 			envelopeInput,
 			retryState: retryState(NOW),
+			waiting: { reason: 'confirmation', since: NOW, nextAttemptAt: NOW + 120_000 },
 		});
 		// The second one is still in time, but its next replay would not be.
 		for (const startedAt of [EXPIRED, EXPIRED + 120_000]) {
@@ -185,6 +187,17 @@ describe('planCompletionOutcome', () => {
 		expect(planFor(deferred('local', retryState(NOW, 9)), stripped).step.kind).toBe('fail');
 	});
 
+	it('keeps the time a Send began to wait, and writes none for a Send that left the queue', () => {
+		const since = NOW - 3_600_000;
+		const waiting = { reason: 'mta_unreachable' as const, since };
+		expect(planFor(deferred('local'), { send: { ...QUEUED, waiting } }).step).toMatchObject({
+			waiting: { reason: 'routing', since, nextAttemptAt: NOW + 60_000 },
+		});
+		expect(planFor(deferred('local'), { send: { status: 'sent' } }).step).not.toHaveProperty(
+			'waiting'
+		);
+	});
+
 	it('records only a governed deferral, also the one that terminalizes', () => {
 		expect(planFor(deferred('governed'))).toEqual({
 			recordsDeferral: true,
@@ -193,6 +206,7 @@ describe('planCompletionOutcome', () => {
 				delayMs: 60_000,
 				envelopeInput,
 				retryState: retryState(NOW, 2),
+				waiting: { reason: 'routing', since: NOW, nextAttemptAt: NOW + 60_000 },
 			},
 		});
 		expect(planFor(deferred('local')).recordsDeferral).toBe(false);
@@ -218,6 +232,8 @@ describe('planCompletionOutcome', () => {
 		{ hold: 'relay_quota_used' as const, errorCode: 'RELAY_RATE_LIMITED' },
 		{ hold: 'relay_unavailable' as const, errorCode: 'RELAY_UNAVAILABLE' },
 		{ hold: 'relay_account_paused' as const, errorCode: 'RELAY_ACCOUNT_PAUSED' },
+		{ hold: 'no_sending_ip' as const, errorCode: 'NO_SENDING_IP' },
+		{ hold: 'relay_refused' as const, errorCode: 'RELAY_REFUSED' },
 	])('fails a $hold wait that outlived the deadline as $errorCode', ({ hold, errorCode }) => {
 		const outcome = { ...deferred('local', retryState(EXPIRED, 2)), ...(hold ? { hold } : {}) };
 		expect(planFor(outcome).step).toMatchObject({ kind: 'fail', errorCode });

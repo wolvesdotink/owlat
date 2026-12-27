@@ -497,6 +497,7 @@ describe('assistant deliveryHealth', () => {
 			domains: [{ domain: 'mail.example.com', status: 'verified', recordsToFix: [] }],
 			rates: null,
 			sendHold: null,
+			fallbackProvider: { state: 'none', label: null },
 		});
 	});
 

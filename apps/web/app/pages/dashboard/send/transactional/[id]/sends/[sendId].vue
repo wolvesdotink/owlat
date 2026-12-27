@@ -78,7 +78,11 @@ const contactName = computed(() => {
 				<UiPageHeader :title="contactName" :description="send.email">
 					<template #meta>
 						<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-tertiary">
-							<DashboardSendStatusBadge :status="send.status" fallback="sent" />
+							<DashboardSendStatusBadge
+								:status="send.status"
+								:stage="send.state.stage"
+								fallback="sent"
+							/>
 							<div v-if="send.transactionalEmail" class="flex items-center gap-2">
 								<ZapIcon class="w-4 h-4" />
 								<span>{{ send.transactionalEmail.name }}</span>
@@ -94,6 +98,8 @@ const contactName = computed(() => {
 			<!-- Timeline -->
 			<DashboardEmailSendTimeline
 				:status="send.status"
+				:state="send.state"
+				:queued-at="send.queuedAt"
 				:sent-at="send.sentAt"
 				:delivered-at="send.deliveredAt"
 				:opened-at="send.openedAt"
@@ -111,7 +117,7 @@ const contactName = computed(() => {
 				:data-variable-names="send.dataVariableNames"
 				:data-variables-access="send.dataVariablesAccess"
 				:data-variables-removed-after="send.dataVariablesRemovedAfter"
-				:show-queued="false"
+				:show-queued="send.queuedAt !== undefined"
 			/>
 		</div>
 	</div>

@@ -272,12 +272,16 @@ async function terminalResult(
 	// Health stays keyed by provider KIND: `providerHealth` holds one row per
 	// kind and the routing strategies compare against that field. Instances of a
 	// kind therefore share a health row.
-	await ctx.scheduler.runAfter(0, internal.lib.sendProviders.health.recordSendResult, {
-		providerType: transport.kind,
-		success: result.success,
-		isLimited: !result.success && isAccountLimitCode(result.errorCode),
-		latencyMs,
-	});
+	// A From domain that is not set up at the provider says nothing about whether
+	// the provider works, so it is no result at all.
+	if (result.success || result.errorCode !== EmailErrorCode.INVALID_SENDER) {
+		await ctx.scheduler.runAfter(0, internal.lib.sendProviders.health.recordSendResult, {
+			providerType: transport.kind,
+			success: result.success,
+			isLimited: !result.success && isAccountLimitCode(result.errorCode),
+			latencyMs,
+		});
+	}
 	if (pluginId) {
 		await ctx.scheduler.runAfter(0, internal.plugins.sendTransportAuthorization.recordOutcome, {
 			pluginId,

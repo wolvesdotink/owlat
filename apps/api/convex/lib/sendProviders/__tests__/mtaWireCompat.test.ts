@@ -391,6 +391,7 @@ describe('MTA -> Convex routing decision bytes', () => {
 			expect(await resolveMtaRoutingDecision(resolveSendTransport('mta'), input)).toEqual({
 				kind: 'defer',
 				retryAfterMs: 60_000,
+				reason,
 				origin: MTA_DEFER_REASON_ORIGIN[reason as keyof typeof MTA_DEFER_REASON_ORIGIN],
 			});
 		}

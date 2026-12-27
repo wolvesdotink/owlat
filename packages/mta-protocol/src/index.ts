@@ -58,6 +58,7 @@ export {
 export type {
 	MtaDeferOrigin,
 	MtaDeferReason,
+	MtaOptInRelayReason,
 	MtaRelayDecisionReason,
 	MtaRoutingDecision,
 	MtaRoutingDecisionRequest,
@@ -66,13 +67,17 @@ export type {
 	MtaRoutingLeaseGrant,
 } from './routingDecision';
 export {
+	MTA_ACCEPTED_RELAY_REASONS_HEADER,
 	MTA_DEFER_REASON_ORIGIN,
+	MTA_OPT_IN_RELAY_REASONS,
 	MTA_RELAY_ALLOWED_REASON,
 	MTA_RELAY_DECISION_REASONS,
 	MTA_ROUTING_DECISION_REQUEST_KEYS,
 	MTA_ROUTING_DECISION_REQUEST_OPTIONAL_KEYS,
+	acceptedRelayReasonsHeader,
 	isMtaRelayDecisionReason,
 	mtaDeferReasonOrigin,
+	readAcceptedRelayReasons,
 } from './routingDecision';
 
 export type {

@@ -170,6 +170,13 @@ export const sync = internalAction({
 	},
 });
 
+/** When the outage the stored snapshot belongs to began; undefined outside one. */
+function outageStart(stored: Snapshot | undefined): number | undefined {
+	return stored?.status === 'unreachable'
+		? (stored.unreachableSince ?? stored.observedAt)
+		: undefined;
+}
+
 export const record = internalMutation({
 	args: { snapshot: mtaHealthSnapshotValidator },
 	handler: async (ctx, args): Promise<void> => {
@@ -187,6 +194,10 @@ export const record = internalMutation({
 		}
 		const { mtaHealth: stored } = await readInstanceCounter(ctx.db, 'mtaHealth');
 		if (canSkipMtaHealthWrite(stored, args.snapshot)) return;
-		await writeInstanceCounter(ctx, 'mtaHealth', { mtaHealth: args.snapshot });
+		const mtaHealth =
+			args.snapshot.status === 'unreachable'
+				? { ...args.snapshot, unreachableSince: outageStart(stored) ?? args.snapshot.observedAt }
+				: args.snapshot;
+		await writeInstanceCounter(ctx, 'mtaHealth', { mtaHealth });
 	},
 });

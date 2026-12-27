@@ -2,6 +2,9 @@ import { type Infer, v } from 'convex/values';
 import { matchesValidator } from '../lib/validatorMatch';
 import { envelopeInputValidator, retryStateValidator } from './workerEnvelope';
 import { marketingIneligibilityValidator } from '../lib/marketingEligibility';
+import { fallbackReasonValidator } from '../lib/validators/fallbackReason';
+import { deliveryHoldValidator } from '../lib/validators/sendWaiting';
+export type { DeliveryHold } from '../lib/validators/sendWaiting';
 
 // ============================================================================
 // The worker → completion wire (module).
@@ -49,46 +52,9 @@ const acceptedArm = v.object({
 	providerType: v.string(),
 	sendLatencyMs: v.number(),
 	isCustodyHandoff: v.boolean(),
+	/** Why the fallback carried the message. Absent when the route itself chose the provider. */
+	fallbackReason: v.optional(fallbackReasonValidator),
 });
-
-/**
- * Why a deferral is a HOLD: a wait that spends no routing attempt and is
- * bounded by the delivery deadline alone, because the condition behind it is
- * expected to clear without anything about the message changing.
- *
- *   - `routing_policy` — an open org-wide safety circuit, or a relay this
- *     route needs that is unverified or unavailable.
- *   - `mta_unreachable` — our own MTA could not be reached or could not work
- *     (a refused connection, a decision request that timed out, a 503), e.g.
- *     while its container restarts. Nobody judged the message.
- *   - `mta_busy` — our own MTA declined the message because too much mail is
- *     already waiting in its queue.
- *   - `sending_suspended` — the worker's own gate held a marketing envelope
- *     before dispatch because the deployment's sending is suspended.
- *   - `campaign_paused` — the same gate held it because its campaign is paused
- *     (`campaigns/pauseGuard.ts`).
- *   - `relay_throttled` — the relay declined the message for its rate limit.
- *   - `relay_quota_used` — the relay declined it because the account's sending
- *     quota is used up.
- *   - `relay_account_paused` — the relay paused sending for the account.
- *   - `relay_unavailable` — the relay declined it with a temporary error, or
- *     could not be reached before the message was handed over.
- *
- * The completion names the hold in the failure code when one outlives the
- * deadline, so the cause survives on the Send.
- */
-export const deliveryHoldValidator = v.union(
-	v.literal('routing_policy'),
-	v.literal('mta_unreachable'),
-	v.literal('mta_busy'),
-	v.literal('sending_suspended'),
-	v.literal('campaign_paused'),
-	v.literal('relay_throttled'),
-	v.literal('relay_quota_used'),
-	v.literal('relay_account_paused'),
-	v.literal('relay_unavailable')
-);
-export type DeliveryHold = Infer<typeof deliveryHoldValidator>;
 
 /**
  * A last-mile deferral: the message was NOT dispatched (or was withdrawn at

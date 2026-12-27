@@ -91,6 +91,7 @@ export async function revalidateRoutingLease(
 			globalBreakerGeneration: lease.globalBreakerGeneration,
 			providerBreakerGeneration: lease.providerBreakerGeneration,
 			warmingReservation: lease.warmingReservation,
+			...(lease.switchesAtSendingLimit ? { switchesAtSendingLimit: true as const } : {}),
 		},
 	};
 }

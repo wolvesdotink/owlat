@@ -4,7 +4,7 @@
  * Owns `domains.status` and its companion fields (`dnsRecords`,
  * `verificationResults`, `verifiedAt`, `lastVerifiedAt`,
  * `lastRegistrationError`), and is the only place that inserts and deletes
- * `domains` rows. Split across five files that share that one write path:
+ * `domains` rows. Split across files that share that one write path:
  *
  *   lifecycleReducer.ts  — pure: types, validators, the legal-edges graph and
  *                          the reducer.
@@ -15,9 +15,10 @@
  *                          `patchDomainRecords`, the write every feature editor
  *                          goes through.
  *   lifecycleDmarc.ts, lifecycleReceiving.ts, lifecycleReturnPath.ts,
- *   lifecycleDkim.ts     — the feature editors (below).
+ *   lifecycleDkim.ts, relayConfirmation.ts
+ *                        — the feature editors (below).
  *
- * Entry points (all internal mutations):
+ * Entry points (internal mutations unless marked public):
  *   lifecycle.create                     — validates format + uniqueness,
  *                                          inserts at `'registering'`, fires
  *                                          `register_with_provider`.
@@ -40,6 +41,8 @@
  *     .reconcileReturnPathAfterRegistration,
  *     .recordReturnPathPushResult        — the per-domain VERP return path.
  *   lifecycleDkim.recordDkimRotation     — MTA DKIM rotation callback.
+ *   relayConfirmation.confirmRelayDomain — an admin's word that a fallback
+ *                                          provider knows the domain (public).
  *
  * The editors never go through the reducer: each regenerates the one record it
  * owns and writes it with `patchDomainRecords`, under its own audit action.

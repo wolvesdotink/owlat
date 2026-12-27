@@ -16,6 +16,7 @@ import {
 	TriangleWarningIcon,
 	type IconComponent,
 } from '@coolicons/vue';
+import type { SendState } from '~/composables/useSendStateCopy';
 
 interface TimelineEvent {
 	key: string;
@@ -35,6 +36,8 @@ interface ClickedLink {
 
 const props = defineProps<{
 	status: string;
+	/** Where the email is now; the caller's query carries it. */
+	state?: SendState;
 	queuedAt?: number;
 	sentAt?: number;
 	deliveredAt?: number;
@@ -261,6 +264,8 @@ const copyMessageId = async () => {
 
 <template>
 	<div class="space-y-6">
+		<LazyDashboardSendStateNote v-if="state" :state="state" />
+
 		<!-- Timeline -->
 		<div class="card p-6">
 			<h3 class="text-base font-medium text-text-primary mb-6">

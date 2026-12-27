@@ -142,6 +142,7 @@ export const AUDIT_ACTION_LITERALS = [
 	// Transactional send caps saved (transactional/sendCapSettings.ts `update`).
 	action('settings.transactional_send_caps_updated'),
 	action('settings.relay_limits_updated'),
+	action('settings.fallback_provider_updated'),
 	// Pluggable AI providers — admin save of the per-org language/embedding
 	// backend config (bring-your-own-key). Fired by aiProviderConfig.
 	action('ai_provider_config.updated'),
@@ -199,6 +200,10 @@ export const AUDIT_ACTION_LITERALS = [
 	// The optional second DKIM key (Ed25519) added to or removed from a domain.
 	action('sending_domain.dkim_key_added'),
 	action('sending_domain.dkim_key_removed'),
+	// An admin says (or takes back) that a domain is set up at a relay that
+	// cannot be asked: domains/relayConfirmation.ts.
+	action('sending_domain.relay_confirmed'),
+	action('sending_domain.relay_confirmation_removed'),
 	action('sending_domain.deleted'),
 	// Deliverability seed mailbox — the placement probe's operator-visible
 	// hygiene trail (`analytics/seedPlacement.ts`). Advisory only.

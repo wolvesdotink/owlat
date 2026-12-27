@@ -44,6 +44,7 @@ export function useCampaignSendCapacity(
 		() => {
 			const count = exactAudienceSize.value;
 			if (count === null) return undefined;
+			// The sender decides whether a fallback may take what our server has no room for.
 			const from = fromEmail.value.trim();
 			return { recipientCount: count, ...(isValidEmail(from) ? { fromEmail: from } : {}) };
 		}

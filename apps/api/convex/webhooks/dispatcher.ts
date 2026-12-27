@@ -283,6 +283,9 @@ const DISPATCH: DispatchTable = {
 	},
 	'internal.circuit_breaker_tripped': async (ctx, e) => {
 		logWarn(`[Webhook Dispatcher] Circuit breaker tripped: ${e.message}`);
+		// Not caught: until this is stored, an outage of the mail server would let the
+		// stopped mail out through the fallback, so a failure has to be retried.
+		await ctx.runMutation(internal.delivery.relaySafety.recordStop, { at: e.at });
 		try {
 			// The legacy `throttled` literal was dropped; the
 			// circuit-breaker signal re-targets to `warned` (no operational

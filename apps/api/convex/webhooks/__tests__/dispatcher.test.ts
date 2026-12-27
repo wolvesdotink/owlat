@@ -788,13 +788,18 @@ describe('dispatchInboundEvent — internal signals', () => {
 			kind: 'internal.circuit_breaker_tripped',
 			message: 'bounce spike',
 			bounceRate: 0.12,
+			at: 1_700_000_000_000,
 		};
 
 		await dispatchInboundEvent(ctx, event);
 
-		expect(runMutationCalls).toHaveLength(1);
-		expect(runMutationCalls[0]?.ref).toBe(ref(internal.workspaces.abuseStatus.transition));
-		const args = runMutationCalls[0]?.args as {
+		expect(runMutationCalls).toHaveLength(2);
+		expect(runMutationCalls[0]).toEqual({
+			ref: ref(internal.delivery.relaySafety.recordStop),
+			args: { at: 1_700_000_000_000 },
+		});
+		expect(runMutationCalls[1]?.ref).toBe(ref(internal.workspaces.abuseStatus.transition));
+		const args = runMutationCalls[1]?.args as {
 			input: { to: string; reason: string; changedBy: string };
 		};
 		expect(args.input.to).toBe('warned');
@@ -803,15 +808,33 @@ describe('dispatchInboundEvent — internal signals', () => {
 		expect(args.input.reason).toContain('12.00%');
 	});
 
-	it('swallows downstream failures on circuit_breaker_tripped (does not throw)', async () => {
-		const { ctx, failNextRunMutation } = makeCtx();
-		failNextRunMutation(new Error('abuse mutation failed'));
+	it('swallows a failed abuse status on circuit_breaker_tripped (does not throw)', async () => {
+		const { ctx, runMutationCalls } = makeCtx();
+		vi.mocked(ctx.runMutation)
+			.mockResolvedValueOnce(null)
+			.mockRejectedValueOnce(new Error('abuse mutation failed'));
 		const event: InboundEvent = {
 			kind: 'internal.circuit_breaker_tripped',
 			message: 'bounce spike',
+			at: 1_700_000_000_000,
 		};
 
 		await expect(dispatchInboundEvent(ctx, event)).resolves.toBeUndefined();
+		expect(ctx.runMutation).toHaveBeenCalledTimes(2);
+		expect(runMutationCalls).toHaveLength(0);
+	});
+
+	it('has the mail server send the alarm again when the stop could not be stored', async () => {
+		const { ctx, failNextRunMutation } = makeCtx();
+		failNextRunMutation(new Error('write conflict'));
+
+		await expect(
+			dispatchInboundEvent(ctx, {
+				kind: 'internal.circuit_breaker_tripped',
+				message: 'bounce spike',
+				at: 1_700_000_000_000,
+			})
+		).rejects.toThrow('write conflict');
 	});
 
 	it('routes campaign_complaint_rate to the transactional idempotent alert mutation', async () => {

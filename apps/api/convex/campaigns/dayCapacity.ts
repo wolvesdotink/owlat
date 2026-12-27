@@ -5,8 +5,8 @@
  *
  * Mail through the own MTA is limited by its warm-up. Mail that goes through
  * relays alone is limited by the relays' accounts instead (`accountLimits.ts`),
- * and the warm-up of an MTA that carries no campaigns says nothing about it. With
- * a relay that takes what is over the warm-up, a day carries both together.
+ * and the warm-up of an MTA that carries no campaigns says nothing about it. With a
+ * fallback that takes what the own MTA has no room for, a day holds both.
  *
  * `null` is "no limit is known", which imposes no day budget. A relay that has a
  * daily limit nobody entered then refuses what is over it, and mail it still
@@ -26,17 +26,20 @@ import {
 	knownRelayLimits,
 	sentSince,
 } from '../lib/sendProviders/accountLimits';
-import { loadCampaignRelays, loadOverflowRelay } from '../lib/sendProviders/campaignRelays';
+import { loadCampaignOverflowRelay, loadCampaignRelays } from '../lib/sendProviders/campaignRelays';
 import type { SendProviderKind } from '../lib/sendProviders/types';
 
 type Ctx = MutationCtx | QueryCtx;
 
 export interface CampaignDayCapacity {
-	/** `relay` as soon as a relay's account is a part of the limit. */
-	readonly limitedBy: 'warmup' | 'relay';
+	readonly limitedBy: 'warmup' | 'relay' | 'warmup_and_relay';
 	/** Index 0 is what is left of today; the last day's rate goes on after the end. */
 	readonly byDay: readonly number[];
 	readonly remainingToday: number;
+	/** What the whole of today had room for before anything was sent. */
+	readonly fullToday: number;
+	/** How `remainingToday` divides, when the fallback takes the rest of the day. */
+	readonly split?: { readonly ownToday: number; readonly relayToday: number };
 	/** The mailbox providers the own MTA is narrowed for (`delivery/providerShares.ts`). */
 	readonly providerShares?: ProviderShares;
 }
@@ -88,42 +91,57 @@ export async function loadRelayCapacity(
 		if (days === null) return null;
 		byDay = byDay.map((sum, day) => sum + (days[day] ?? 0));
 	}
-	return { limitedBy: 'relay', byDay, remainingToday: byDay[0] ?? 0 };
-}
-
-interface WarmupOptions {
-	readonly now: number;
-	readonly warmingState?: Doc<'warmingState'> | null;
+	const [remainingToday = 0, fullToday = 0] = byDay;
+	return { limitedBy: 'relay', byDay, remainingToday, fullToday };
 }
 
 /**
- * What the own MTA's warm-up and the relay that takes the rest carry together, or
- * `null` when one of them has no known limit. A mailbox provider that the MTA is
- * narrowed for takes its full part here, because the relay sends what is over.
+ * The own MTA's warm-up and the fallback's account together.
+ *
+ * `null` when either has no known limit. The mailbox providers the MTA is narrowed
+ * for are left out: mail over their part goes to the fallback, so nobody has to be
+ * held back.
  */
-export async function loadOverflowCapacity(
+async function loadOverflowCapacity(
 	ctx: Ctx,
-	relay: SendProviderKind,
-	options: WarmupOptions
+	fallback: SendProviderKind,
+	options: { now: number; warmingState?: Doc<'warmingState'> | null }
 ): Promise<CampaignDayCapacity | null> {
-	const account = await loadRelayCapacity(ctx, [relay], options.now);
-	const warmup = account && (await loadPacedWarmingCapacity(ctx, options));
-	if (!warmup) return null;
+	const [warmup, relay] = await Promise.all([
+		loadPacedWarmingCapacity(ctx, { now: options.now, warmingState: options.warmingState }),
+		loadRelayCapacity(ctx, [fallback], options.now),
+	]);
+	if (warmup === null || relay === null) return null;
+	const relayPerDay = relay.byDay[relay.byDay.length - 1] ?? 0;
 	return {
-		limitedBy: 'relay',
-		byDay: warmup.byDay.map((own, day) => own + (account.byDay[Math.min(day, 1)] ?? 0)),
-		remainingToday: warmup.remainingToday + account.remainingToday,
+		limitedBy: 'warmup_and_relay',
+		// Ends with the warm-up: after it the own MTA has no daily limit.
+		byDay: warmup.byDay.map((own, day) => own + (relay.byDay[day] ?? relayPerDay)),
+		remainingToday: warmup.remainingToday + relay.remainingToday,
+		fullToday: warmup.fullToday + relay.fullToday,
+		split: { ownToday: warmup.remainingToday, relayToday: relay.remainingToday },
 	};
 }
 
+/**
+ * `fromEmail` decides whether the fallback may carry the campaign at all. Without
+ * it only the own MTA's room is counted.
+ */
 export async function loadCampaignDayCapacity(
 	ctx: Ctx,
-	{ fromEmail, ...options }: WarmupOptions & { readonly fromEmail: string | undefined }
+	options: {
+		now: number;
+		fromEmail?: string | undefined;
+		warmingState?: Doc<'warmingState'> | null;
+	}
 ): Promise<CampaignDayCapacity | null> {
-	const relays = await loadCampaignRelays(ctx, options.now);
+	const relays = await loadCampaignRelays(ctx, options);
 	if (relays !== null) return await loadRelayCapacity(ctx, relays, options.now);
-	const overflow = await loadOverflowRelay(ctx, { fromEmail, now: options.now });
-	if (overflow !== null) return await loadOverflowCapacity(ctx, overflow, options);
-	const warmup = await loadPacedWarmingCapacity(ctx, options);
+	const fallback = await loadCampaignOverflowRelay(ctx, options);
+	if (fallback !== null) return await loadOverflowCapacity(ctx, fallback, options);
+	const warmup = await loadPacedWarmingCapacity(ctx, {
+		now: options.now,
+		warmingState: options.warmingState,
+	});
 	return warmup === null ? null : { limitedBy: 'warmup', ...warmup };
 }

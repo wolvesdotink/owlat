@@ -22,23 +22,24 @@ import {
 	releaseHalfOpenProbe,
 	reserveHalfOpenProbe,
 } from '../intelligence/circuitBreaker.js';
-import {
-	releaseWarmingSlot,
-	reserveWarmingSlot,
-	type WarmingReservation,
-} from '../intelligence/warming.js';
+import * as orgLimits from '../intelligence/orgLimits.js';
+import { releaseWarmingSlot, type WarmingReservation } from '../intelligence/warming.js';
 import { resolveDestinationSnapshot } from '../smtp/destinationProvider.js';
 import { resolvePool } from '../scaling/poolRules.js';
-import { selectIpWithLease } from '../scaling/ipPool.js';
+import { otherIpLeases, selectIpWithLease, type IpEligibilityLease } from '../scaling/ipPool.js';
 import { reachableFamiliesOf } from '../smtp/mxAddresses.js';
 import type { DestinationProviderKey } from '@owlat/shared/deliverabilityRouting';
 import type { IpPoolType } from '../types.js';
 import {
+	MTA_ACCEPTED_RELAY_REASONS_HEADER,
 	MTA_ROUTING_DECISION_REQUEST_KEYS,
 	MTA_ROUTING_DECISION_REQUEST_OPTIONAL_KEYS,
+	readAcceptedRelayReasons,
+	type MtaRelayDecisionReason,
 	type MtaRoutingDecisionRequest,
 	type MtaRoutingDecisionResponse,
 } from '@owlat/mta-protocol';
+import { reserveOwnedCapacity } from './routingCapacity.js';
 
 const ROUTING_LEASE_TTL_SECONDS = 15 * 60;
 const ROUTING_LEASE_PREFIX = 'mta:routing-lease:';
@@ -66,6 +67,8 @@ export interface RoutingLeaseRecord {
 	globalBreakerGeneration: number;
 	providerBreakerGeneration?: number;
 	warmingReservation?: WarmingReservation;
+	/** The caller has a relay for mail the organization's send limit holds back. */
+	switchesAtSendingLimit?: true;
 }
 
 export function isRoutingLeaseBoundTo(
@@ -231,6 +234,16 @@ function decide(c: Context, answer: MtaRoutingDecisionResponse) {
 }
 
 export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
+	/** Hand the message to the relay, unless the organization's breaker forbids any mail. */
+	const relayUnlessStopped = async (
+		c: Context,
+		organizationId: string,
+		reason?: MtaRelayDecisionReason
+	) =>
+		(await isRelayAllowedByGlobalBreaker(redis, organizationId))
+			? decide(c, reason ? { decision: 'relay', reason } : { decision: 'relay' })
+			: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
+
 	return async (c: Context) => {
 		const read = await readJsonBody(c, guardDecoder(validRequest), {
 			invalidMessage: 'Invalid routing decision request',
@@ -249,18 +262,17 @@ export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
 			});
 		}
 		if (input.candidateProvider === 'relay') {
-			return (await isRelayAllowedByGlobalBreaker(redis, input.organizationId))
-				? decide(c, { decision: 'relay' })
-				: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
+			return relayUnlessStopped(c, input.organizationId);
 		}
+		const acceptedRelayReasons = readAcceptedRelayReasons(
+			c.req.header(MTA_ACCEPTED_RELAY_REASONS_HEADER)
+		);
 
 		const toDomain = extractDomainOrNull(input.recipient)!;
 		const destination = await resolveDestinationSnapshot(redis, toDomain, { config });
 		const provider = await canSendScope(redis, input.organizationId, destination.providerKey);
 		if (!provider.allowed) {
-			return (await isRelayAllowedByGlobalBreaker(redis, input.organizationId))
-				? decide(c, { decision: 'relay', reason: 'provider_breaker' })
-				: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
+			return relayUnlessStopped(c, input.organizationId, 'provider_breaker');
 		}
 		if (input.requireProviderProbe === true && provider.state !== 'half-open') {
 			return decide(c, { decision: 'relay', reason: 'provider_hysteresis' });
@@ -280,6 +292,15 @@ export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
 			return decide(c, { decision: 'defer', reason: 'global_probe', retryAfterMs: 60_000 });
 		}
 
+		const switchesAtSendingLimit =
+			input.allowWarmupOverflow && acceptedRelayReasons.has('sending_limit');
+		if (
+			switchesAtSendingLimit &&
+			!(await orgLimits.check(redis, input.organizationId, input.messageId)).allowed
+		) {
+			return relayUnlessStopped(c, input.organizationId, 'sending_limit');
+		}
+
 		const fromDomain = extractDomainOrNull(input.from) ?? undefined;
 		const poolRule = await resolvePool(
 			redis,
@@ -288,25 +309,41 @@ export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
 			fromDomain,
 			toDomain
 		);
+		const reachableFamilies = reachableFamiliesOf(destination.mx, {
+			allowPrivate: config.allowPrivateMxTargets === true,
+		});
 		const selected = await selectIpWithLease(
 			redis,
 			poolRule.pool,
 			config.ipPools,
 			poolRule.dedicatedIp,
-			reachableFamiliesOf(destination.mx, { allowPrivate: config.allowPrivateMxTargets === true })
+			reachableFamilies
 		);
-		if (!selected)
-			return decide(c, { decision: 'defer', reason: 'no_owned_ip', retryAfterMs: 60_000 });
+		if (!selected) {
+			// The caller relays `no_owned_ip` on nothing but this answer, so it is
+			// given only while the organization's breaker is closed.
+			if (acceptedRelayReasons.has('no_owned_ip'))
+				return relayUnlessStopped(c, input.organizationId, 'no_owned_ip');
+			return (await isRelayAllowedByGlobalBreaker(redis, input.organizationId))
+				? decide(c, { decision: 'defer', reason: 'no_owned_ip', retryAfterMs: 60_000 })
+				: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
+		}
 
+		let ipLease: IpEligibilityLease = selected;
 		let warmingReservation: WarmingReservation | undefined;
 		if (input.allowWarmupOverflow && input.deliveryDomain === 'production') {
-			const reserved = await reserveWarmingSlot(redis, selected.ip, input.messageId);
-			if (!reserved.allowed) {
-				return (await isRelayAllowedByGlobalBreaker(redis, input.organizationId))
-					? decide(c, { decision: 'relay', reason: 'warmup_overflow' })
-					: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
-			}
-			warmingReservation = reserved.reservation;
+			const capacity = await reserveOwnedCapacity(
+				redis,
+				selected,
+				async () =>
+					poolRule.dedicatedIp
+						? []
+						: otherIpLeases(redis, poolRule.pool, config.ipPools, selected.ip, reachableFamilies),
+				{ messageId: input.messageId, provider: destination.providerKey }
+			);
+			if (!capacity) return relayUnlessStopped(c, input.organizationId, 'warmup_overflow');
+			ipLease = capacity.lease;
+			warmingReservation = capacity.reservation;
 		}
 
 		let globalProbe = false;
@@ -346,9 +383,7 @@ export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
 							currentGlobal.generation
 						);
 					if (warmingReservation) await releaseWarmingSlot(redis, warmingReservation);
-					return (await isRelayAllowedByGlobalBreaker(redis, input.organizationId))
-						? decide(c, { decision: 'relay', reason: 'provider_probe_limit' })
-						: decide(c, { decision: 'defer', reason: 'global_safety', retryAfterMs: 60_000 });
+					return relayUnlessStopped(c, input.organizationId, 'provider_probe_limit');
 				}
 			}
 
@@ -371,11 +406,12 @@ export function createRoutingDecisionHandler(redis: Redis, config: MtaConfig) {
 				probe: providerProbe,
 				globalProbe,
 				expiresAt: Date.now() + ROUTING_LEASE_TTL_SECONDS * 1000,
-				ip: selected.ip,
-				eligibilityGeneration: selected.eligibilityGeneration,
+				ip: ipLease.ip,
+				eligibilityGeneration: ipLease.eligibilityGeneration,
 				globalBreakerGeneration: currentGlobal.generation,
 				providerBreakerGeneration: provider.generation,
 				...(warmingReservation ? { warmingReservation } : {}),
+				...(switchesAtSendingLimit ? { switchesAtSendingLimit: true as const } : {}),
 			};
 			await writeLease(redis, lease);
 			return decide(c, {

@@ -27,7 +27,7 @@ type CounterField = Exclude<keyof CounterRow, '_id' | '_creationTime' | 'key' | 
 
 /**
  * The fields each row owns; also the deprecated columns it is seeded from. A
- * family added after the split (`imapLegacy`, `aiProvider`) has no deprecated column and
+ * family added after the split (`imapLegacy`, `aiProvider`, `relaySafety`) has no deprecated column and
  * starts empty.
  */
 export const INSTANCE_COUNTER_FIELDS = {
@@ -35,6 +35,7 @@ export const INSTANCE_COUNTER_FIELDS = {
 	inbox: ['inboxStats', 'openThreads'],
 	sends: ['transactionalSendCount', 'dailySendCount', 'dailySendCountResetAt'],
 	mtaHealth: ['mtaHealth'],
+	relaySafety: ['relaySafety'],
 	deliveryTest: ['deliveryTestLastSucceededAt'],
 	imapLegacy: ['legacyImapSeenAt'],
 	aiProvider: ['aiProviderAuthFailure'],

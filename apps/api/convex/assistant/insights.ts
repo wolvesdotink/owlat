@@ -13,6 +13,7 @@ import { v } from 'convex/values';
 import { internalQuery, type DatabaseReader } from '../_generated/server';
 import { campaignSendHold, readCampaignWait } from '../campaigns/sendHold';
 import { readSendJob } from '../campaigns/sendJob';
+import { readFallbackReadiness } from '../campaigns/sendingReadiness';
 import { loadDeliveryHealthReport, readSendingHoldRecord } from '../delivery/healthReport';
 import { loadSendingDomainSetups } from '../domains/recordStates';
 import { readSendingHold } from '../workspaces/abuseGate';
@@ -168,6 +169,8 @@ export const deliveryHealth = internalQuery({
 					.map(({ purpose, type, host, state }) => ({ purpose, type, host, state })),
 			})),
 			sendHold: suspensionForModel(hold),
+			// Added here and not in the shared report, which the public status API answers with.
+			fallbackProvider: await readFallbackReadiness(ctx, undefined, Date.now()),
 		};
 	},
 });

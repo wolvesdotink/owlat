@@ -60,6 +60,7 @@ const HUB_STUBS = {
 	UiEmptyState: true,
 	DeliveryMeasurementCoverageCard: true,
 	DeliveryReadinessPanel: true,
+	LazyDeliverySendingFlowCard: true,
 	DeliveryTransportCard: true,
 	DeliveryRateTrendCard: true,
 	UiDisclosure: true,

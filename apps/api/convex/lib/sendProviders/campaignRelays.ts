@@ -1,10 +1,13 @@
 /**
  * Campaign relays (read seam): which send providers carry a campaign when the
- * own MTA carries none of it. Their accounts then limit how much of it goes out
- * per day (`campaigns/dayCapacity.ts`).
+ * own MTA carries none of it, and which one takes what the own MTA has no room
+ * for. Their accounts limit how much of it goes out per day
+ * (`campaigns/dayCapacity.ts`).
  */
 
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
+import { fallbackUsability, readyFallbackKind } from './fallbackUsability';
+import { relayDomainVerifiedFor } from './routeInputs';
 import { loadSendRouteFacts, routingDeferralCode, selectRouteFromFacts } from './route';
 import type { SendRouteFacts } from './route';
 import { OWN_ARM_TRANSPORT_KIND } from './strategies/adaptive_mix';
@@ -20,9 +23,9 @@ import { campaignWarmingCapBinds } from './warmingCapGate';
  */
 export async function loadCampaignRelays(
 	ctx: QueryCtx | MutationCtx,
-	now: number
+	options: { readonly now: number; readonly fromEmail?: string | undefined }
 ): Promise<SendProviderKind[] | null> {
-	const verdict = await campaignWarmingCapBinds(ctx, { now });
+	const verdict = await campaignWarmingCapBinds(ctx, options);
 	if (verdict.binds || verdict.why !== 'not_own_mta') return null;
 
 	const facts = await loadSendRouteFacts(ctx, 'campaign');
@@ -48,15 +51,20 @@ export async function loadCampaignRelays(
 }
 
 /**
- * The relay that takes what is over the own MTA's warm-up, or `null` when nothing
- * does. It depends on the sender, whose domain has to be verified for the relay.
+ * The fallback, when campaign mail the own MTA has no room for today goes out
+ * through it. Needs the From address: without a domain set up at the provider the
+ * mail waits at the own MTA instead.
  */
-export async function loadOverflowRelay(
+export async function loadCampaignOverflowRelay(
 	ctx: QueryCtx | MutationCtx,
-	campaign: { readonly fromEmail: string | undefined; readonly now: number }
+	options: { readonly now: number; readonly fromEmail?: string | undefined }
 ): Promise<SendProviderKind | null> {
-	const verdict = await campaignWarmingCapBinds(ctx, campaign);
-	return !verdict.binds && verdict.why === 'warmup_overflow_absorbs' ? verdict.relay : null;
+	const { routeConfig, readyKinds } = await loadSendRouteFacts(ctx, 'campaign');
+	const isReady = (kind: SendProviderKind) => readyKinds.has(kind);
+	const isVerified = await relayDomainVerifiedFor(ctx, routeConfig, options.fromEmail, options.now);
+	return fallbackUsability(routeConfig, isReady, isVerified).takesOverflow
+		? readyFallbackKind(routeConfig, isReady)
+		: null;
 }
 
 /** Without the relays that are failing. One that is only used up is back within a day. */
@@ -73,7 +81,7 @@ function inService(facts: SendRouteFacts, relays: SendProviderKind[]): SendProvi
 
 function selectedRelay(facts: SendRouteFacts): SendProviderKind[] | null {
 	try {
-		const kind = selectRouteFromFacts(facts, 'campaign')?.providerType;
+		const kind = selectRouteFromFacts(facts)?.providerType;
 		return kind !== undefined && isSendProviderKind(kind) && kind !== OWN_ARM_TRANSPORT_KIND
 			? [kind]
 			: null;
