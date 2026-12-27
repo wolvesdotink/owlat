@@ -17,6 +17,7 @@ import schema from '../schema';
 import { internal } from '../_generated/api';
 import { ATTACHMENT_COMPOSE_LIMITS } from '@owlat/shared/attachments';
 import type { ActionCtx } from '../_generated/server';
+import { rateLimiter } from '../lib/rateLimiter';
 import type { Id } from '../_generated/dataModel';
 import { captureAttachments } from '../mail/deliveryPipeline/capture';
 import {
@@ -717,6 +718,78 @@ describe('mail.delivery.ingestFromWebhook — capture runs off the webhook', () 
 		expect(files).toHaveLength(1);
 	});
 
+	/** Deliver a message whose capture is still queued, and name its staged blob. */
+	async function deliverUncaptured(t: ReturnType<typeof setupTest>, id: string) {
+		await seedInbox(t);
+		const result = await t.action(
+			internal.mail.delivery.ingestFromWebhook,
+			webhookArgs(id, `<${id}@example.com>`)
+		);
+		if (!('messageId' in result)) throw new Error('not delivered');
+		const [job] = await scheduledCaptures(t);
+		const [part] = (job!.args[0] as { parts: Array<{ storageId: Id<'_storage'> }> }).parts;
+		return { mailMessageId: result.messageId, storageId: part!.storageId };
+	}
+
+	/** What is left of the instance's AI-ingest budget. */
+	function budgetLeft(t: ReturnType<typeof setupTest>): Promise<number> {
+		return t.run(async (ctx) => {
+			const bucket = await rateLimiter.getValue(ctx, 'attachmentIngestGlobal', { key: 'global' });
+			return bucket.value;
+		});
+	}
+
+	it('keeps nothing when the message was deleted before its capture ran', async () => {
+		const t = setupTest();
+		const { mailMessageId, storageId } = await deliverUncaptured(t, 'cap-message-gone');
+		await t.run((ctx) => ctx.db.delete(mailMessageId));
+		const budget = await budgetLeft(t);
+
+		await drainCapture(t);
+
+		expect(await budgetLeft(t)).toBe(budget);
+
+		// A captured file takes its readers from its mailbox, and there is none left.
+		expect(await t.run((ctx) => ctx.db.query('semanticFiles').collect())).toEqual([]);
+		expect(await t.run((ctx) => ctx.storage.get(storageId))).toBeNull();
+	});
+
+	it.each(['deleted', 'gone'] as const)(
+		'keeps nothing when the mailbox is %s by the time the capture runs',
+		async (state) => {
+			const t = setupTest();
+			const { mailMessageId, storageId } = await deliverUncaptured(t, `cap-mailbox-${state}`);
+			await t.run(async (ctx) => {
+				const message = await ctx.db.get(mailMessageId);
+				if (state === 'gone') await ctx.db.delete(message!.mailboxId);
+				else await ctx.db.patch(message!.mailboxId, { status: 'deleted' });
+			});
+
+			await drainCapture(t);
+
+			expect(await t.run((ctx) => ctx.db.query('semanticFiles').collect())).toEqual([]);
+			expect(await t.run((ctx) => ctx.storage.get(storageId))).toBeNull();
+		}
+	);
+
+	it('still captures for a suspended mailbox, which can come back', async () => {
+		const t = setupTest();
+		const { mailMessageId } = await deliverUncaptured(t, 'cap-mailbox-suspended');
+		const mailboxId = await t.run(async (ctx) => {
+			const message = await ctx.db.get(mailMessageId);
+			await ctx.db.patch(message!.mailboxId, { status: 'suspended' });
+			return message!.mailboxId;
+		});
+		const budget = await budgetLeft(t);
+
+		await drainCapture(t);
+
+		expect(await budgetLeft(t)).toBeLessThan(budget);
+
+		const files = await t.run((ctx) => ctx.db.query('semanticFiles').collect());
+		expect(files.map((file) => file.sourceMailboxId)).toEqual([mailboxId]);
+	});
+
 	it('schedules nothing for a sender DMARC could not verify', async () => {
 		const t = setupTest();
 		await seedInbox(t);
@@ -740,9 +813,27 @@ describe('mail.delivery.captureStagedAttachments', () => {
 		);
 	}
 
-	function stagedArgs(storageId: Id<'_storage'>) {
+	/** A capture job for a delivered message, which itself carries no attachment. */
+	async function stagedArgs(t: ReturnType<typeof setupTest>, storageId: Id<'_storage'>) {
+		await seedInbox(t);
+		const raw = [
+			'From: Bob <bob@example.com>',
+			'To: alice@example.com',
+			'Subject: no attachment',
+			'Content-Type: text/plain; charset=utf-8',
+			'',
+			'Just text.',
+			'',
+		].join('\r\n');
+		const result = await t.action(
+			internal.mail.delivery.ingestFromWebhook,
+			webhookArgs('d-staged', '<staged@example.com>', raw)
+		);
+		if (!('messageId' in result)) throw new Error('not delivered');
+		expect(await scheduledCaptures(t)).toHaveLength(0);
 		return {
 			messageId: '<staged@example.com>',
+			mailMessageId: result.messageId,
 			from: 'Bob <bob@example.com>',
 			captureSource: 'mailbox' as const,
 			parts: [{ storageId, filename: 'notes.txt', contentType: 'text/plain', size: 17 }],
@@ -752,9 +843,10 @@ describe('mail.delivery.captureStagedAttachments', () => {
 	it('skips a staged blob that is already gone', async () => {
 		const t = setupTest();
 		const storageId = await stageBlob(t);
+		const args = await stagedArgs(t, storageId);
 		await t.run((ctx) => ctx.storage.delete(storageId));
 
-		await t.mutation(internal.mail.delivery.captureStagedAttachments, stagedArgs(storageId));
+		await t.mutation(internal.mail.delivery.captureStagedAttachments, args);
 
 		// No row pointing at nothing.
 		expect(await t.run((ctx) => ctx.db.query('semanticFiles').collect())).toHaveLength(0);
@@ -774,9 +866,23 @@ describe('mail.delivery.captureStagedAttachments', () => {
 		expect(refused).toBe(true);
 
 		const storageId = await stageBlob(t);
-		await t.mutation(internal.mail.delivery.captureStagedAttachments, stagedArgs(storageId));
+		const args = await stagedArgs(t, storageId);
+		await t.mutation(internal.mail.delivery.captureStagedAttachments, args);
 
 		expect(await t.run((ctx) => ctx.db.query('semanticFiles').collect())).toHaveLength(0);
+		expect(await t.run((ctx) => ctx.storage.get(storageId))).toBeNull();
+		const message = await t.run((ctx) => ctx.db.get(args.mailMessageId));
+		expect(message?.attachmentIndexing).toBe('skipped_budget');
+	});
+
+	it('keeps nothing for a job that does not name its message', async () => {
+		const t = setupTest();
+		const storageId = await stageBlob(t);
+		const { mailMessageId: _unnamed, ...args } = await stagedArgs(t, storageId);
+
+		await t.mutation(internal.mail.delivery.captureStagedAttachments, args);
+
+		expect(await t.run((ctx) => ctx.db.query('semanticFiles').collect())).toEqual([]);
 		expect(await t.run((ctx) => ctx.storage.get(storageId))).toBeNull();
 	});
 });
@@ -865,7 +971,7 @@ describe('mail.delivery.ingestFromWebhook — the attachment marker', () => {
 });
 
 describe('mail.delivery.captureStagedAttachments — the attachment marker', () => {
-	it('records the scheduled outcome on the message, and nothing for a previous-release job', async () => {
+	it('records the scheduled outcome on the message', async () => {
 		const t = setupTest();
 		await seedInbox(t);
 		const { messageId } = (await t.action(internal.mail.delivery.ingestFromWebhook, {
@@ -886,19 +992,10 @@ describe('mail.delivery.captureStagedAttachments — the attachment marker', () 
 		await t.run((ctx) => ctx.db.patch(messageId, { attachmentIndexing: undefined }));
 		const blob = () =>
 			t.run((ctx) => ctx.storage.store(new Blob(['a staged document'], { type: 'text/plain' })));
-		const base = {
+		await t.mutation(internal.mail.delivery.captureStagedAttachments, {
 			messageId: '<staged-marker@example.com>',
 			from: 'Bob <bob@example.com>',
-			captureSource: 'mailbox' as const,
-		};
-		// A job scheduled by the previous release carries no message id.
-		await t.mutation(internal.mail.delivery.captureStagedAttachments, {
-			...base,
-			parts: [{ storageId: await blob(), filename: 'a.txt', contentType: 'text/plain', size: 17 }],
-		});
-		expect((await t.run((ctx) => ctx.db.get(messageId)))?.attachmentIndexing).toBeUndefined();
-		await t.mutation(internal.mail.delivery.captureStagedAttachments, {
-			...base,
+			captureSource: 'mailbox',
 			mailMessageId: messageId,
 			parts: [{ storageId: await blob(), filename: 'b.txt', contentType: 'text/plain', size: 17 }],
 		});

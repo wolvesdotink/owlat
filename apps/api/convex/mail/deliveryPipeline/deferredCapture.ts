@@ -23,6 +23,10 @@
  *     half-run and be retried into a second charge;
  *   · a staged blob that is already gone is skipped rather than ingested as a
  *     row that points at nothing.
+ *
+ * A captured file keeps the permission of the mailbox it arrived in, so the
+ * scheduled step stores nothing it cannot tie to one: with the message or its
+ * mailbox gone by then, it deletes the staged blobs, which only it holds.
  */
 
 import { v, type ObjectType } from 'convex/values';
@@ -39,7 +43,7 @@ import { ingestStoredPart, scopeAndChargeBudget, type IndexedPart } from './capt
 import { dropStagedBlobs } from './insert';
 import { captureSkipReasonValidator, indexingMarkerOf } from './captureMarker';
 import { logError } from '../../lib/runtimeLog';
-import type { Id } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 
 /** Arguments of `internal.mail.delivery.captureStagedAttachments`. */
 export const stagedCaptureArgs = {
@@ -49,9 +53,11 @@ export const stagedCaptureArgs = {
 	from: v.string(),
 	captureSource: captureSourceValidator,
 	/**
-	 * The delivered message, whose `attachmentIndexing` marker records what the
-	 * scheduled step did. Optional for jobs a previous release scheduled
-	 * (remove after release N+1): those record nothing, as before.
+	 * The delivered message: its mailbox decides who may read the files, and its
+	 * `attachmentIndexing` marker records what the scheduled step did. A job
+	 * without it (scheduled by a release that did not send it) stores nothing;
+	 * the argument stays optional so that such a job still runs and deletes its
+	 * staged blobs.
 	 */
 	mailMessageId: v.optional(v.id('mailMessages')),
 	/**
@@ -84,14 +90,14 @@ export type StagedCaptureArgs = ObjectType<typeof stagedCaptureArgs>;
  */
 export async function scheduleStagedCapture(
 	ctx: Pick<ActionCtx, 'storage' | 'scheduler' | 'runMutation'>,
-	input: CaptureAttachmentsInput & { mailMessageId?: Id<'mailMessages'> }
+	input: CaptureAttachmentsInput & { mailMessageId: Id<'mailMessages'> }
 ): Promise<{ scheduled: number }> {
 	const plan = planCapture(input);
 	if ('outcome' in plan) {
 		// Settled here (a gate, an unverifiable sender, nothing indexable):
 		// the message says so, as the Team Inbox row does.
 		const marker = indexingMarkerOf(plan.outcome);
-		if (marker && input.mailMessageId) {
+		if (marker) {
 			await ctx.runMutation(
 				internal.mail.deliveryPipeline.captureMarker.setMailAttachmentIndexing,
 				{
@@ -116,7 +122,7 @@ export async function scheduleStagedCapture(
 			messageId: input.messageId,
 			from: input.from,
 			captureSource: input.captureSource,
-			...(input.mailMessageId ? { mailMessageId: input.mailMessageId } : {}),
+			mailMessageId: input.mailMessageId,
 			...(plan.skippedReason ? { skippedReason: plan.skippedReason } : {}),
 			parts: plan.eligible.map((part, i) => ({
 				storageId: storageIds[i]!,
@@ -136,22 +142,42 @@ export async function scheduleStagedCapture(
  * The scheduled half: scope to the sender's contact, charge the AI-ingest
  * budget, ingest each staged part. A refused budget deletes the staged blobs —
  * the message's own `.eml` still carries the bytes, so the download is intact.
+ * A message that is gone deletes them too, before anything is charged.
  */
 export async function indexStagedAttachments(
 	ctx: MutationCtx,
 	args: StagedCaptureArgs
 ): Promise<AttachmentCaptureOutcome> {
-	const outcome = await indexStaged(ctx, args);
-	const marker = indexingMarkerOf(outcome);
-	if (marker && args.mailMessageId && (await ctx.db.get(args.mailMessageId))) {
-		await ctx.db.patch(args.mailMessageId, { attachmentIndexing: marker });
+	const message = await deliveredMessage(ctx, args.mailMessageId);
+	if (!message) {
+		await dropStagedBlobs(
+			ctx,
+			args.parts.map((part) => part.storageId)
+		);
+		return { indexed: 0 };
 	}
+	const outcome = await indexStaged(ctx, args, message.mailboxId);
+	const marker = indexingMarkerOf(outcome);
+	if (marker) await ctx.db.patch(message._id, { attachmentIndexing: marker });
 	return outcome;
+}
+
+/** The message a capture belongs to, or null when it or its mailbox is gone. */
+async function deliveredMessage(
+	ctx: MutationCtx,
+	id: Id<'mailMessages'> | undefined
+): Promise<Doc<'mailMessages'> | null> {
+	const message = id ? await ctx.db.get(id) : null;
+	const mailbox = message ? await ctx.db.get(message.mailboxId) : null;
+	return mailbox && mailbox.status !== 'deleted' ? message : null;
 }
 
 async function indexStaged(
 	ctx: MutationCtx,
-	args: StagedCaptureArgs
+	args: StagedCaptureArgs,
+	// From the delivered message, not the job's arguments: it decides who may
+	// read the captured files (lib/semanticFileAccess.ts).
+	sourceMailboxId: Id<'mailboxes'>
 ): Promise<AttachmentCaptureOutcome> {
 	const present: StagedCaptureArgs['parts'] = [];
 	for (const part of args.parts) {
@@ -174,18 +200,13 @@ async function indexStaged(
 		return { indexed: 0, skippedReason: 'budget' };
 	}
 
-	// The mailbox comes from the delivered message, not the job's arguments:
-	// it decides who may read the captured files (lib/semanticFileAccess.ts).
-	// A job from a previous release has no message id, and its files stay
-	// with owners and admins.
-	const message = args.mailMessageId ? await ctx.db.get(args.mailMessageId) : null;
 	const results: IndexedPart[] = [];
 	for (const part of present) {
 		results.push(
 			await ingestStoredPart(ctx, part, {
 				messageId: args.messageId,
 				captureSource: args.captureSource,
-				...(message ? { sourceMailboxId: message.mailboxId } : {}),
+				sourceMailboxId,
 				contactIds: scope.contactIds,
 			})
 		);
