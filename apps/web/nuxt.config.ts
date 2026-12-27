@@ -276,12 +276,6 @@ export default defineNuxtConfig({
 			security: { requestSizeLimiter: false, xssValidator: false },
 		},
 
-		// These bodies carry credentials, and the XSS check refuses any value with
-		// a `<` or `>` in it, which a password may contain. They are stored or
-		// sent on, never rendered.
-		'/api/system/server-settings': { security: { xssValidator: false } },
-		'/api/delivery/**': { security: { xssValidator: false } },
-
 		// Machine-to-machine control-plane routes authenticate with the
 		// X-Instance-Secret header, not the session cookie, so nuxt-csurf's
 		// cookie+header pair can never be satisfied and every POST would 403

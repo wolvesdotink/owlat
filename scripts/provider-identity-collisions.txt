@@ -46,6 +46,7 @@ apps/api/convex/delivery/lastMileRouting.ts:mta  # decision.kind, beside a candi
 apps/setup-cli/src/commands/quickstart.ts:mta  # composeProfilesUnion.includes('mta') — the profile the default self-host ships
 apps/web/server/api/setup/apply.post.ts:mta  # profiles.includes('mta') gates the outbound-IP preflight
 apps/web/app/composables/useSetupEmailStepForm.ts:mta  # getActiveProfiles(…).includes('mta') reads a docker compose profile
+apps/updater/src/applyEnv.ts:mta  # plan.services.includes('mta') — the compose service of that name, as listed by `docker compose config`
 
 
 # ── the contact-import source registry ────────────────────────────────────────
