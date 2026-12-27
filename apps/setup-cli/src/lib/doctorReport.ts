@@ -57,12 +57,21 @@ export const DOCTOR_CHECK_IDS = [
 	'version.record',
 	'mta.queue_full',
 	'mta.bulk_queue_full',
+	'host.disk_space',
+	'version.scripts',
 ] as const;
 
 export type DoctorCheckId = (typeof DOCTOR_CHECK_IDS)[number];
 
 /** The part of the install a check observes. */
-export type DoctorComponent = 'config' | 'send_path' | 'mta' | 'compose' | 'containers' | 'version';
+export type DoctorComponent =
+	| 'config'
+	| 'send_path'
+	| 'mta'
+	| 'compose'
+	| 'containers'
+	| 'version'
+	| 'host';
 
 /**
  * What a failure of the check means: an `error` fails the run and its exit
@@ -91,7 +100,9 @@ export type DoctorRemediation =
 	| 'inspect_container'
 	| 'recreate_containers'
 	| 'update_checkout'
-	| 'fix_version_record';
+	| 'fix_version_record'
+	| 'renew_scripts'
+	| 'free_disk_space';
 
 const CHECK_META: Record<
 	DoctorCheckId,
@@ -137,6 +148,9 @@ const CHECK_META: Record<
 		remediation: 'fix_version_record',
 		severity: 'warning',
 	},
+	'version.scripts': { component: 'version', remediation: 'renew_scripts', severity: 'warning' },
+	// The running stack may be fine with less; the next update is refused.
+	'host.disk_space': { component: 'host', remediation: 'free_disk_space', severity: 'warning' },
 };
 
 /** The checklist prefix each component has always printed with. */
@@ -147,6 +161,7 @@ const TEXT_PREFIX: Record<DoctorComponent, string> = {
 	compose: '',
 	containers: 'CONTAINERS: ',
 	version: 'VERSION: ',
+	host: '',
 };
 
 /** One evaluated check, before it is recorded. Evaluators return these. */

@@ -46,6 +46,8 @@ describe('doctor report — stable ids', () => {
 			  "version.record",
 			  "mta.queue_full",
 			  "mta.bulk_queue_full",
+			  "host.disk_space",
+			  "version.scripts",
 			]
 		`);
 	});

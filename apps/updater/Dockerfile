@@ -49,6 +49,10 @@ WORKDIR /app
 # @owlat/worker-protocol) are bundled into dist at build time.
 COPY --from=builder /build/apps/updater/dist ./dist
 COPY apps/updater/package.json ./
+# The host's `owlat` command and every script it calls, which the updater brings
+# to this release when it starts (src/hostScripts.ts). This line is the one list
+# of them; scripts/__tests__/owlat-host-scripts.test.ts holds it complete.
+COPY scripts/owlat scripts/backup.sh scripts/restore.sh scripts/setup.sh scripts/read-feature-flags.mjs ./owlat-scripts/
 
 # Version metadata — injected by CI on release
 ARG OWLAT_VERSION=dev
@@ -58,6 +62,10 @@ ARG OWLAT_BUILD_DATE=unknown
 ENV OWLAT_VERSION=${OWLAT_VERSION} \
     OWLAT_GIT_SHA=${OWLAT_GIT_SHA} \
     OWLAT_BUILD_DATE=${OWLAT_BUILD_DATE}
+
+# The release this image was built as, which the environment above stops saying
+# once compose sets OWLAT_VERSION from the install's `.env`.
+RUN printf '%s\n' "${OWLAT_VERSION}" > owlat-scripts.version
 
 EXPOSE 3200
 

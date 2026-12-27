@@ -407,6 +407,58 @@ setup_image_has_command() {
 	[[ "$help_text" == *"$1"* ]]
 }
 
+# What the setup image takes on disk while Docker unpacks it: about 341 MB, plus
+# the 106 MB download Docker keeps beside it, with room to spare.
+SETUP_IMAGE_NEEDS_MB=600
+
+# The host directory Docker stores images in: containerd's when it keeps them,
+# else Docker's data root. Neither need exist here (Docker Desktop, a remote
+# daemon); the answer is then empty and the space cannot be checked.
+docker_image_dir() {
+	local info dir
+	info="$(docker info --format '{{.DockerRootDir}} {{.DriverStatus}}' 2>/dev/null)" || return 0
+	dir="${info%% *}"
+	[[ "$info" == *io.containerd.snapshotter* ]] && dir=/var/lib/containerd
+	[[ "$dir" == /* && -d "$dir" ]] && printf '%s\n' "$dir"
+	return 0
+}
+
+# Decide which setup image runs the read-only command $1 (doctor,
+# support-bundle) before `docker run` would pull one unasked. An update removes
+# the setup image with every other unused one, so the pinned one is usually
+# missing right when something went wrong, on a disk that may be full. In
+# order: the pinned image if it is here; another release's setup image that is
+# here and knows the command; a download that is announced and known to fit. All
+# on stderr: `doctor --json` promises a stdout of nothing but its report.
+prepare_setup_image() {
+	docker image inspect "$OWLAT_SETUP_IMAGE" >/dev/null 2>&1 && return 0
+	# Docker itself does not answer: the `docker run` that follows says so.
+	docker version >/dev/null 2>&1 || return 0
+	local repository candidate dir free_mb
+	repository="${OWLAT_SETUP_IMAGE%@*}"
+	# A colon after the last slash is a tag, one before it a registry's port.
+	[[ "${repository##*/}" == *:* ]] && repository="${repository%:*}"
+	while IFS= read -r candidate; do
+		[[ -n "$candidate" && "$candidate" != *'<none>'* ]] || continue
+		[[ "$(docker run --rm --pull never "$candidate" --help 2>/dev/null </dev/null)" == *"$1"* ]] || continue
+		printf '%b\n' "${CYAN}${BOLD}[info]${RESET} ${OWLAT_SETUP_IMAGE} is not on this machine. Using ${candidate}, which is, instead of downloading it." >&2
+		OWLAT_SETUP_IMAGE="$candidate"
+		return 0
+	done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' "$repository" 2>/dev/null)
+
+	dir="$(docker_image_dir)"
+	free_mb=""
+	[[ -z "$dir" ]] || free_mb="$(df -Pk "$dir" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }')" || free_mb=""
+	if [[ "$free_mb" =~ ^[0-9]+$ ]] && ((free_mb < SETUP_IMAGE_NEEDS_MB)); then
+		printf '%b\n' "${RED}${BOLD}[err ]${RESET} 'owlat $1' runs in ${OWLAT_SETUP_IMAGE}, which is not on this machine, and there is no room to download it:" \
+			"       ${free_mb} MB are free on the disk Docker keeps images on (${dir}), and it needs ${SETUP_IMAGE_NEEDS_MB} MB. Nothing was downloaded." \
+			"       A disk this full can itself be what is wrong. 'docker system df' shows what takes the space," \
+			"       'docker image prune -a' removes every image no container uses. 'owlat status' and 'owlat logs' work without a download." >&2
+		return 1
+	fi
+	printf '%b\n' "${CYAN}${BOLD}[info]${RESET} 'owlat $1' runs in ${OWLAT_SETUP_IMAGE}, which is not on this machine. Downloading it: about 106 MB, 341 MB on disk." >&2
+}
+
 # The compose profiles feature flags turn on and off, the only ones `owlat
 # apply` prunes. Every other profile (dashboard, dev, tls, deploy,
 # plugin-tasks, ...) is started by the install or by hand (docker-compose.yml
@@ -539,8 +591,8 @@ updater_request() {
 }
 
 # The release `.env` pins, and a warning when the checkout here is another one.
-# Updates replace docker-compose.yml and .env, not the checkout, so its source
-# and these scripts can be older than what runs. On stderr, so `status`'s own
+# Updates replace docker-compose.yml, .env and this command's own scripts, not
+# the checkout, so its source can be older than what runs. On stderr, so `status`'s own
 # output stays parseable.
 print_install_version() {
 	local version tag head tag_commit at
@@ -981,6 +1033,7 @@ case "$cmd" in
 				exec_legacy_wizard doctor "$@"
 			fi
 		done
+		prepare_setup_image doctor || exit 1
 		stack_reader_run_args
 		exec docker run --rm "${STACK_READER_ARGS[@]}" "$OWLAT_SETUP_IMAGE" doctor "$@"
 		;;
@@ -1018,6 +1071,7 @@ case "$cmd" in
 					;;
 			esac
 		done
+		prepare_setup_image support-bundle || exit 1
 		if ! setup_image_has_command support-bundle; then
 			printf '%b\n' "${YELLOW}${BOLD}[warn]${RESET} No bundle was written: this stack's setup image (${OWLAT_SETUP_IMAGE}) predates 'owlat support-bundle'." \
 				"       Upgrade the stack with 'owlat upgrade', or attach 'owlat doctor --json' and 'owlat status' instead." >&2

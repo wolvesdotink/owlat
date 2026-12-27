@@ -42,10 +42,16 @@ afterAll(async () => {
 //   run … support-bundle …       → FAKE-ARCHIVE on stdout, exit $STUB_BUNDLE_EXIT;
 //                                  first creates $STUB_CREATE if set, and sends
 //                                  the wrapper $STUB_SIGNAL if set
+//   image inspect …              → fails when $STUB_NO_IMAGE is set
+//   image ls …                   → $STUB_LOCAL_IMAGES
+//   info …                       → Docker's data root, the install directory
 const STUB_DOCKER = `#!/bin/sh
 printf '%s | profiles=%s project=%s\\n' "$*" "\${COMPOSE_PROFILES-<unset>}" "\${COMPOSE_PROJECT_NAME-<unset>}" >> "$STUB_LOG"
 case "$*" in
 	"compose config") printf 'name: owlat-test\\nservices: {}\\n' ;;
+	image\\ inspect*) [ -z "\${STUB_NO_IMAGE-}" ] || exit 1 ;;
+	image\\ ls*) printf '%s\\n' "\${STUB_LOCAL_IMAGES-}" ;;
+	info*) printf '%s [[Backing Filesystem extfs]]\\n' "$OWLAT_DIR" ;;
 	network\\ ls*) printf '%s\\n' "\${STUB_NETWORK-owlat-test_default}" ;;
 	run\\ *--help)
 		printf '%s\\n' "\${STUB_SETUP_HELP-  support-bundle [--lines N] [--output FILE|-]}"
@@ -74,6 +80,12 @@ async function makeInstall() {
 	await writeFile(join(dir, '.env'), 'COMPOSE_PROFILES=mta\n');
 	await writeFile(join(stubDir, 'docker'), STUB_DOCKER);
 	await chmod(join(stubDir, 'docker'), 0o755);
+	// The free space of the disk Docker keeps images on, in KB.
+	await writeFile(
+		join(stubDir, 'df'),
+		`#!/bin/sh\nprintf 'Filesystem 1024-blocks Used Available Capacity Mounted\\n/dev/vda1 9 9 %s 9%% /\\n' "\${STUB_FREE_KB-9000000}"\n`
+	);
+	await chmod(join(stubDir, 'df'), 0o755);
 	const log = join(root, 'docker-calls.log');
 	return {
 		dir,
@@ -259,5 +271,71 @@ describe('owlat doctor', () => {
 		expect(doctor).toContain('-e COMPOSE_PROJECT_NAME=owlat-test');
 		expect(doctor).toContain('-e COMPOSE_PROFILES=mta');
 		expect(doctor).toContain('setup-image:test doctor --json |');
+	});
+});
+
+describe.each([['doctor'], ['support-bundle']])('owlat %s without its setup image', (command) => {
+	const missing = {
+		STUB_NO_IMAGE: '1',
+		OWLAT_SETUP_IMAGE: 'registry.example.com:5000/setup:2.0.0',
+	};
+	const runs = (calls: string[]) => calls.filter((call) => call.startsWith('run '));
+
+	it('says what it downloads, on stderr, before it does', async () => {
+		const install = await makeInstall();
+		const result = await install.invoke([command], missing);
+		expect(result.code, result.stderr).toBe(0);
+		expect(result.stderr).toContain('Downloading it: about 106 MB, 341 MB on disk');
+		expect(result.stdout).not.toContain('Downloading');
+	});
+
+	it('refuses, and starts no container, when the download would not fit', async () => {
+		const install = await makeInstall();
+		const result = await install.invoke([command], { ...missing, STUB_FREE_KB: '204800' });
+		expect(result.code).toBe(1);
+		expect(result.stderr).toContain('no room to download it');
+		expect(result.stderr).toContain('200 MB are free');
+		expect(result.stderr).toContain('Nothing was downloaded');
+		expect(runs(await install.calls())).toEqual([]);
+	});
+
+	it('uses a setup image of another release that is already here, even on a full disk', async () => {
+		const install = await makeInstall();
+		const local = 'registry.example.com:5000/setup:1.9.0';
+		const result = await install.invoke([command], {
+			...missing,
+			STUB_FREE_KB: '204800',
+			STUB_LOCAL_IMAGES: `registry.example.com:5000/setup:<none>\n${local}`,
+			STUB_SETUP_HELP: '  doctor [--json]\n  support-bundle',
+		});
+		expect(result.code, result.stderr).toBe(0);
+		expect(result.stderr).toContain(`Using ${local}`);
+		const calls = await install.calls();
+		expect(calls).toContainEqual(
+			expect.stringContaining(
+				'image ls --format {{.Repository}}:{{.Tag}} registry.example.com:5000/setup |'
+			)
+		);
+		expect(runs(calls).at(-1)).toContain(`${local} ${command}`);
+		expect(runs(calls).every((call) => call.includes(local))).toBe(true);
+	});
+
+	it('does not use a local setup image that predates the command', async () => {
+		const install = await makeInstall();
+		const result = await install.invoke([command], {
+			...missing,
+			STUB_FREE_KB: '204800',
+			STUB_LOCAL_IMAGES: 'registry.example.com:5000/setup:0.1.0',
+			STUB_SETUP_HELP: '  setup',
+		});
+		expect(result.code).toBe(1);
+		expect(result.stderr).toContain('no room to download it');
+	});
+
+	it('asks nothing and says nothing when the image is here', async () => {
+		const install = await makeInstall();
+		const result = await install.invoke([command], { STUB_FREE_KB: '1' });
+		expect(result.code, result.stderr).toBe(0);
+		expect(result.stderr).not.toContain('setup-image:test');
 	});
 });
