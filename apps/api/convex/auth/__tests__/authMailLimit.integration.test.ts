@@ -59,6 +59,13 @@ const requestReset = (h: ReturnType<typeof harness>, email: string, headers = {}
 const requestVerification = (h: ReturnType<typeof harness>, email: string) =>
 	h.post('/send-verification-email', { email });
 
+/** Everything a stranger can observe of a request: the answer, and what it waited for. */
+const observe = async (
+	h: ReturnType<typeof harness>,
+	request: typeof requestReset | typeof requestVerification,
+	email: string
+) => ({ ...(await request(h, email)), waitedFor: [...h.waitedFor] });
+
 const resetToken = (mail: SentEmail) =>
 	decodeURIComponent(/reset-password\?token=([^"&]+)/.exec(JSON.stringify(mail))![1]!);
 
@@ -85,13 +92,48 @@ describe('auth mail per recipient', () => {
 		await h.createAccount('ada@owlat.example');
 
 		for (const request of [requestReset, requestVerification]) {
-			const unknown = await request(h, 'nobody@owlat.example');
+			const unknown = await observe(h, request, 'nobody@owlat.example');
 			const known = [];
-			for (let i = 0; i < 5; i += 1) known.push(await request(h, 'ada@owlat.example'));
+			for (let i = 0; i < 5; i += 1) known.push(await observe(h, request, 'ada@owlat.example'));
 			expect(unknown.status).toBe(200);
 			expect(known).toEqual(Array(5).fill(unknown));
 		}
 		expect(sent).toHaveLength(6);
+	});
+
+	it.each([
+		[
+			'the transport gives up on the mail',
+			(h: ReturnType<typeof harness>) => {
+				h.transport.refusal = new Error('System email send failed');
+			},
+		],
+		['no sender is configured', () => vi.stubEnv('DEFAULT_FROM_DOMAIN', '')],
+	])('answers the same for a known and an unknown address when %s', async (_title, configure) => {
+		const h = harness();
+		configure(h);
+		await h.createAccount('ada@owlat.example');
+
+		const answers = async (email: string) => [
+			await observe(h, requestReset, email),
+			await observe(h, requestVerification, email),
+		];
+		const unknown = await answers('nobody@owlat.example');
+		expect(unknown.map(({ status }) => status)).toEqual([200, 200]);
+		expect(await answers('ada@owlat.example')).toEqual(unknown);
+		expect(sent).toEqual([]);
+		// The verification mail that was given up on is a failed function in the backend's log.
+		expect(h.failures).toHaveLength(1);
+	});
+
+	it.each([null, false, 0])('looks no account up for a callbackURL of %s', async (callbackURL) => {
+		const h = harness();
+		h.transport.refusal = new Error('System email send failed');
+		await h.createAccount('ada@owlat.example');
+		const send = (email: string) => h.post('/send-verification-email', { email, callbackURL });
+
+		expect(await send('ada@owlat.example')).toEqual(await send('nobody@owlat.example'));
+		expect(h.waitedFor).toEqual([]);
 	});
 
 	it('sends again after half an hour, and the held-back owner still has a link that works', async () => {
@@ -173,6 +215,7 @@ describe('auth mail per recipient', () => {
 				token: `header.${claims}.signature`,
 			});
 		}
+		await h.runScheduled();
 		expect(sent.map((mail) => mail.to).sort()).toEqual([
 			...Array(3).fill('ada@owlat.example'),
 			...Array(3).fill('new@owlat.example'),
@@ -182,6 +225,71 @@ describe('auth mail per recipient', () => {
 		await h.createAccount('new@owlat.example');
 		await requestVerification(h, 'new@owlat.example');
 		expect(sent).toHaveLength(7);
+	});
+});
+
+describe('auth mail within a session', () => {
+	const PASSWORD = 'correct-horse-battery';
+	const SEND = 'maintenance/systemMail:sendLinkEmail';
+
+	it.each(['cookie', 'better-auth-cookie'])(
+		'tells the owner, known by the %s header, whether their confirmation mail went out',
+		async (header) => {
+			const h = harness();
+			await h.createAccount('ada@owlat.example', PASSWORD);
+			const { cookie } = await h.post('/sign-in/email', {
+				email: 'ada@owlat.example',
+				password: PASSWORD,
+			});
+			const resend = () =>
+				h.post('/send-verification-email', { email: 'ada@owlat.example' }, { [header]: cookie });
+
+			expect((await resend()).status).toBe(200);
+			expect(sent.map((mail) => mail.to)).toEqual(['ada@owlat.example']);
+			h.transport.refusal = new Error('System email send failed');
+			expect((await resend()).status).toBe(500);
+		}
+	);
+
+	it.each<Record<string, string>>([{ 'expo-origin': 'x' }, { authorization: 'Bearer x' }])(
+		'serves a session only its own address, also with %o',
+		async (extra) => {
+			const h = harness();
+			await h.createAccount('ada@owlat.example', PASSWORD);
+			await h.createAccount('grace@owlat.example');
+			const { cookie } = await h.post('/sign-in/email', {
+				email: 'ada@owlat.example',
+				password: PASSWORD,
+			});
+			const ask = async (email: string) => {
+				const headers = { 'better-auth-cookie': cookie, ...extra };
+				const answer = await h.post('/send-verification-email', { email }, headers);
+				return { ...answer, waitedFor: [...h.waitedFor] };
+			};
+			const known = await ask('grace@owlat.example');
+			expect(known.status).toBe(400);
+			expect(known).toEqual(await ask('nobody@owlat.example'));
+			expect(sent).toEqual([]);
+		}
+	);
+
+	it('does not wait for the mail of an email change, which a taken address never gets', async () => {
+		const h = harness();
+		await h.createAccount('ada@owlat.example', PASSWORD);
+		await h.createAccount('grace@owlat.example');
+		const { cookie } = await h.post('/sign-in/email', {
+			email: 'ada@owlat.example',
+			password: PASSWORD,
+		});
+		const change = (newEmail: string) => h.post('/change-email', { newEmail }, { cookie });
+
+		const taken = await change('grace@owlat.example');
+		expect(sent).toEqual([]);
+		const free = await change('new@owlat.example');
+		expect(sent.map((mail) => mail.to)).toEqual(['new@owlat.example']);
+		expect(free).toMatchObject({ status: taken.status, body: taken.body });
+		expect(h.waitedFor).toContain(`schedule ${SEND}`);
+		expect(h.waitedFor).not.toContain(SEND);
 	});
 });
 

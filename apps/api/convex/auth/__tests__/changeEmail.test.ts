@@ -32,9 +32,9 @@ const ctx = {} as ActionCtx;
 
 type CapturedSend = { to: string; from: string; subject: string; content: SystemEmailContent };
 
-// Auth emails now route through `ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, …)`
-// (the Send system email module), so capture the action args rather than a raw
-// MTA fetch. Returns a ctx whose runAction records each send.
+// Auth emails route through the actions of `maintenance/systemMail.ts`, so capture
+// the action args rather than a raw MTA fetch. Returns a ctx that records each
+// send, whether the hook runs the action or schedules it.
 function ctxWithCapture(): { ctx: ActionCtx; sends: CapturedSend[] } {
 	const sends: CapturedSend[] = [];
 	const captureCtx = {
@@ -42,6 +42,11 @@ function ctxWithCapture(): { ctx: ActionCtx; sends: CapturedSend[] } {
 			sends.push(params);
 			return undefined;
 		}),
+		scheduler: {
+			runAfter: vi.fn(async (_delayMs: number, _ref: unknown, params: CapturedSend) => {
+				sends.push(params);
+			}),
+		},
 		// Nobody saved a language.
 		runQuery: vi.fn(async () => []),
 		// The recipient limit: nothing is held back.
@@ -196,6 +201,11 @@ describe('auth mail sender', () => {
 				sends.push(params);
 				return undefined;
 			}),
+			scheduler: {
+				runAfter: vi.fn(async (_delayMs: number, _ref: unknown, params: CapturedSend) => {
+					sends.push(params);
+				}),
+			},
 			runMutation,
 			// Nobody saved a language, and no inbox was reserved for the invitee.
 			runQuery: vi.fn(async (_ref: unknown, args: object) => ('authUserIds' in args ? [] : null)),

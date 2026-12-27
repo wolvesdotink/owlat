@@ -8,9 +8,9 @@
  * many addresses.
  *
  * The recipient limit is charged in BetterAuth's mail hooks, which run only once
- * an account was found, and it HOLDS the mail back instead of refusing the
- * request: a refusal there would answer a real account differently from an
- * unknown address. Charging later also means a stranger's guesses add no rows.
+ * an account was found, so a stranger's guesses add no rows. It HOLDS the mail
+ * back without an error: the stranger's request has its answer by then
+ * (`anonymousMail.ts`), and nobody who asked could act on one.
  *
  * A stranger can use up the owner's allowance. That must not lock the owner
  * out, so a slot comes back (30 minutes) sooner than a link expires
