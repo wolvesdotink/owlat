@@ -3,14 +3,30 @@ import { api } from '@owlat/api';
 
 /**
  * Contact property keys already covered by a built-in variable: the stored
- * `first_name` / `last_name` properties surface as `firstName` / `lastName`.
+ * `first_name` / `last_name` properties surface as `firstName` / `lastName`,
+ * and a send fills a built-in name itself, whatever a property of that key holds.
  */
-const BUILT_IN_PROPERTY_KEYS = new Set(['first_name', 'last_name']);
+const BUILT_IN_PROPERTY_KEYS = new Set([
+	'first_name',
+	'last_name',
+	'email',
+	'firstName',
+	'lastName',
+	'unsubscribe_link',
+]);
+
+/**
+ * An import can register a key such as `Company Name`. A send reads letters,
+ * digits and underscores only, so `{{Company Name}}` would reach the recipient
+ * as written.
+ */
+const isReadableKey = (key: string): boolean => /^\w+$/.test(key);
 
 /**
  * The personalization variables an email or saved-block editor offers: the
  * built-in email, first name and last name, the recipient's unsubscribe link,
- * then the organization's custom contact properties.
+ * then the organization's custom contact properties, which a send fills with each
+ * contact's own values.
  *
  * `unsubscribe_link` resolves to the same page the footer links, in campaigns
  * and automation emails (`delivery/sendComposition/personalization.ts` in the
@@ -34,7 +50,7 @@ export function usePersonalizationVariables() {
 			},
 		];
 		const custom: Variable[] = (contactProperties.value || [])
-			.filter((prop) => !BUILT_IN_PROPERTY_KEYS.has(prop.key))
+			.filter((prop) => !BUILT_IN_PROPERTY_KEYS.has(prop.key) && isReadableKey(prop.key))
 			.map((prop) => ({ key: prop.key, label: prop.label, isBuiltIn: false }));
 		return [...builtIn, ...custom];
 	});

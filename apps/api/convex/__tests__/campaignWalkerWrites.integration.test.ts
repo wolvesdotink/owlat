@@ -237,6 +237,56 @@ describe('resolveCampaignPage — what one page hop writes', () => {
 		expect(state.campaign?.status).toBe('sending');
 	});
 
+	it('carries the custom properties the email uses, and lets a built-in name win', async () => {
+		const t = convexTest(schema, modules);
+		const { campaignId, templateId } = await seedSending(t, { recipients: 2 });
+		await t.run(async (ctx) => {
+			await ctx.db.patch(templateId, {
+				subject: 'News for {{company}}',
+				htmlContent: "<p>{{firstName}} of {{company|'your team'}}, {{unsubscribe_link}}</p>",
+				plainTextContent: 'Plan: {{plan}}',
+			});
+			const contacts = await ctx.db.query('contacts').collect();
+			for (const key of ['company', 'plan', 'city', 'firstName', 'unsubscribe_link']) {
+				const propertyId = await ctx.db.insert('contactProperties', {
+					key,
+					label: key,
+					type: 'string',
+					createdAt: Date.now(),
+				});
+				await ctx.db.insert('contactPropertyValues', {
+					contactId: contacts.find((contact) => contact.email === 'w0@example.com')!._id,
+					propertyId,
+					value: `${key} & Co`,
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+				});
+			}
+		});
+		await t.action(internal.campaigns.send.startCampaignSend, { campaignId });
+
+		const [enqueue] = await scheduledBy(t, () => hop(t, campaignId));
+
+		const emails = enqueue!.args['emails'] as Array<{ email: string; properties?: unknown }>;
+		expect(new Map(emails.map(({ email, properties }) => [email, properties]))).toEqual(
+			new Map([
+				[
+					'w0@example.com',
+					[
+						{ key: 'company', value: 'company & Co' },
+						{ key: 'plan', value: 'plan & Co' },
+					],
+				],
+				['w1@example.com', undefined],
+			])
+		);
+		const { sends } = await readState(t, campaignId);
+		expect(sends.map((send) => send.personalizedSubject).sort()).toEqual([
+			'News for ',
+			'News for company & Co',
+		]);
+	});
+
 	it('enqueues a page in chunks of fifty recipients', async () => {
 		const t = convexTest(schema, modules);
 		const { campaignId } = await seedSending(t, { recipients: 120 });

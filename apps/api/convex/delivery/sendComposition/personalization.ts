@@ -9,6 +9,8 @@ import {
 	type SendRegionFill,
 } from '@owlat/shared/sendRegions';
 import { urlValueEncoder } from '@owlat/shared/urlVariables';
+import type { ContactPropertyValue } from '../../lib/validators/contacts';
+import type { ContactInfo, SendTemplate } from './types';
 
 /**
  * Send composition (module) — personalization leaf.
@@ -68,6 +70,28 @@ export function variablesWithoutFallback(
 		if (token.fallback === undefined) names.add(token.name);
 	}
 	return [...names];
+}
+
+/**
+ * Names a send fills itself. A property with the same key is never read, so it
+ * can neither replace the contact's address nor its unsubscribe link.
+ */
+const isBuiltInName = (name: string): boolean =>
+	name === UNSUBSCRIBE_LINK_VARIABLE ||
+	(CONTACT_CONDITION_VARIABLES as readonly string[]).includes(name);
+
+/** Every name the email's subject, html and text use, except the built-in ones. */
+export function customVariableNames(
+	template: SendTemplate,
+	namesIn: (content: string, syntax: { html?: boolean }) => string[] = (content, syntax) =>
+		matchTemplateVariables(content, syntax).map((token) => token.name)
+): string[] {
+	const names = new Set([
+		...namesIn(template.subject, {}),
+		...namesIn(template.htmlContent, { html: true }),
+		...namesIn(template.plainTextContent ?? '', {}),
+	]);
+	return [...names].filter((name) => !isBuiltInName(name));
 }
 
 /**
@@ -197,6 +221,38 @@ export function personalizeBody(
 }
 
 /**
+ * `fields` with the contact's own properties next to them. A built-in name wins
+ * over a property of the same key, also when `fields` leaves the name out: the
+ * worker's arguments drop a field the contact has no value for.
+ */
+export function withContactProperties(
+	fields: Record<string, unknown>,
+	properties: readonly ContactPropertyValue[] = []
+): Record<string, unknown> {
+	return {
+		...Object.fromEntries(properties.map(({ key, value }) => [key, value])),
+		firstName: undefined,
+		lastName: undefined,
+		[UNSUBSCRIBE_LINK_VARIABLE]: undefined,
+		...fields,
+	};
+}
+
+/**
+ * The variables a campaign or an automation fills for its recipient. The id is
+ * no built-in name, and only some sends carry it, so a property keyed
+ * `contactId` replaces it.
+ */
+export const contactVariables = ({
+	properties,
+	contactId,
+	...fields
+}: ContactInfo): Record<string, unknown> => ({
+	contactId,
+	...withContactProperties(fields, properties),
+});
+
+/**
  * What a condition in a campaign or an automation can ask about. The contact
  * info of some sends holds more, such as the contact's id, and a condition on
  * that would come out differently in a test or the archive.
@@ -259,6 +315,9 @@ export function withUnsubscribeLink(
  * `{{unsubscribe_link}}` token as written, and the worker's composition
  * resolves it next to the footer.
  */
-export function automationVariables(contactInfo: Record<string, unknown>): Record<string, unknown> {
-	return { ...contactInfo, [UNSUBSCRIBE_LINK_VARIABLE]: DEFERRED_UNSUBSCRIBE_LINK };
+export function automationVariables(contactInfo: ContactInfo): Record<string, unknown> {
+	return {
+		...contactVariables(contactInfo),
+		[UNSUBSCRIBE_LINK_VARIABLE]: DEFERRED_UNSUBSCRIBE_LINK,
+	};
 }

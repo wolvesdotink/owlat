@@ -42,4 +42,15 @@ describe('usePersonalizationVariables', () => {
 		]);
 		expect(variables.value[4]?.label).toBe('Company');
 	});
+
+	it('leaves out a property a send could not fill: a built-in name, or a key it cannot read', () => {
+		const variables = usePersonalizationVariables();
+		properties.value = [
+			{ key: 'email', label: 'Second address' },
+			{ key: 'unsubscribe_link', label: 'Old link' },
+			{ key: 'Company Name', label: 'Company Name' },
+			{ key: 'plan', label: 'Plan' },
+		];
+		expect(variables.value.filter((v) => !v.isBuiltIn).map((v) => v.key)).toEqual(['plan']);
+	});
 });

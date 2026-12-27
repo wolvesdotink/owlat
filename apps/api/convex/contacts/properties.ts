@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { internalQuery } from '../_generated/server';
 import { authedQuery, authedMutation } from '../lib/authedFunctions';
 import { requireContactsManage } from './guards';
 import { getOrThrow, throwAlreadyExists, throwInvalidState } from '../_utils/errors';
@@ -34,6 +35,18 @@ export const listByOrganization = authedQuery({
 					: property
 			)
 		);
+	},
+});
+
+/** The properties among `names`. One being deleted reads as already gone. */
+export const listNamed = internalQuery({
+	args: { names: v.array(v.string()) },
+	handler: async (ctx, { names }) => {
+		const wanted = new Set(names);
+		const properties = await ctx.db.query('contactProperties').collect(); // bounded: custom property definitions (org-scale, few)
+		return properties
+			.filter((property) => wanted.has(property.key) && !isPropertyPendingDeletion(property))
+			.map(({ _id, key, label }) => ({ propertyId: _id, key, label }));
 	},
 });
 

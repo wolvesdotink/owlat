@@ -17,6 +17,7 @@ import { SEED_PROBE_HEADER } from '@owlat/shared/seedPlacement';
 import { buildFeedbackId } from '../feedbackId';
 import {
 	contactConditionValues,
+	contactVariables,
 	personalize,
 	personalizeBody,
 	withUnsubscribeLink,
@@ -26,10 +27,11 @@ import type { TransformConfig } from '../transform';
 import type { CampaignComposeInput, ComposerOutput } from '../types';
 
 export function composeCampaign(input: CampaignComposeInput): ComposerOutput {
-	const subject = personalize(input.template.subject, input.contactInfo, { escape: 'header' });
+	const variables = contactVariables(input.contactInfo);
+	const subject = personalize(input.template.subject, variables, { escape: 'header' });
 	const html = personalizeBody(
 		input.template.htmlContent,
-		withUnsubscribeLink(input.contactInfo, input.unsubscribeUrl),
+		withUnsubscribeLink(variables, input.unsubscribeUrl),
 		{ escape: 'html' },
 		contactConditionValues(input.contactInfo)
 	);

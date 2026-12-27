@@ -12,6 +12,7 @@ import type { Id } from '../../_generated/dataModel';
 import type { FeedbackStreamType } from './feedbackId';
 import type { FooterContent } from '@owlat/email-renderer/send-footer';
 import type { TransformConfig } from './transform';
+import type { ContactPropertyValue } from '../../lib/validators/contacts';
 
 export type SendCompositionKind =
 	| 'campaign'
@@ -75,14 +76,15 @@ export type ComposerOutput = Omit<ComposeOutput, 'text'>;
  * Contact-info inputs accepted by composers that personalize against a
  * contact (campaign, test, automation). Index signature is required so the
  * shape is assignable to `Record<string, unknown>` — `personalize` accepts
- * arbitrary variable keys, and call sites (Mailchimp imports, custom
- * properties) can extend with their own variables.
+ * arbitrary variable keys. A contact's own properties go into `properties`,
+ * where they cannot replace a built-in field.
  */
 export type ContactInfo = {
 	contactId?: Id<'contacts'>;
 	email: string;
 	firstName?: string;
 	lastName?: string;
+	properties?: readonly ContactPropertyValue[];
 	[key: string]: unknown;
 };
 
@@ -184,6 +186,10 @@ export type TestComposeInput = {
 	kind: 'test';
 	template: SendTemplate;
 	sampleContact: Record<string, unknown>;
+	// What stands in for the custom properties the sample contact has no value
+	// for. Text only: a condition is decided on the sample contact, since a real
+	// send knows no custom property there either.
+	propertyPlaceholders?: readonly ContactPropertyValue[];
 	// A marketing preview carries the footer and the one-click header pair a
 	// real send carries, with links that change nothing (see
 	// `delivery/testPreviewLinks.ts`). Omitted for a transactional or block

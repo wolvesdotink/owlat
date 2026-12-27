@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 import { authedQuery, authedMutation } from '../lib/authedFunctions';
-import type { QueryCtx, MutationCtx } from '../_generated/server';
+import { internalQuery, type QueryCtx, type MutationCtx } from '../_generated/server';
+import type { ContactPropertyValue } from '../lib/validators/contacts';
 import type { Id } from '../_generated/dataModel';
 import { hasPermission, requirePermission } from '../lib/sessionOrganization';
 import { validateStringLength, STRING_LIMITS } from '../lib/inputGuards';
@@ -36,6 +37,37 @@ export const listByContact = authedQuery({
 			.withIndex('by_contact', (q) => q.eq('contactId', args.contactId))
 			.collect(); // bounded: one contact's property values
 	},
+});
+
+/**
+ * What each contact holds for `properties`, without the empty values. One point
+ * read per contact and property; the caller bounds both lists.
+ */
+export const valuesOfContacts = internalQuery({
+	args: {
+		contactIds: v.array(v.id('contacts')),
+		properties: v.array(v.object({ propertyId: v.id('contactProperties'), key: v.string() })),
+	},
+	handler: async (ctx, { contactIds, properties }) =>
+		await Promise.all(
+			contactIds.map(async (contactId) => {
+				const rows = await Promise.all(
+					properties.map(({ propertyId }) =>
+						ctx.db
+							.query('contactPropertyValues')
+							.withIndex('by_contact_and_property', (q) =>
+								q.eq('contactId', contactId).eq('propertyId', propertyId)
+							)
+							.first()
+					)
+				);
+				const values: ContactPropertyValue[] = properties.flatMap(({ key }, index) => {
+					const value = rows[index]?.value;
+					return value ? [{ key, value }] : [];
+				});
+				return { contactId, values };
+			})
+		),
 });
 
 // Mutation to delete a property value

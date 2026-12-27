@@ -16,13 +16,14 @@
 import {
 	automationVariables,
 	contactConditionValues,
+	contactVariables,
 	personalize,
 	personalizeBody,
 } from '../personalization';
 import type { AutomationComposeInput, ComposerOutput } from '../types';
 
 export function composeAutomation(input: AutomationComposeInput): ComposerOutput {
-	const subject = personalize(input.template.subject, input.contactInfo, {
+	const subject = personalize(input.template.subject, contactVariables(input.contactInfo), {
 		escape: 'header',
 	});
 	const html = personalizeBody(

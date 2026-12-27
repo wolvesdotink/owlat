@@ -74,6 +74,54 @@ describe('composeForSend — campaign', () => {
 		});
 	});
 
+	it('keeps every built-in name when the contact info leaves it out', () => {
+		const { subject, html } = composeForSend({
+			kind: 'campaign',
+			template: {
+				subject: '[{{lastName}}] {{contactId}}',
+				htmlContent: '<a href="{{unsubscribe_link}}">out</a>',
+			},
+			contactInfo: {
+				contactId: CONTACT_ID,
+				email: 'jane@example.com',
+				properties: [
+					{ key: 'lastName', value: 'Mallory' },
+					{ key: 'contactId', value: 'C-17' },
+					{ key: 'unsubscribe_link', value: 'https://evil.example' },
+				],
+			},
+			unsubscribeUrl: 'https://site.example/unsubscribe?token=u',
+		});
+		expect(subject).toBe('[] C-17');
+		expect(html).toContain('href="https://site.example/unsubscribe?token=u"');
+	});
+
+	it('fills custom properties escaped for each part, and never over a built-in name', () => {
+		const { subject, html, text } = composeForSend({
+			kind: 'campaign',
+			template: {
+				subject: '{{company}} {{firstName}}',
+				htmlContent:
+					'<p>{{company}} {{firstName}}</p><a href="https://x.example/?c={{company}}">x</a>',
+				plainTextContent: '{{company}} {{firstName}}',
+			},
+			contactInfo: {
+				contactId: CONTACT_ID,
+				email: 'jane@example.com',
+				firstName: undefined,
+				properties: [
+					{ key: 'company', value: '<b>A\r\nB</b>' },
+					{ key: 'firstName', value: 'Mallory' },
+				],
+			},
+		});
+		expect(subject).toBe('<b>A B</b> ');
+		expect(html).toBe(
+			'<p>&lt;b&gt;A\r\nB&lt;/b&gt; </p><a href="https://x.example/?c=%3Cb%3EA%0D%0AB%3C%2Fb%3E">x</a>'
+		);
+		expect(text).toBe('<b>A\r\nB</b> ');
+	});
+
 	it('segment audience: emits the List-Unsubscribe header AND the in-body footer', () => {
 		const composed = composeForSend({
 			kind: 'campaign',

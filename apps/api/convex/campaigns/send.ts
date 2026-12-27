@@ -40,6 +40,7 @@ import { composeArchiveSnapshot, scanCampaignContent } from './sendPreparation';
 import { loadPromotionMarkup } from './gmailPromotion';
 import { loadHopCapacity } from './hopCapacity';
 import { readHopPage } from './hopPage';
+import { loadPropertyValues } from '../contacts/personalizationValues';
 import { planPageBuckets, type ContentBucket } from './pageBucketPlan';
 import { walkPosition } from './sendWalkChain';
 
@@ -413,7 +414,14 @@ export const resolveCampaignPage = internalAction({
 						language: bucket.language,
 					})
 				);
-				contentBuckets.push({ ...bucket, content });
+				const propertyValues = content
+					? await loadPropertyValues(
+							ctx,
+							content,
+							bucket.recipients.map((recipient) => recipient._id)
+						)
+					: undefined;
+				contentBuckets.push({ ...bucket, content, propertyValues });
 			}
 		}
 
