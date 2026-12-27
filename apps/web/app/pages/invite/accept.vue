@@ -58,8 +58,12 @@ const claimedInboxAddresses = ref<string[]>([]);
 const ANSWER_TIMEOUT_MS = 15_000;
 /** The person was asked to confirm their address, which another tab may finish. */
 let waitedForConfirmation = false;
-/** An accept request went out and its answer never came: it may have worked. */
+/** A newcomer's accept request got no answer: it may have worked. */
 let mayHaveAccepted = false;
+/** The check that is running; asking for another one joins it. */
+let runningCheck: Promise<void> | undefined;
+/** The page was left: its requests may still answer, but it no longer navigates. */
+let hasLeft = false;
 
 /**
  * Whether an error is not the auth server's own. Its refusals carry a code; a
@@ -97,10 +101,19 @@ function onVisibilityChange() {
 	}
 }
 onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange));
+onBeforeUnmount(() => {
+	hasLeft = true;
+	document.removeEventListener('visibilitychange', onVisibilityChange);
+});
 
-async function checkSessionAndAccept() {
-	if (checkingVerification.value) return;
+function checkSessionAndAccept(): Promise<void> {
+	runningCheck ??= runCheck().finally(() => {
+		runningCheck = undefined;
+	});
+	return runningCheck;
+}
+
+async function runCheck() {
 	checkingVerification.value = true;
 	try {
 		// Past the cookie cache: it holds the user as it was at sign-in for a
@@ -110,6 +123,7 @@ async function checkSessionAndAccept() {
 			query: { disableCookieCache: true },
 			fetchOptions: { timeout: ANSWER_TIMEOUT_MS },
 		});
+		if (hasLeft) return;
 		const user = session.data?.user;
 
 		// An error, or a body that is no session (a proxy's maintenance page).
@@ -139,6 +153,19 @@ async function checkSessionAndAccept() {
 	} finally {
 		checkingVerification.value = false;
 	}
+}
+
+/**
+ * The accept request got no answer. Whoever had a workspace before it cannot
+ * tell from their session later whether this request let them in.
+ */
+function holdAccept(activeOrganizationId: string | null) {
+	if (!activeOrganizationId) mayHaveAccepted = true;
+	status.value = 'unanswered';
+}
+
+async function goToWelcome() {
+	if (!hasLeft) await router.push('/welcome');
 }
 
 function askToConfirm() {
@@ -172,9 +199,8 @@ async function handleAcceptInvitation(activeOrganizationId: string | null) {
 			fetchOptions: { timeout: ANSWER_TIMEOUT_MS },
 		});
 
-		if (result.error && isUnanswered(result.error)) {
-			mayHaveAccepted = true;
-			status.value = 'unanswered';
+		if (result.error ? isUnanswered(result.error) : !result.data?.member) {
+			holdAccept(activeOrganizationId);
 			return;
 		}
 		status.value = 'accepting';
@@ -190,7 +216,7 @@ async function handleAcceptInvitation(activeOrganizationId: string | null) {
 			mayHaveAccepted && result.error?.code === 'INVITATION_NOT_FOUND' && !!activeOrganizationId;
 
 		if (result.error && !joinedEarlier && waitedForConfirmation && activeOrganizationId) {
-			await router.push('/welcome');
+			await goToWelcome();
 			return;
 		}
 
@@ -249,14 +275,11 @@ async function handleAcceptInvitation(activeOrganizationId: string | null) {
 		// (a claimed mailbox, a team inbox) two seconds is too short to read it, so
 		// the person moves on with "Get started" instead.
 		if (!hasClaims.value) {
-			setTimeout(() => {
-				router.push('/welcome');
-			}, 2000);
+			setTimeout(goToWelcome, 2000);
 		}
 	} catch {
 		// The accept request or the session read after it got no answer.
-		mayHaveAccepted = true;
-		status.value = 'unanswered';
+		holdAccept(activeOrganizationId);
 	}
 }
 

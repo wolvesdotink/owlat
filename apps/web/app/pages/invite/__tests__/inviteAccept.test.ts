@@ -20,13 +20,15 @@ type SessionUser = { email: string; emailVerified: boolean };
 let sessionUser: SessionUser | null = null;
 let activeOrganizationId: string | null = null;
 const getSession = vi.fn(
-	async (_options?: unknown): Promise<{ data: unknown; error?: { status: number } }> => ({
+	async (
+		_options?: unknown
+	): Promise<{ data: unknown; error?: { status: number; code?: string } }> => ({
 		data: sessionUser ? { user: sessionUser, session: { activeOrganizationId } } : null,
 	})
 );
 const acceptInvitation = vi.fn(
 	async (_args: unknown): Promise<{ data: unknown; error: unknown }> => ({
-		data: {},
+		data: { member: { organizationId: 'org-1' } },
 		error: null,
 	})
 );
@@ -291,6 +293,7 @@ describe('an invitation while the server does not answer', () => {
 	};
 	const networkError = () => Promise.reject(new TypeError('Failed to fetch'));
 	const badGateway = async () => ({ data: null, error: { status: 502 } });
+	const maintenancePage = async () => ({ data: '<h1>Back soon</h1>', error: undefined });
 
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -322,7 +325,9 @@ describe('an invitation while the server does not answer', () => {
 	it.each([
 		['fails', networkError],
 		['answers 502', badGateway],
-		['is a maintenance page', async () => ({ data: '<h1>Back soon</h1>' })],
+		['is rate limited', async () => ({ data: null, error: { status: 429 } })],
+		['finds no backend yet', async () => ({ data: null, error: { status: 404 } })],
+		['is a maintenance page', maintenancePage],
 	])('does not ask for sign-in when the session request %s', async (_case, answer) => {
 		getSession.mockImplementationOnce(answer);
 		const wrapper = mountPage();
@@ -339,6 +344,7 @@ describe('an invitation while the server does not answer', () => {
 	it.each([
 		['fails', networkError],
 		['answers 502', badGateway],
+		['is a maintenance page', maintenancePage],
 	])('keeps trying, more and more slowly, when the accept request %s', async (_case, answer) => {
 		sessionUser = { email: 'new@owlat.example', emailVerified: true };
 		acceptInvitation.mockImplementationOnce(answer).mockImplementationOnce(answer);
@@ -383,5 +389,80 @@ describe('an invitation while the server does not answer', () => {
 		await passes(2_000);
 
 		expect(wrapper.text()).toContain('This invitation has expired or was already used.');
+	});
+
+	it('does not welcome a member whose own invitation was already used', async () => {
+		sessionUser = { email: 'member@owlat.example', emailVerified: true };
+		activeOrganizationId = 'org-1';
+		acceptInvitation.mockImplementationOnce(networkError).mockResolvedValueOnce(notFound);
+		const wrapper = mountPage();
+		await passes(0);
+		await passes(2_000);
+
+		expect(wrapper.text()).toContain('This invitation has expired or was already used.');
+	});
+
+	it('asks for sign-in when the server turns the session away', async () => {
+		getSession.mockResolvedValueOnce({ data: null, error: { status: 401 } });
+		const wrapper = mountPage();
+		await passes(0);
+		expect(wrapper.text()).toContain('Sign in to accept');
+	});
+
+	it('still follows the confirmation tab after an unanswered check', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: false };
+		const wrapper = mountPage();
+		await passes(0);
+
+		getSession.mockImplementationOnce(badGateway);
+		document.dispatchEvent(new Event('visibilitychange'));
+		await passes(0);
+		expect(wrapper.text()).toContain(NOT_ANSWERING);
+
+		// Meanwhile the other tab confirmed the address and joined.
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		activeOrganizationId = 'org-1';
+		acceptInvitation.mockResolvedValueOnce(notFound);
+		await passes(2_000);
+		expect(routerPush).toHaveBeenCalledWith('/welcome');
+		expect(claim).not.toHaveBeenCalled();
+	});
+
+	it('"Try again" waits for the attempt that is already running', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		acceptInvitation.mockImplementationOnce(networkError);
+		const wrapper = mountPage();
+		await passes(0);
+
+		let answer!: (result: typeof joined) => void;
+		acceptInvitation.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		await passes(2_000);
+		await wrapper.get('button').trigger('click');
+		await passes(0);
+		expect(wrapper.get('button').attributes('aria-busy')).toBe('true');
+		expect(acceptInvitation).toHaveBeenCalledTimes(2);
+
+		answer(joined);
+		await passes(0);
+		expect(wrapper.text()).toContain('Welcome to the team!');
+		expect(acceptInvitation).toHaveBeenCalledTimes(2);
+	});
+
+	it('does not accept or move on once the page was left', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: true };
+		let answer!: (result: Awaited<ReturnType<typeof getSession>>) => void;
+		getSession.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+		const waiting = mountPage();
+		waiting.unmount();
+		answer({ data: { user: sessionUser, session: { activeOrganizationId: null } } });
+		await passes(0);
+		expect(acceptInvitation).not.toHaveBeenCalled();
+
+		const welcomed = mountPage();
+		await passes(0);
+		expect(welcomed.text()).toContain('Welcome to the team!');
+		welcomed.unmount();
+		await passes(2_000);
+		expect(routerPush).not.toHaveBeenCalled();
 	});
 });
