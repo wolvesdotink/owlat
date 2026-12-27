@@ -11,7 +11,7 @@
  * not just the calls made.
  */
 
-import { chmod, link, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, readFile, readdir, stat, truncate, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -26,7 +26,9 @@ import {
 	makeInstall,
 	run,
 	stubDate,
+	stubFreeSpace,
 	tarOf,
+	writesToVolume,
 	type Install,
 } from './restore.testlib';
 
@@ -138,6 +140,148 @@ describe('restore.sh refuses before touching anything', () => {
 	});
 });
 
+describe('restore.sh checks the disk space before it stops anything', () => {
+	const MIB = 1024;
+
+	/** An install whose convex-data holds a sparse file of `megabytes`, and a scratch folder. */
+	async function installWithData(megabytes: number, scratch = 0): Promise<Install> {
+		const install = await makeInstall();
+		const convex = install.volume('convex-data');
+		await mkdir(join(convex, 'tmp'));
+		for (const [file, size] of [
+			['big', megabytes],
+			[join('tmp', 'old'), scratch],
+		] as const) {
+			await writeFile(join(convex, file), '');
+			await truncate(join(convex, file), size * 1024 ** 2);
+		}
+		return install;
+	}
+
+	async function expectNothingStopped(install: Install, calls: string[]) {
+		expect(calls.some((c) => c.startsWith('compose down'))).toBe(false);
+		await expectOriginalData(install);
+		expect((await install.volumeNames()).filter((n) => n.includes('pre-restore'))).toEqual([]);
+	}
+
+	it('refuses when the archive does not fit where it is unpacked', async () => {
+		const install = await makeInstall();
+		await stubFreeSpace(install, { docker: 999 * MIB, host: 10 * MIB });
+		const result = await install.run();
+
+		expect(result.code).toBe(1);
+		expect(result.out).toMatch(/unpack the archive: it needs 64 MB in .*, and 10 MB is free/);
+		expect(result.out).toContain('Nothing was changed');
+		await expectNothingStopped(install, result.calls);
+		expect((await readdir(install.root)).filter((n) => n.startsWith('owlat-restore'))).toEqual([]);
+	});
+
+	it('refuses when the copies of the current volumes do not fit', async () => {
+		const install = await installWithData(100);
+		await stubFreeSpace(install, { docker: 150 * MIB, host: 999 * MIB });
+		const result = await install.run();
+
+		expect(result.code).toBe(1);
+		expect(result.out).toMatch(/it needs 164 MB .*, and 150 MB is free/);
+		expect(result.out).toContain('Nothing was changed');
+		await expectNothingStopped(install, result.calls);
+	});
+
+	it('refuses when the restored data does not fit next to the copies', async () => {
+		const install = await makeInstall({
+			'convex-data': { files: { 'db.sqlite': 'x'.repeat(40 * 1024 ** 2) } },
+		});
+		await stubFreeSpace(install, { docker: 90 * MIB, host: 999 * MIB });
+		const result = await install.run();
+
+		expect(result.code).toBe(1);
+		expect(result.out).toMatch(/it needs 104 MB .*, and 90 MB is free/);
+		await expectNothingStopped(install, result.calls);
+	});
+
+	it('unpacks into a relative TMPDIR, which Docker would not mount as it is', async () => {
+		const install = await makeInstall();
+		await mkdir(join(install.dir, 'unpack'));
+		const result = await install.run({ TMPDIR: 'unpack' });
+
+		expect(result.code, result.out).toBe(0);
+		const extractions = result.calls.filter(isExtraction);
+		expect(extractions).toHaveLength(3);
+		for (const call of extractions) expect(call).toContain(` -v ${install.dir}/unpack/`);
+	});
+
+	it.each([
+		['the scratch folder is all that would not fit', { docker: 170 * MIB, host: 999 * MIB }],
+		['the free space cannot be read', { docker: NaN, host: NaN }],
+	])('restores when %s', async (_label, free) => {
+		const install = await installWithData(100, 100);
+		await stubFreeSpace(install, free);
+		const result = await install.run();
+		expect(result.code, result.out).toBe(0);
+		expect(result.out).toContain('Restore complete.');
+	});
+});
+
+describe('restore.sh keeps the current data without the scratch folder of Convex', () => {
+	async function installWithFolders(): Promise<Install> {
+		const install = await makeInstall();
+		for (const folder of [
+			join(install.volume('convex-data'), 'tmp', '.tmpOld'),
+			join(install.volume('convex-data'), 'storage', 'tmp'),
+			join(install.volume('convex-data'), '.hidden'),
+			join(install.volume('redis-data'), 'tmp'),
+		]) {
+			await mkdir(folder, { recursive: true });
+			await writeFile(join(folder, 'file'), 'x');
+		}
+		return install;
+	}
+
+	it('copies everything else, hidden entries included, and the tmp of other volumes', async () => {
+		const install = await installWithFolders();
+		const result = await install.run();
+		expect(result.code, result.out).toBe(0);
+
+		const kept = async (suffix: string) => {
+			const name = (await install.volumeNames()).find((n) =>
+				n.startsWith(`${PROJECT}_${suffix}-pre-restore-`)
+			);
+			return (await readdir(install.volumeDir(name ?? ''))).sort();
+		};
+		expect(await kept('convex-data')).toEqual(['.hidden', 'old.txt', 'storage']);
+		expect(await kept('redis-data')).toEqual(['old.txt', 'tmp']);
+	});
+
+	it('puts that copy back when the restore fails', async () => {
+		const install = await installWithFolders();
+		const result = await install.run({
+			FAKE_DOCKER_FAIL_AFTER: `^run --rm -v ${PROJECT}_redis-data:/dst -v .* tar -xf`,
+		});
+		expect(result.out).toContain('previous stack is running again');
+		await expectOriginalData(install);
+		expect((await readdir(install.volume('convex-data'))).sort()).toEqual([
+			'.hidden',
+			'old.txt',
+			'storage',
+		]);
+		expect(existsSync(join(install.volume('convex-data'), 'storage', 'tmp', 'file'))).toBe(true);
+	});
+
+	it('changes nothing when one entry cannot be copied', async () => {
+		const install = await installWithFolders();
+		const cp = join(install.root, 'bin', 'cp');
+		await writeFile(
+			cp,
+			'#!/usr/bin/env bash\n[[ "$*" == *old.txt* ]] && exit 1\nexec /bin/cp "$@"\n'
+		);
+		await chmod(cp, 0o755);
+		const result = await install.run();
+		expect(result.code).toBe(1);
+		expect(result.out).toContain('No volume data was changed');
+		expect(result.calls.some((c) => isWipe(c) || isExtraction(c))).toBe(false);
+	});
+});
+
 describe('restore.sh fails closed when the stack does not stop', () => {
 	it('aborts when docker compose down fails and the stack is still running', async () => {
 		const install = await makeInstall();
@@ -150,7 +294,7 @@ describe('restore.sh fails closed when the stack does not stop', () => {
 		expect(result.out).toContain('docker compose down failed');
 		expect(result.out).not.toContain('Stack stopped');
 		expect(result.out).not.toContain('Restore complete');
-		expect(result.calls.some((c) => c.startsWith('run ') || c.startsWith('volume create'))).toBe(
+		expect(result.calls.some((c) => writesToVolume(c) || c.startsWith('volume create'))).toBe(
 			false
 		);
 		await expectOriginalData(install);
@@ -163,7 +307,7 @@ describe('restore.sh fails closed when the stack does not stop', () => {
 		expect(result.code).not.toBe(0);
 		expect(result.out).toContain('still running');
 		expect(result.out).not.toContain('Restore complete');
-		expect(result.calls.some((c) => c.startsWith('run '))).toBe(false);
+		expect(result.calls.some((c) => writesToVolume(c))).toBe(false);
 		await expectOriginalData(install);
 	});
 
@@ -173,7 +317,7 @@ describe('restore.sh fails closed when the stack does not stop', () => {
 
 		expect(result.code).not.toBe(0);
 		expect(result.out).not.toContain('Restore complete');
-		expect(result.calls.some((c) => c.startsWith('run '))).toBe(false);
+		expect(result.calls.some((c) => writesToVolume(c))).toBe(false);
 		await expectOriginalData(install);
 	});
 });
@@ -412,7 +556,10 @@ describe('restore.sh config-file failures', () => {
 	it('stops with the next step when .env cannot be made owner-only', async () => {
 		const install = await makeInstall();
 		const bin = join(install.dir, '..', 'bin');
-		await writeFile(join(bin, 'chmod'), '#!/usr/bin/env bash\necho "chmod: denied" >&2\nexit 1\n');
+		await writeFile(
+			join(bin, 'chmod'),
+			'#!/usr/bin/env bash\n[[ "$*" == *.env ]] || exec /bin/chmod "$@"\necho "chmod: denied" >&2\nexit 1\n'
+		);
 		await chmod(join(bin, 'chmod'), 0o755);
 		const result = await install.run();
 
