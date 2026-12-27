@@ -27,7 +27,7 @@ import { contentScanParts, removeSpans, replaceTags } from './htmlScan.js';
 //     → caps-abuse + excessive-punctuation (both from subjectAnalysis)
 //     → prohibited-content
 import './spamKeywords.js';
-import { scanHomoglyphs } from './homoglyphs.js';
+import { describeLookalike } from './homoglyphs.js';
 import './subjectAnalysis.js';
 import { scanProhibitedContent } from './prohibitedContent.js';
 // Header-aware rule — no-ops unless scanContent is given From/Reply-To. Ordered
@@ -199,7 +199,7 @@ export function hasPhishingSigns(
 		scanExtractedUrls(foreign.map(({ host }) => ({ href: `https://${host}/`, text: '' }))).some(
 			(flag) => flag.type === 'phishing_url'
 		) ||
-		scanHomoglyphs(content.links.map(({ href }) => ({ href, text: '' }))).length > 0 ||
+		content.links.some(({ host }) => host && describeLookalike(host)) ||
 		scanSenderImpersonation(sender.from).some(
 			(flag) => flag.type === 'sender_impersonation' && flag.severity === 'high'
 		);
