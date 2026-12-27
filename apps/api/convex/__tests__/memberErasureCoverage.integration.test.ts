@@ -458,6 +458,43 @@ describe('personal data coverage', () => {
 			expect(await ctx.storage.get(staged)).toBeNull();
 		});
 	});
+
+	it('takes the aliases of the personal mailbox out of the mail server’s routing cache', async () => {
+		const t = await erasureHarness();
+		const editor = await seedEditor(t);
+		const personal = await seedPersonalMailbox(t, editor.authUserId);
+		const team = await seedPersonalMailbox(t, editor.authUserId, {
+			scope: 'shared',
+			address: 'team@example.com',
+		});
+		await t.run(async (ctx) => {
+			for (const [alias, targetMailboxId] of [
+				['me@example.com', personal.mailboxId],
+				['sales@example.com', team.mailboxId],
+			] as const) {
+				await ctx.db.insert('mailAliases', {
+					alias,
+					targetMailboxId,
+					organizationId: 'org-x',
+					createdAt: Date.now(),
+				});
+			}
+		});
+
+		await runDeletionCron(t);
+		await drainScheduled(t);
+
+		const left = await t.run(async (ctx) => ({
+			aliases: (await ctx.db.query('mailAliases').collect()).map((row) => row.alias),
+			evicted: (await ctx.db.system.query('_scheduled_functions').collect())
+				.filter((job) => job.name.includes('removeAliasFromCache'))
+				.map((job) => job.args),
+		}));
+		expect(left).toEqual({
+			aliases: ['sales@example.com'],
+			evicted: [[{ alias: 'me@example.com' }]],
+		});
+	});
 });
 
 describe('volume under the platform limits', () => {

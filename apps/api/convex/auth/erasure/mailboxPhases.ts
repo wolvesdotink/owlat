@@ -32,6 +32,7 @@ import { deleteStoredAccessToken } from '../../mail/external/accessTokenStore';
 import { drainThreadBrief, eraseDraftPlans } from '../../contacts/erasure/threadBriefPhases';
 import { eraseCapturedFiles } from './capturedFilePhases';
 import { eraseAddressBook } from './addressBookPhases';
+import { eraseAliases } from './aliasPhases';
 import { mailboxJobRanges, mailboxRecordRanges } from '../../mail/mailboxRecordRows';
 import {
 	deleteAskSession,
@@ -296,6 +297,7 @@ export const eraseMailboxRecords: MemberPhaseRunner = (phase) =>
 		const id = mailbox._id;
 		if (!(await eraseCapturedFiles(phase, id))) return false;
 		if (!(await eraseAddressBook(phase, id))) return false;
+		if (!(await eraseAliases(phase, id))) return false;
 		return deleteRanges(phase, [
 			...mailboxRecordRanges(ctx, id),
 			(n) =>

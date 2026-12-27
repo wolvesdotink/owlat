@@ -174,6 +174,7 @@ import type * as auth_authMailLimit from "../auth/authMailLimit.js";
 import type * as auth_desktopConnectToken from "../auth/desktopConnectToken.js";
 import type * as auth_emailVerificationAdmin from "../auth/emailVerificationAdmin.js";
 import type * as auth_erasure_addressBookPhases from "../auth/erasure/addressBookPhases.js";
+import type * as auth_erasure_aliasPhases from "../auth/erasure/aliasPhases.js";
 import type * as auth_erasure_arrivalRelations from "../auth/erasure/arrivalRelations.js";
 import type * as auth_erasure_capturedFilePhases from "../auth/erasure/capturedFilePhases.js";
 import type * as auth_erasure_descendantRelations from "../auth/erasure/descendantRelations.js";
@@ -2461,6 +2462,7 @@ declare const fullApi: ApiFromModules<{
 	"auth/desktopConnectToken": typeof auth_desktopConnectToken;
 	"auth/emailVerificationAdmin": typeof auth_emailVerificationAdmin;
 	"auth/erasure/addressBookPhases": typeof auth_erasure_addressBookPhases;
+	"auth/erasure/aliasPhases": typeof auth_erasure_aliasPhases;
 	"auth/erasure/arrivalRelations": typeof auth_erasure_arrivalRelations;
 	"auth/erasure/capturedFilePhases": typeof auth_erasure_capturedFilePhases;
 	"auth/erasure/descendantRelations": typeof auth_erasure_descendantRelations;

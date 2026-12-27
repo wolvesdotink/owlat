@@ -24,6 +24,7 @@ import { referencesTo, schemaFields } from './helpers/schemaFields';
 
 const erasureSource = [
 	'addressBookPhases',
+	'aliasPhases',
 	'capturedFilePhases',
 	'identityPhases',
 	'mailboxPhases',

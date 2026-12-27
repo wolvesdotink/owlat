@@ -16,6 +16,7 @@
 import type { Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { eraseAddressBook } from '../../auth/erasure/addressBookPhases';
+import { eraseAliases } from '../../auth/erasure/aliasPhases';
 import { eraseCapturedFiles } from '../../auth/erasure/capturedFilePhases';
 import {
 	deleteRanges,
@@ -24,25 +25,8 @@ import {
 } from '../../auth/erasure/phaseKit';
 import { ErasureBudget } from '../../contacts/erasure/budget';
 import { drainEach } from '../../contacts/erasure/phaseKit';
-import { deleteAliasRow } from '../aliases';
 import { mailboxJobRanges, mailboxRecordRanges } from '../mailboxRecordRows';
 import { deleteSavedReplyWithFiles } from '../savedReplyAttachments';
-
-/** Aliases, each also taken out of the MTA's routing cache. */
-function purgeAliases(
-	{ ctx, budget }: MailboxPhaseContext,
-	mailboxId: Id<'mailboxes'>
-): Promise<boolean> {
-	return drainEach(
-		budget,
-		(n) =>
-			ctx.db
-				.query('mailAliases')
-				.withIndex('by_target', (q) => q.eq('targetMailboxId', mailboxId))
-				.take(n),
-		(alias) => deleteAliasRow(ctx, alias)
-	);
-}
 
 /** The saved replies that belong to nobody but the mailbox: those without a `scope`. */
 function purgeOwnSavedReplies(
@@ -75,7 +59,7 @@ export async function purgeMailboxRecords(
 	const isEmpty =
 		(await eraseArchiveImports(phase, mailboxId)) &&
 		(await deleteRanges(phase, mailboxJobRanges(ctx, mailboxId))) &&
-		(await purgeAliases(phase, mailboxId)) &&
+		(await eraseAliases(phase, mailboxId)) &&
 		(await eraseAddressBook(phase, mailboxId)) &&
 		(await eraseCapturedFiles(phase, mailboxId)) &&
 		(await purgeOwnSavedReplies(phase, mailboxId)) &&

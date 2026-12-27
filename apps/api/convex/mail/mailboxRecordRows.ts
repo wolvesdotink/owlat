@@ -5,8 +5,8 @@
  *  - member erasure (`auth/erasure/mailboxPhases.ts`, within its own budget);
  *  - the purge of a connected mailbox (`mail/external/purgeRecords.ts`).
  *
- * Only rows a plain delete is enough for belong here. A walk that has more to
- * do for a table (its files, a cache) does that before it runs the ranges.
+ * Only rows a plain delete is enough for belong here. A table with more to it
+ * (files, a cache outside the database) has a helper in `auth/erasure/`.
  *
  * Isolate-safe helpers, no Convex functions.
  */
@@ -141,11 +141,6 @@ export function mailboxRecordRanges(
 			ctx.db
 				.query('mailAppPasswords')
 				.withIndex('by_mailbox', (q) => q.eq('mailboxId', mailboxId))
-				.take(n),
-		(n) =>
-			ctx.db
-				.query('mailAliases')
-				.withIndex('by_target', (q) => q.eq('targetMailboxId', mailboxId))
 				.take(n),
 		(n) =>
 			ctx.db
