@@ -74,7 +74,7 @@ export type McpActionDetails =
 			subject: string;
 			/**
 			 * The HTML part as it goes out, unsanitized. The card renders it only
-			 * through the reader's sanitizer in a sandboxed frame that loads nothing
+			 * through the allowlist for sent mail in a sandboxed frame that loads nothing
 			 * remote, so the owner sees what the recipient sees, hidden text included.
 			 */
 			html: string;
