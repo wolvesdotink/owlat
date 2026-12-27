@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 const [workspace, index, count] = process.argv.slice(2),
 	shard = Number(index),
 	total = Number(count);
@@ -15,14 +16,15 @@ if (
 const cwd = `apps/${workspace}`,
 	report = `blob-${shard}.json`;
 mkdirSync(`${cwd}/.ci-shards`, { recursive: true });
+// One worker per core (capped at 8 to stay within runner RAM on larger VMs).
+const workers = Math.max(1, Math.min(8, availableParallelism()));
 const result = spawnSync(
 	'bunx',
 	[
 		'vitest',
 		'run',
 		'--coverage',
-		// One worker per core of the hosted runner. A shard peaks below 4 of its 16 GB.
-		'--maxWorkers=4',
+		`--maxWorkers=${workers}`,
 		'--reporter=default',
 		'--reporter=blob',
 		`--outputFile.blob=.vitest-reports/${report}`,

@@ -72,7 +72,7 @@ concurrency:
 jobs:
   update-flow:
     name: Update ${{ matrix.scenario }} (${{ github.event_name == 'pull_request' && 'this PR''s updater' || matrix.scenario == 'rollback' && 'target updater' || 'shipped updater' }})
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 60
     strategy:
       fail-fast: false
