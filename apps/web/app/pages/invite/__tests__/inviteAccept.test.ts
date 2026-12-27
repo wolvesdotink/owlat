@@ -13,6 +13,7 @@ import { ref } from 'vue';
 import { installNuxtStubs } from '~/__tests__/a11y';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import UiButton from '@owlat/ui/components/ui/Button.vue';
+import InviteJoined from '~/components/invite/Joined.vue';
 import ShellSessionHold from '~/components/shell/SessionHold.vue';
 
 type SessionUser = { email: string; emailVerified: boolean };
@@ -99,7 +100,7 @@ function mountPage() {
 	return mount(AcceptPage, {
 		global: {
 			plugins: [createTestI18n()],
-			components: { UiButton, ShellSessionHold },
+			components: { UiButton, ShellSessionHold, InviteJoined },
 			stubs: { WorkspaceLogo: true, UiIconBox: true, LazyDesktopTitlebar: true },
 		},
 	});

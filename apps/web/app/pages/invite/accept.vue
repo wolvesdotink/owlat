@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import { acceptInvitation, getSession, sendVerificationEmail } from '~/lib/auth-client';
-import { CheckIcon, CircleWarningIcon, MailIcon, UsersIcon } from '@coolicons/vue';
+import { CircleWarningIcon, MailIcon, UsersIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 import { authErrorCopy, type AuthClientError } from '~/utils/authErrorCopy';
 import { isSessionKnown, isSessionRefusal } from '~/utils/sessionHold';
@@ -416,65 +416,14 @@ function redirectToRegister() {
 				</template>
 
 				<!-- Success State -->
-				<template v-else-if="status === 'success'">
-					<UiIconBox
-						:icon="CheckIcon"
-						size="xl"
-						variant="success"
-						rounded="2xl"
-						class="mx-auto mb-6"
-						aria-hidden="true"
-					/>
-					<h1 class="text-xl font-semibold text-text-primary mb-2">
-						{{ t('invite.accept.successTitle') }}
-					</h1>
-					<p class="text-text-secondary mb-2">
-						{{
-							t('invite.accept.successBody', {
-								organization: organizationName || t('invite.accept.defaultWorkspace'),
-							})
-						}}
-					</p>
-					<I18nT
-						v-if="claimedMailboxAddress"
-						keypath="invite.accept.mailboxReady"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ claimedMailboxAddress }}</code>
-						</template>
-					</I18nT>
-					<I18nT
-						v-else-if="reservedAwaitingAddress"
-						keypath="invite.accept.mailboxReserved"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ reservedAwaitingAddress }}</code>
-						</template>
-					</I18nT>
-					<I18nT
-						v-for="addr in claimedInboxAddresses"
-						:key="addr"
-						keypath="invite.accept.teamInboxAdded"
-						tag="p"
-						scope="global"
-						class="text-text-secondary mb-2"
-					>
-						<template #address>
-							<code class="text-text-primary">{{ addr }}</code>
-						</template>
-					</I18nT>
-					<p v-if="!hasClaims" class="text-text-tertiary text-sm mb-6">
-						{{ t('invite.accept.redirecting') }}
-					</p>
-					<div v-else class="mb-6" />
-					<UiButton full-width to="/welcome">{{ t('invite.accept.getStarted') }}</UiButton>
-				</template>
+				<InviteJoined
+					v-else-if="status === 'success'"
+					:organization-name="organizationName"
+					:claimed-mailbox-address="claimedMailboxAddress"
+					:reserved-awaiting-address="reservedAwaitingAddress"
+					:claimed-inbox-addresses="claimedInboxAddresses"
+					:has-claims="hasClaims"
+				/>
 
 				<!-- Error State -->
 				<template v-else-if="status === 'error'">
