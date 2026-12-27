@@ -11,6 +11,7 @@ import {
 	loadMiddleware,
 	resetSession,
 	route,
+	session,
 	signIn,
 	type Redirect,
 } from '~/__tests__/middlewareHarness';
@@ -82,5 +83,15 @@ describe('platform-admin middleware', () => {
 			redirect: '/auth/login',
 			options: undefined,
 		});
+	});
+
+	it('does not probe Convex on a navigation held for the session', async () => {
+		session.error.value = { status: 502 };
+		const { middleware, convex } = await load();
+		const held = route('/dashboard/admin/instance');
+
+		await expect(middleware(held, held)).resolves.toBeUndefined();
+		expect(held.meta.awaitingSession).toBe(true);
+		expect(convex?.query).not.toHaveBeenCalled();
 	});
 });

@@ -2,6 +2,7 @@ import { api } from '@owlat/api';
 import { whenConvexAuthSettled } from '~/lib/convexAuthReady';
 import { TRANSIENT_RETRY_LIMIT, transientRetryDelay } from '~/lib/queryRetry';
 import { readWelcomedCache, writeWelcomedCache } from '~/lib/welcomedCache';
+import { isSessionKnown } from '~/utils/sessionHold';
 import { isWelcomeTriggerPath, shouldRouteToWelcome } from '~/utils/welcomeFlow';
 
 /**
@@ -54,8 +55,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
 	const resolved = useState('first-login-resolved', () => false);
 	if (resolved.value) return;
 
-	const { isAuthenticated, user, waitUntilReady } = useAuth();
-	await waitUntilReady();
+	const { isAuthenticated, user } = useAuth();
+	// Every trigger path is behind the `auth` guard, which runs later and honours
+	// the hold, so an unanswered session is waited for once, not twice.
+	if (!(await isSessionKnown(to))) return;
 	if (!isAuthenticated.value || !user.value?.id) return;
 	const userId = user.value.id;
 

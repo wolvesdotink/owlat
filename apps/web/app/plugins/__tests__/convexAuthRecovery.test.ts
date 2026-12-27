@@ -90,12 +90,12 @@ async function settle() {
 	for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(0);
 }
 
-async function bootPlugin() {
+async function bootPlugin(meta: { awaitingSession?: boolean } = {}) {
 	vi.stubGlobal('useRuntimeConfig', () => ({
 		public: { convexUrl: 'https://owlat.convex.cloud' },
 	}));
 	vi.stubGlobal('isPublicRoute', () => false);
-	vi.stubGlobal('useRouter', () => ({ currentRoute: { value: { path: '/dashboard' } } }));
+	vi.stubGlobal('useRouter', () => ({ currentRoute: { value: { path: '/dashboard', meta } } }));
 	vi.stubGlobal('navigateTo', navigateTo);
 	vi.stubGlobal('fetch', fetchMock);
 	vi.spyOn(window, 'addEventListener').mockImplementation(((
@@ -222,6 +222,17 @@ describe('convex plugin: re-installs auth after a failure while the session is v
 		await settle();
 		expect(convex.installs).toBe(7);
 		expect(toast.remove).toHaveBeenCalledWith('toast-1');
+	});
+
+	it('leaves the notice to the hold screen while the route waits for the session', async () => {
+		fetchMock.mockImplementation(async () => status(503));
+		await bootPlugin({ awaitingSession: true });
+
+		await vi.advanceTimersByTimeAsync(10 * 60_000);
+		await settle();
+
+		expect(convex.installs).toBe(6);
+		expect(toast.show).not.toHaveBeenCalled();
 	});
 
 	it('retries a session check that rejected on the network instead of signing out', async () => {

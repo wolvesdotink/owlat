@@ -50,13 +50,17 @@ const workspaces = ref([
 const activeId = ref<string | null>('w1');
 const inboundStats = ref<{ draftReady?: number } | undefined>(undefined);
 const mentionCount = ref<number | undefined>(undefined);
+const isSignedIn = ref(true);
+const queryArgs: Array<() => unknown> = [];
 
 beforeAll(() => {
 	vi.stubGlobal('useDesktopWorkspaces', () => ({ workspaces, activeId }));
 	vi.stubGlobal('useFeatureFlag', () => ({ isEnabled: () => true }));
-	vi.stubGlobal('useConvexQuery', (query: unknown) => ({
-		data: query === api.inbox.queries.getInboundStats ? inboundStats : mentionCount,
-	}));
+	vi.stubGlobal('useKnownSignedIn', () => isSignedIn);
+	vi.stubGlobal('useConvexQuery', (query: unknown, args: () => unknown) => {
+		queryArgs.push(args);
+		return { data: query === api.inbox.queries.getInboundStats ? inboundStats : mentionCount };
+	});
 });
 
 /** Stand-in for a badge consumer: render the active badge. */
@@ -118,5 +122,15 @@ describe('useWorkspaceBadges', () => {
 		await nextTick();
 		expect(badgeForRef.fn?.('w2')).toBe(6);
 		expect(badgeForRef.fn?.('w1')).toBe(1);
+	});
+
+	it('asks for no counts until the session is confirmed', () => {
+		queryArgs.length = 0;
+		isSignedIn.value = false;
+		mount(Probe);
+		expect(queryArgs.map((args) => args())).toEqual(['skip', 'skip']);
+
+		isSignedIn.value = true;
+		expect(queryArgs.map((args) => args())).toEqual([{}, {}]);
 	});
 });
