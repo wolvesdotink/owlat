@@ -20473,6 +20473,7 @@
 		},
 		"useEmailEditorBridge": {
 			"getUploadUrlOperation": "Upload-URL abrufen",
+			"publishedNotSaved": "Diese E-Mail ist veröffentlicht, deshalb wurde deine Änderung nicht gespeichert. Ziehe sie zurück, ändere sie und veröffentliche sie dann erneut.",
 			"saveBlockOperation": "Block speichern",
 			"saveMediaAssetOperation": "Medien-Asset speichern",
 			"stalePublish": "Diese E-Mail wurde an anderer Stelle geändert, nachdem du sie geöffnet hast, und wurde deshalb nicht veröffentlicht. Prüfe die aktuelle Version und veröffentliche sie dann erneut.",

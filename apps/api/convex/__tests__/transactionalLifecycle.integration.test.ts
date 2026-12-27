@@ -1,4 +1,5 @@
 import { convexTest } from 'convex-test';
+import { ConvexError } from 'convex/values';
 import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
@@ -835,5 +836,24 @@ describe('Transactional email — assertEditableForPublishableChange guard', () 
 		expect(() =>
 			assertEditableForPublishableChange(published, 'Transactional email', true)
 		).not.toThrow();
+	});
+
+	it('tells the author to unpublish, with copy the editor can translate', () => {
+		const published = { ...baseEmail, status: 'published' } as Doc<'transactionalEmails'>;
+		let refusal: unknown;
+		try {
+			assertEditableForPublishableChange(published, 'Transactional email');
+		} catch (error) {
+			refusal = error;
+		}
+		expect(refusal).toBeInstanceOf(ConvexError);
+		expect((refusal as { data: unknown }).data).toEqual({
+			category: 'invalid_state',
+			message: 'Transactional email is published. Unpublish it before you change it.',
+			data: {
+				action: 'unpublish',
+				messageKey: 'shared.useEmailEditorBridge.publishedNotSaved',
+			},
+		});
 	});
 });

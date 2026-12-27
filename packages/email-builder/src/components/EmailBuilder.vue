@@ -304,9 +304,10 @@ const shownPreviewHtml = computed(() => showHostImages(previewHtml.value, handle
 			/>
 		</div>
 
-		<!-- Unified toolbar (format bar + settings popover combined) -->
+		<!-- Unified toolbar (format bar + settings popover combined). It belongs to
+		     the canvas: the selection outlives a preview, the block it points at does not. -->
 		<UnifiedToolbar
-			v-if="activeBlock && activeBlockElement && activeBlockSchema"
+			v-if="previewMode === 'edit' && activeBlock && activeBlockElement && activeBlockSchema"
 			:block="activeBlock"
 			:anchor-element="activeBlockElement"
 			:schema="activeBlockSchema"

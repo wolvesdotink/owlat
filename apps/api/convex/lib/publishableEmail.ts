@@ -44,8 +44,8 @@ export type PublishableEmailRow = Doc<'emailTemplates'> | Doc<'transactionalEmai
  * publishable content on either table. `noun` names the row at the start of the
  * message ('Template', 'Transactional email').
  *
- * The editor surfaces an "Unpublish to edit?" gate on this error;
- * `data.action = 'unpublish'` is what it keys on.
+ * The editors show this refusal to the author, so it says what to do and never
+ * names the flag, which only code can pass.
  */
 export function assertEditableForPublishableChange(
 	row: { status: string },
@@ -53,8 +53,9 @@ export function assertEditableForPublishableChange(
 	force?: boolean
 ): void {
 	if (row.status === 'published' && !force) {
-		throwInvalidState(`${noun} is published. Pass forceWhilePublished: true or unpublish first.`, {
+		throwInvalidState(`${noun} is published. Unpublish it before you change it.`, {
 			action: 'unpublish',
+			messageKey: 'shared.useEmailEditorBridge.publishedNotSaved',
 		});
 	}
 }

@@ -361,7 +361,9 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 	const { showShortcutsDialog } = useBuilderShortcuts({
 		isInlineEditing: inlineEdit.isInlineEditing,
 		isLinkDialogOpen: inlineEdit.showLinkDialog,
-		activeBlock,
+		// The selection is kept while a preview covers the canvas, and Delete must
+		// not remove a block nobody can see.
+		activeBlock: computed(() => (preview.previewMode.value === 'edit' ? activeBlock.value : null)),
 		exitInlineEdit,
 		undo,
 		redo,
@@ -407,6 +409,23 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		language: computed(() => props.language),
 		assetBaseUrl: computed(() => props.config?.assetBaseUrl),
 	});
+
+	/**
+	 * Show the preview, or the canvas again. The preview takes the canvas away,
+	 * and an open inline editor with it, so its text is saved first. The preview
+	 * waits for that change to settle: opened in the same tick it would render
+	 * twice, and the second render would hide what the edit changed.
+	 */
+	function togglePreviewMode() {
+		if (preview.previewMode.value !== 'edit' || !inlineEditBlockId.value) {
+			preview.togglePreviewMode();
+			return;
+		}
+		exitInlineEdit();
+		void nextTick(() => {
+			if (preview.previewMode.value === 'edit') preview.togglePreviewMode();
+		});
+	}
 
 	// Sidebar, insert points, placeholder, inline editor and paste insertions
 	const insertCommands = useBuilderInsertCommands({
@@ -457,6 +476,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		clearSelection,
 		showShortcutsDialog,
 		...preview,
+		togglePreviewMode,
 		...insertCommands,
 	};
 }

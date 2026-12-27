@@ -2007,9 +2007,9 @@ noun, force?: boolean)`, shared with the transactional table — throws when
 publishable content (`update`, `setDefaultLanguage`,
 `removeTranslation`, both paths of `updateTranslation`,
 `addTranslation`, `changeType`). Each gains a `forceWhilePublished?:
-boolean` arg routed through the guard. The editor UX surfaces an
-"Unpublish to edit?" gate when a user tries to modify a published
-template; the public HTTP API (`emailTemplatesOrganization.ts`) doesn't
+boolean` arg routed through the guard. The editor never passes it: a
+save on a published template is refused, and the author is told to
+unpublish first; the public HTTP API (`emailTemplatesOrganization.ts`) doesn't
 expose publish/unpublish so its mutations refuse on published without
 the knob.
 
@@ -5977,8 +5977,8 @@ aggregate (collides with the Postbox `outbound.state` aggregate-derivation).
   content (`subject`, `previewText`, `content`, `htmlContent`, `slug`,
   `type`, `defaultLanguage`, all translation-related fields), forcing
   callers to either pass `forceWhilePublished: true` or call
-  `unpublish` first. The editor UX surfaces an "Unpublish to edit?"
-  gate; the public HTTP API doesn't expose publish/unpublish so its
+  `unpublish` first. The editor never passes it and tells the author to
+  unpublish; the public HTTP API doesn't expose publish/unpublish so its
   mutations refuse on published without the knob. Neither lifecycle
   owns the i18n CRUD writes themselves — those stay in
   `emailTemplates/i18n.ts` and `transactional/translations.ts`, just

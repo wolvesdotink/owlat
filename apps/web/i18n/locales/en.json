@@ -20473,6 +20473,7 @@
 		},
 		"useEmailEditorBridge": {
 			"getUploadUrlOperation": "Get upload URL",
+			"publishedNotSaved": "This email is published, so your change was not saved. Unpublish it, make the change, then publish it again.",
 			"saveBlockOperation": "Save block",
 			"saveMediaAssetOperation": "Save media asset",
 			"stalePublish": "This email was changed somewhere else after you opened it, so it was not published. Check the latest version, then publish again.",
