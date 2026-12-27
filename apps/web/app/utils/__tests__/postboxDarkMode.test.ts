@@ -514,6 +514,10 @@ describe('buildBaseStyle', () => {
 		expect(style).toContain(`background:${POSTBOX_DARK_PALETTE.background}`);
 		expect(style).toContain(`color:${POSTBOX_DARK_PALETTE.text}`);
 		expect(style).toContain(`a{color:${POSTBOX_DARK_PALETTE.link}`);
+		// The bar a sender gives a quote was picked for a light page.
+		expect(style).toContain(
+			`blockquote{border-color:${POSTBOX_DARK_PALETTE.mutedBorder}!important;}`
+		);
 	});
 
 	it('simple mail gets a left-aligned reading measure on a transparent canvas', () => {
@@ -528,7 +532,7 @@ describe('buildBaseStyle', () => {
 		}
 	});
 
-	it('simple mail wraps <pre> (the sanitizer strips the inline white-space of a text body)', () => {
+	it('simple mail wraps <pre>, also where the sender did not ask for it', () => {
 		for (const scheme of ['light', 'dark'] as const) {
 			expect(buildBaseStyle(scheme, 'simple')).toContain('pre{white-space:pre-wrap;}');
 		}
