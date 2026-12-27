@@ -88,18 +88,19 @@ const shadow = buildSeedShadowEnvelope(realSend, {
 });
 
 describe('buildSeedShadowEnvelope — identical transport', () => {
-	it('fills the custom properties of the email without the values of the subscriber', () => {
-		const copy = buildSeedShadowEnvelope(
-			{
-				...realSend,
-				contactInfo: {
-					...realSend.contactInfo,
-					properties: [{ key: 'company', value: 'Example GmbH' }],
-				},
-			},
-			{ address: SEED_ADDRESS, probeId: PROBE_ID, probeRef: PROBE_REF }
-		);
-		expect(copy.contactInfo.properties).toEqual([{ key: 'company', value: 'Seed' }]);
+	it('fills every custom property of the email, whichever the subscriber has', () => {
+		const template = { subject: '{{plan}}', htmlContent: '<p>{{firstName}} {{company}}</p>' };
+		const withOne = { ...realSend.contactInfo, properties: [{ key: 'plan', value: 'Gold' }] };
+		for (const contactInfo of [realSend.contactInfo, withOne]) {
+			const copy = buildSeedShadowEnvelope(
+				{ ...realSend, template, contactInfo },
+				{ address: SEED_ADDRESS, probeId: PROBE_ID, probeRef: PROBE_REF }
+			);
+			expect(copy.contactInfo.properties).toEqual([
+				{ key: 'plan', value: 'Seed' },
+				{ key: 'company', value: 'Seed' },
+			]);
+		}
 	});
 
 	it('keeps the same kind, so it goes through the same worker and composer', () => {

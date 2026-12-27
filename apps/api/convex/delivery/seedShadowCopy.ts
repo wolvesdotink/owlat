@@ -60,6 +60,7 @@
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { enqueueUntrackedProbe } from './governedEnqueue';
+import { customVariableNames } from './sendComposition/personalization';
 import type { WorkerEnvelopeInput } from './workerEnvelope';
 import { loadSeedAccounts } from '../analytics/seedAccounts';
 import { SEED_PROBE_RETENTION_MS } from '../schema/seedPlacement';
@@ -90,6 +91,7 @@ export function buildSeedShadowEnvelope(
 	base: CampaignEnvelopeInput,
 	seed: { address: string; probeId: string; probeRef: Id<'seedPlacementProbes'> }
 ): CampaignEnvelopeInput {
+	const propertyKeys = customVariableNames(base.template);
 	// Explicitly rebuilt (not spread-and-delete) so a future field added to the
 	// campaign envelope has to be considered here rather than silently leaking
 	// a subscriber-scoped value into an operator mailbox.
@@ -102,13 +104,10 @@ export function buildSeedShadowEnvelope(
 			email: seed.address,
 			firstName: SEED_PLACEHOLDER_FIRST_NAME,
 			lastName: SEED_PLACEHOLDER_LAST_NAME,
-			...(base.contactInfo.properties
-				? {
-						properties: base.contactInfo.properties.map(({ key }) => ({
-							key,
-							value: SEED_PLACEHOLDER_PROPERTY,
-						})),
-					}
+			// Named by the template, not by the subscriber: which properties one
+			// recipient has a value for must show in no other mailbox.
+			...(propertyKeys.length > 0
+				? { properties: propertyKeys.map((key) => ({ key, value: SEED_PLACEHOLDER_PROPERTY })) }
 				: {}),
 		},
 		seedProbeId: seed.probeId,

@@ -74,6 +74,28 @@ describe('composeForSend — campaign', () => {
 		});
 	});
 
+	it('keeps every built-in name when the contact info leaves it out', () => {
+		const { subject, html } = composeForSend({
+			kind: 'campaign',
+			template: {
+				subject: '[{{lastName}}] {{contactId}}',
+				htmlContent: '<a href="{{unsubscribe_link}}">out</a>',
+			},
+			contactInfo: {
+				contactId: CONTACT_ID,
+				email: 'jane@example.com',
+				properties: [
+					{ key: 'lastName', value: 'Mallory' },
+					{ key: 'contactId', value: 'C-17' },
+					{ key: 'unsubscribe_link', value: 'https://evil.example' },
+				],
+			},
+			unsubscribeUrl: 'https://site.example/unsubscribe?token=u',
+		});
+		expect(subject).toBe('[] C-17');
+		expect(html).toContain('href="https://site.example/unsubscribe?token=u"');
+	});
+
 	it('fills custom properties escaped for each part, and never over a built-in name', () => {
 		const { subject, html, text } = composeForSend({
 			kind: 'campaign',
