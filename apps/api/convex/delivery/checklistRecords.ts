@@ -7,6 +7,7 @@ import { getOptional } from '../lib/env';
 import { returnPathProviderFor } from '../domains/returnPathProviders';
 import { OWN_SENDING_DOMAIN_PROVIDER_KIND } from '../domains/providers';
 import { DEFAULT_SPF_QUALIFIER, isSpfQualifier, RETURN_PATH_MX_PRIORITY } from '../domains/spf';
+import { trackingDomainForSendingDomain } from '../domains/trackingDomainVerdict';
 import { checklistTraits } from './checklistTraits';
 
 export type ChecklistDnsRecord = {
@@ -173,9 +174,7 @@ export function domainSetupValuesForItem(
 			break;
 		}
 		case 'domain.tracking': {
-			const tracking = trackingDomains.find(
-				(row) => row.domain === domain.domain || row.domain.endsWith(`.${domain.domain}`)
-			);
+			const tracking = trackingDomainForSendingDomain(trackingDomains, domain.domain);
 			if (tracking) {
 				records = [
 					{

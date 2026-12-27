@@ -5,6 +5,7 @@ import { DELIVERABILITY_CHECKLIST } from '@owlat/shared/deliverabilityChecklistC
 import { internal } from '../_generated/api';
 import { internalAction, type ActionCtx } from '../_generated/server';
 import { authedAction } from '../lib/authedFunctions';
+import { trackingDomainForSendingDomain } from '../domains/trackingDomainVerdict';
 import { DNS_RETRY_DELAYS_MS, deliverabilityCheckIdValidator } from './checklistEvidence';
 import { observeDeploymentCheck } from './checklistDeploymentValidators';
 import { observeDomainCheck } from './checklistDomainValidators';
@@ -40,6 +41,31 @@ const UNCONFIRMED_OBSERVATION: ChecklistObservation = {
 	diagnostic:
 		'The live check is temporarily unconfirmed, so its status is warning while Owlat retries.',
 };
+
+async function loadContext(
+	ctx: ActionCtx,
+	request: ChecklistVerificationRequest
+): Promise<ChecklistVerificationContext> {
+	return await ctx.runQuery(internal.delivery.checklist.getVerificationContext, {
+		organizationId: request.organizationId,
+		itemId: request.itemId,
+		...(request.domainId ? { domainId: request.domainId } : {}),
+	});
+}
+
+/** Check the tracking domain this item reports on; false when there is none. */
+async function runTrackingDomainCheck(
+	ctx: ActionCtx,
+	context: ChecklistVerificationContext
+): Promise<boolean> {
+	const row =
+		context.domain && trackingDomainForSendingDomain(context.tracking, context.domain.domain);
+	if (!row) return false;
+	await ctx.runAction(internal.domains.trackingDomainCheck.checkTrackingDomain, {
+		trackingDomainId: row._id,
+	});
+	return true;
+}
 
 async function executeVerification(
 	ctx: ActionCtx,
@@ -86,14 +112,12 @@ async function executeVerification(
 					: []),
 			]);
 		}
-		const context: ChecklistVerificationContext = await ctx.runQuery(
-			internal.delivery.checklist.getVerificationContext,
-			{
-				organizationId: request.organizationId,
-				itemId: request.itemId,
-				...(request.domainId ? { domainId: request.domainId } : {}),
-			}
-		);
+		let context = await loadContext(ctx, request);
+		// The daily re-verification sweep checks tracking domains itself.
+		if (request.source !== 'sweep' && traits.contextDependencies.includes('tracking_check')) {
+			const isChecked = await runTrackingDomainCheck(ctx, context);
+			if (isChecked) context = await loadContext(ctx, request);
+		}
 		const definition = DELIVERABILITY_CHECKLIST.find((item) => item.id === request.itemId);
 		if (!definition) throw new Error('Unknown deliverability checklist item');
 		const isFinalDnsRetry = isFinalDnsPropagationAttempt(

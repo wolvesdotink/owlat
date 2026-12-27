@@ -9,6 +9,7 @@ import {
 	planTrackingDomainCheck,
 	selectTrackingDomainForSender,
 	trackingDomainCheckOutcome,
+	trackingDomainForSendingDomain,
 } from '../trackingDomainVerdict';
 import { REGRESSION_CONFIRM_DELAY_MS } from '../lifecycleVerdict';
 
@@ -151,5 +152,35 @@ describe('selectTrackingDomainForSender', () => {
 				'a@example.com'
 			)
 		).toBe('track.example.com');
+	});
+});
+
+describe('trackingDomainForSendingDomain', () => {
+	const row = (domain: string, isVerified: boolean, createdAt: number) => ({
+		domain,
+		isVerified,
+		createdAt,
+	});
+
+	it('reports the tracking domain the mail of that sending domain uses', () => {
+		const rows = [
+			row('old.example.com', false, AT),
+			row('links.example.com', true, AT + 1),
+			row('track.example.com', true, AT + 2),
+		];
+		const reported = trackingDomainForSendingDomain(rows, 'mail.example.com');
+		expect(reported?.domain).toBe('links.example.com');
+		expect(selectTrackingDomainForSender(rows, 'news@mail.example.com')).toBe(reported?.domain);
+	});
+
+	it('reports the oldest one being set up while none is verified', () => {
+		const rows = [row('b.example.com', false, AT + 1), row('a.example.com', false, AT)];
+		expect(trackingDomainForSendingDomain(rows, 'example.com')?.domain).toBe('a.example.com');
+	});
+
+	it('reports none for an unrelated domain', () => {
+		expect(
+			trackingDomainForSendingDomain([row('links.example.com', true, AT)], 'other.example')
+		).toBeNull();
 	});
 });

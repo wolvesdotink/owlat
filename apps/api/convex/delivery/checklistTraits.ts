@@ -6,6 +6,8 @@ type ChecklistProviderGuidance = 'vps_reverse_dns' | 'vps_port_25' | 'vps_ipv6' 
  * `outbound_identity` marks a check that reads the MTA's per-IP identity
  * verdicts (PTR, FCrDNS, source address, IPv6 SPF). It rides on `warming`, the
  * payload those verdicts arrive in, and asks the MTA to re-observe them first.
+ * `tracking_check` likewise rides on `tracking`: the item reports the verdict a
+ * tracking domain check stored, and asks for a new check first.
  */
 type ChecklistContextDependency =
 	| 'warming'
@@ -13,6 +15,7 @@ type ChecklistContextDependency =
 	| 'mta_health'
 	| 'relay'
 	| 'tracking'
+	| 'tracking_check'
 	| 'postmaster';
 
 type ChecklistItemTraits = {
@@ -86,7 +89,7 @@ export const CHECKLIST_ITEM_TRAITS = {
 	'domain.mta_sts': domain('dns', false, true),
 	'domain.tls_rpt': domain('dns', true, true),
 	'domain.tlsa': domain('dns', true, true),
-	'domain.tracking': domain('dns', false, true, ['tracking']),
+	'domain.tracking': domain('dns', false, true, ['tracking', 'tracking_check']),
 	'domain.unsubscribe': domain(),
 	'domain.postmaster': domain(null, false, false, ['postmaster']),
 	'domain.spam_rate': domain(null, false, false, ['postmaster']),

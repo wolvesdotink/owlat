@@ -121,6 +121,8 @@ export function planTrackingDomainCheck(
 	};
 }
 
+type TrackingDomainChoice = Pick<Doc<'trackingDomains'>, 'domain' | 'isVerified' | 'createdAt'>;
+
 /**
  * The tracking domain a send from `fromAddress` rewrites its links to, or
  * `null` for the deployment's default tracking base URL (the Convex site URL).
@@ -132,16 +134,38 @@ export function planTrackingDomainCheck(
  * the choice does not move when a second one is added.
  */
 export function selectTrackingDomainForSender(
-	rows: readonly Pick<Doc<'trackingDomains'>, 'domain' | 'isVerified' | 'createdAt'>[],
+	rows: readonly TrackingDomainChoice[],
 	fromAddress: string
 ): string | null {
 	const fromDomain = senderDomain(fromAddress);
-	const fromOrg = fromDomain === null ? null : organizationalDomain(fromDomain);
-	if (fromOrg === null) return null;
-	const candidates = rows
-		.filter((row) => row.isVerified && organizationalDomain(row.domain) === fromOrg)
+	if (fromDomain === null) return null;
+	return trackingDomainsFor(rows, fromDomain).find((row) => row.isVerified)?.domain ?? null;
+}
+
+/**
+ * The tracking domain the Deliverability Center reports for a sending domain:
+ * the one its mail uses, or, while none is verified, the oldest one that would
+ * qualify, which is the one still being set up. `null` when mail from this
+ * domain would use the default tracking base URL whatever is verified.
+ */
+export function trackingDomainForSendingDomain<Row extends TrackingDomainChoice>(
+	rows: readonly Row[],
+	sendingDomain: string
+): Row | null {
+	const candidates = trackingDomainsFor(rows, sendingDomain);
+	return candidates.find((row) => row.isVerified) ?? candidates[0] ?? null;
+}
+
+/** The tracking domains under `domain`'s organisational domain, oldest first. */
+function trackingDomainsFor<Row extends TrackingDomainChoice>(
+	rows: readonly Row[],
+	domain: string
+): Row[] {
+	const org = organizationalDomain(domain);
+	if (org === null) return [];
+	return rows
+		.filter((row) => organizationalDomain(row.domain) === org)
 		.sort((a, b) => a.createdAt - b.createdAt || a.domain.localeCompare(b.domain));
-	return candidates[0]?.domain ?? null;
 }
 
 /** The domain of a From value: a bare address or `Name <address>`. */

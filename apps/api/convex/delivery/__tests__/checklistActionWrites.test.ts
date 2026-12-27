@@ -250,6 +250,63 @@ describe('checklist verification writes', () => {
 	});
 });
 
+describe('the tracking domain check', () => {
+	const TRACKING_CHECK = 'domains/trackingDomainCheck:checkTrackingDomain';
+
+	/** A failed tracking domain whose next live check passes. */
+	async function seedRepairedTrackingDomain(t: TestConvex<typeof schema>) {
+		const { domainId, trackingDomainId } = await t.run(async (ctx) => ({
+			domainId: await ctx.db.insert(
+				'domains',
+				createTestDomain({ domain: 'mail.brand.example', status: 'verified' })
+			),
+			trackingDomainId: await ctx.db.insert('trackingDomains', {
+				domain: 'links.mail.brand.example',
+				cnameTarget: 'rest.owlat.example',
+				isVerified: false,
+				lastCheck: { at: NOW - 86_400_000, outcome: 'https_unreachable' },
+				createdAt: NOW - 86_400_000,
+			}),
+		}));
+		const check = vi.fn(async (args: Record<string, unknown>) => {
+			await t.mutation(internal.domains.trackingDomains.recordTrackingDomainCheck, {
+				trackingDomainId,
+				domain: 'links.mail.brand.example',
+				outcome: 'verified',
+			});
+			return args;
+		});
+		const { 'delivery/checklist:getVerificationContext': _real, ...session } = adminStubs;
+		return {
+			domainId,
+			trackingDomainId,
+			check,
+			ctx: bridgeCtx(t, { ...session, [TRACKING_CHECK]: check }),
+		};
+	}
+
+	it('runs when an admin asks for a check, and the item reports its fresh verdict', async () => {
+		const t = convexTest(schema, modules);
+		const { ctx, check, domainId, trackingDomainId } = await seedRepairedTrackingDomain(t);
+
+		const result = await handlerOf(verifyNow)(ctx, { itemId: 'domain.tracking', domainId });
+
+		expect(check).toHaveBeenCalledExactlyOnceWith({ trackingDomainId });
+		expect(result).toMatchObject({ accepted: true, status: 'pass' });
+	});
+
+	it('is left to its own daily re-check by the sweep', async () => {
+		const t = convexTest(schema, modules);
+		const { ctx, check, domainId } = await seedRepairedTrackingDomain(t);
+
+		await handlerOf(sweep)(ctx, { organizationId: ORG, itemId: 'domain.tracking', domainId });
+
+		expect(check).not.toHaveBeenCalled();
+		const [evidence] = await evidenceRows(t);
+		expect(evidence?.observedValues).toContain('last-check=https_unreachable');
+	});
+});
+
 describe('the scheduled sweep without a session', () => {
 	// The daily sweep runs from a cron, where no member is signed in: every
 	// read on its path must work without one. Nothing here stubs an auth check.

@@ -3,10 +3,12 @@
  * check stored (`domains/trackingDomainVerdict.ts`: CNAME plus an HTTPS probe,
  * re-checked daily) and never re-derives it. A second, CNAME-only judgement
  * here would call a domain with a missing certificate verified while the
- * tracking domain surface, and the send path, refuse it.
+ * tracking domain surface, and the send path, refuse it. A check an admin asks
+ * for runs that same check first (`checklistVerification.ts`), so the verdict
+ * read here is fresh.
  */
 
-import type { Doc } from '../_generated/dataModel';
+import { trackingDomainForSendingDomain } from '../domains/trackingDomainVerdict';
 import type { TrackingDomainCheckOutcome } from '../lib/literalValidators';
 import {
 	checklistObservation,
@@ -24,21 +26,12 @@ const FAILED_CHECK: Record<Exclude<TrackingDomainCheckOutcome, 'verified'>, stri
 	inconclusive: 'The last tracking domain check could not reach a verdict.',
 };
 
-function trackingRowFor(
-	context: ChecklistVerificationContext,
-	domain: string
-): Doc<'trackingDomains'> | undefined {
-	return context.tracking.find(
-		(candidate) => candidate.domain === domain || candidate.domain.endsWith(`.${domain}`)
-	);
-}
-
 export function observeTrackingDomain(
 	context: ChecklistVerificationContext,
 	providerValues: string[],
 	isFinalDnsRetry: boolean
 ): ChecklistObservation {
-	const row = trackingRowFor(context, context.domain!.domain);
+	const row = trackingDomainForSendingDomain(context.tracking, context.domain!.domain);
 	if (!row) {
 		return checklistObservation(
 			'tracking-domain.state',

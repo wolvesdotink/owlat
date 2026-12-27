@@ -50,6 +50,16 @@ describe('Deliverability Center setup values', () => {
 		expect(domainSetupValuesForItem('domain.bounce_mx', domain('ses'), [], null)).toEqual([]);
 	});
 
+	it('shows the CNAME of the tracking domain a sending subdomain shares with its parent', () => {
+		const domain = { domain: 'mail.example.test', dnsRecords: {} } as unknown as Doc<'domains'>;
+		const tracking = [
+			{ domain: 'links.example.test', cnameTarget: 'rest.owlat.example', createdAt: 1 },
+		] as unknown as Doc<'trackingDomains'>[];
+		expect(domainSetupValuesForItem('domain.tracking', domain, tracking, null)).toMatchObject([
+			{ recordType: 'CNAME', name: 'links.example.test', value: 'rest.owlat.example' },
+		]);
+	});
+
 	it('emits one additive SPF fragment for every IPv6 policy host', () => {
 		const warming = {
 			ips: [
