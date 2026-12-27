@@ -6,20 +6,22 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import schema from '../../schema';
 import { api } from '../../_generated/api';
-import type { OrganizationRole, Permission } from '../../lib/sessionOrganization';
+import type * as SessionOrganization from '../../lib/sessionOrganization';
 import { modules } from './helpers/convexModules';
 
-const session = vi.hoisted(() => ({ role: 'editor' as OrganizationRole }));
+const session = vi.hoisted(() => ({ role: 'editor' as SessionOrganization.OrganizationRole }));
 vi.mock('../../lib/sessionOrganization', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('../../lib/sessionOrganization')>();
+	const actual = await importOriginal<typeof SessionOrganization>();
 	const context = () => ({ userId: 'user-1', role: session.role, activeOrganizationId: 'org-1' });
 	return {
 		...actual,
 		requireOrgMember: vi.fn(async () => context()),
-		requireOrgPermission: vi.fn(async (_ctx: unknown, permission: Permission) => {
-			if (!actual.hasPermission(session.role, permission)) throw new Error('not permitted');
-			return context();
-		}),
+		requireOrgPermission: vi.fn(
+			async (_ctx: unknown, permission: SessionOrganization.Permission) => {
+				if (!actual.hasPermission(session.role, permission)) throw new Error('not permitted');
+				return context();
+			}
+		),
 	};
 });
 
