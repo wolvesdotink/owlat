@@ -25,6 +25,7 @@ const secrets = {
 interface Fake {
 	ops: StackOps;
 	calls: string[];
+	services: string[];
 	stageEnv: Record<string, string>;
 	deploymentEnv: Record<string, string>;
 }
@@ -36,6 +37,7 @@ function fakeOps(
 	const fake: Fake = {
 		ops: undefined as unknown as StackOps,
 		calls,
+		services: [],
 		stageEnv: {},
 		deploymentEnv: {},
 	};
@@ -49,7 +51,10 @@ function fakeOps(
 		log: () => {},
 		runningServices: async () => new Set(overrides.running ?? []),
 		portInUse: async (port) => (overrides.busy ?? []).includes(port),
-		composeUp: record('composeUp', undefined),
+		composeUp: async (services) => {
+			calls.push('composeUp');
+			fake.services = [...services];
+		},
 		adminKey: record('adminKey', 'convex-self-hosted|key'),
 		syncStage: () => {
 			calls.push('syncStage');
@@ -95,6 +100,31 @@ describe('runUp', () => {
 		await runUp(config, secrets, { seed: false, web: true }, fake.ops);
 		expect(fake.calls).not.toContain('seed');
 		expect(fake.calls.at(-1)).toBe('runForeground');
+	});
+
+	it('starts Convex and Redis for a normal stack', async () => {
+		const fake = fakeOps();
+		await runUp(config, secrets, { seed: true, web: true }, fake.ops);
+		expect(fake.services).toEqual(['convex', 'redis']);
+	});
+
+	it('stops after the first push with --backend-only: no Redis, seed, Nuxt or watcher', async () => {
+		// Busy web and Redis ports are no conflict, because nothing binds them.
+		const fake = fakeOps({ busy: [23000, 26379] });
+		await expect(
+			runUp(config, secrets, { seed: true, web: true, backendOnly: true }, fake.ops)
+		).resolves.toBe(0);
+		expect(fake.services).toEqual(['convex']);
+		expect(fake.calls).toEqual([
+			'composeUp',
+			'adminKey',
+			'syncStage',
+			'writeStageEnv',
+			'setDeploymentEnv',
+			'pushOnce',
+		]);
+		// The suite's app, started later on the web port, has to be trusted.
+		expect(fake.deploymentEnv['SITE_URL']).toBe('http://localhost:23000');
 	});
 
 	it('starts nothing after a failed push', async () => {

@@ -5,12 +5,12 @@
  */
 
 export const DEV_STACK_USAGE =
-	'Usage: bun run dev:stack [up [--no-seed] [--no-web] | down [--volumes] | status | ports | logs [convex|redis] [--follow] | codegen | prune [--yes]]';
+	'Usage: bun run dev:stack [up [--no-seed] [--no-web] [--backend-only] | down [--volumes] | status | ports | logs [convex|redis] [--follow] | codegen | prune [--yes]]';
 
 const SERVICES: ReadonlySet<string> = new Set(['convex', 'redis']);
 
 const KNOWN_FLAGS: Readonly<Record<string, readonly string[]>> = {
-	up: ['--no-seed', '--no-web'],
+	up: ['--no-seed', '--no-web', '--backend-only'],
 	down: ['--volumes'],
 	status: [],
 	ports: [],

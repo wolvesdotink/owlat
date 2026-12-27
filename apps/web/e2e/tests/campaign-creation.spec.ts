@@ -20,15 +20,14 @@ test.describe('Campaign Creation Wizard', () => {
 	/**
 	 * Warm the functions this page reads before the test loads it.
 	 *
-	 * This is the first spec to open the wizard, a minute after the workflow
-	 * pushed a fresh build of the functions to a 2-vCPU test deployment. The
-	 * page opens about ten query subscriptions at once, each paying a cold start
-	 * on that box, and they queue past Convex's 1 s query limit: the trace shows
+	 * This is the first spec to open the wizard, a minute after a fresh build of
+	 * the functions was pushed. The page opens about ten query subscriptions at
+	 * once, each paying a cold start, and with only two CPUs they queue past
+	 * Convex's 1 s query limit: a trace shows
 	 * `Function execution timed out (maximum duration: 1s)` on topics, templates
 	 * and the sender list. A query that errored stays errored until the page
-	 * reloads, so the picker showed "Could not load campaign senders" and the
-	 * test failed. That happened on the first attempt of nearly every run, and
-	 * sometimes on the retry as well.
+	 * reloads, so the picker shows "Could not load campaign senders" and the
+	 * test fails.
 	 *
 	 * Loading the page here (reloading while the sender list fails) warms
 	 * those functions, so the test itself sees an ordinary page load.

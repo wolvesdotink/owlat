@@ -1,9 +1,8 @@
 // @vitest-environment node
 /**
- * The credentials a run mints, and the deployment URLs, must never reach the
- * public E2E report. The scan before upload refuses JWT-shaped values
- * and trace archives, and searches for the URLs' hosts and the session cookies
- * the setup project saved in its storage state.
+ * The credentials a run mints must never reach the public E2E report. The scan
+ * before upload refuses JWT-shaped values and trace archives, and searches for
+ * the session cookies the setup project saved in its storage state.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JWT_LABEL, TRACE_LABEL, findSecretsInReport, scanReport } from '../scanReportSecrets';
-import { storageStateSecrets, withUrlHosts } from '../sessionSecrets';
+import { storageStateSecrets } from '../sessionSecrets';
+import { writeStack } from './stackFixtures';
 import { makeZip } from './zipFixtures';
 
 const CLI = resolve(__dirname, '../scan-report-secrets.ts');
@@ -26,7 +26,8 @@ const JWT = [
 	.map((bytes) => bytes.toString('base64url'))
 	.join('.');
 
-const CONVEX_URL = 'https://dummy-deployment-7c1e.example.invalid';
+const ADMIN_KEY = 'dummy-instance|0123456789abcdef7c1e';
+const AUTH_SECRET = 'dummy-better-auth-secret-91d0';
 const SESSION_TOKEN = 'dummysessiontoken0123456789abcdef';
 const SIGNED_COOKIE = `${SESSION_TOKEN}.c2lnbmF0dXJl+x=`;
 const STORAGE_STATE = JSON.stringify({
@@ -134,32 +135,6 @@ describe('scanReport, trace archives', () => {
 	});
 });
 
-describe('withUrlHosts', () => {
-	it('adds the host of each URL, so a report that names it in another scheme is caught', () => {
-		const secrets = withUrlHosts([{ label: 'CONVEX_TEST_URL', value: `${CONVEX_URL}/` }]);
-		expect(secrets).toContainEqual({
-			label: 'CONVEX_TEST_URL host',
-			value: 'dummy-deployment-7c1e.example.invalid',
-		});
-
-		writeFileSync(
-			join(report, 'data', 'console.txt'),
-			"WebSocket connection to 'wss://dummy-deployment-7c1e.example.invalid/api/sync' failed"
-		);
-		expect(findSecretsInReport(report, secrets)).toEqual([
-			{ file: join('data', 'console.txt'), label: 'CONVEX_TEST_URL host' },
-		]);
-	});
-
-	it('leaves a value that is no URL, and a loopback URL, as they are', () => {
-		const secrets = [
-			{ label: 'KEY', value: 'instance|0123abcd' },
-			{ label: 'LOCAL', value: 'http://localhost:3000' },
-		];
-		expect(withUrlHosts(secrets)).toEqual(secrets);
-	});
-});
-
 describe('storageStateSecrets', () => {
 	it('lists each long cookie stored, decoded and as its unsigned token, and long localStorage values', () => {
 		expect(storageStateSecrets(STORAGE_STATE)).toEqual([
@@ -207,22 +182,22 @@ describe('storageStateSecrets', () => {
 });
 
 describe('scan-report-secrets CLI, run credentials', () => {
+	let checkout: string;
 	let state: string;
 
 	beforeEach(() => {
-		state = join(report, '..', `${report.split('/').pop()}-state.json`);
+		checkout = mkdtempSync(join(tmpdir(), 'owlat-checkout-'));
+		writeStack(checkout, { betterAuthSecret: AUTH_SECRET }, ADMIN_KEY);
+		state = join(checkout, 'state.json');
 		writeFileSync(state, STORAGE_STATE);
 	});
 
 	afterEach(() => {
-		rmSync(state, { force: true });
+		rmSync(checkout, { recursive: true, force: true });
 	});
 
 	const run = (args: string[] = ['--storage-state', state]) =>
-		spawnSync('bun', [CLI, report, ...args, 'CONVEX_TEST_URL'], {
-			env: { ...process.env, CONVEX_TEST_URL: CONVEX_URL },
-			encoding: 'utf8',
-		});
+		spawnSync('bun', [CLI, report, '--stack', checkout, ...args], { encoding: 'utf8' });
 
 	it('keeps a report that carries none of them', () => {
 		writeFileSync(join(report, 'data', 'console.txt'), '+1.0s [log] signed in');
@@ -235,7 +210,9 @@ describe('scan-report-secrets CLI, run credentials', () => {
 	it.each([
 		['a session cookie from the storage state', SIGNED_COOKIE],
 		['the bare session token', SESSION_TOKEN],
-		['the deployment host', 'dummy-deployment-7c1e.example.invalid'],
+		['the admin key', ADMIN_KEY],
+		['the admin key without its instance name', ADMIN_KEY.split('|')[1]!],
+		['a secret the stack generated', AUTH_SECRET],
 		['a JWT', JWT],
 	])('deletes a report holding %s, without printing it', (_what, value) => {
 		writeFileSync(join(report, 'data', 'console.txt'), `leak: ${value}`);
@@ -264,6 +241,24 @@ describe('scan-report-secrets CLI, run credentials', () => {
 		expect(existsSync(report)).toBe(false);
 	});
 
+	it('deletes the report when the stack secrets cannot be read', () => {
+		writeStack(checkout, 'not json');
+		writeFileSync(join(report, 'data', 'console.txt'), 'clean');
+
+		const result = run();
+		expect(result.status).toBe(1);
+		expect(existsSync(report)).toBe(false);
+	});
+
+	it('keeps a clean report of a run whose backend never started', () => {
+		rmSync(join(checkout, '.owlat-dev'), { recursive: true });
+		writeFileSync(join(report, 'data', 'console.txt'), 'clean');
+
+		const result = run();
+		expect(result.status).toBe(0);
+		expect(result.stdout).toContain('No stack secrets');
+	});
+
 	it('scans without cookies when the setup never saved a storage state', () => {
 		rmSync(state);
 		writeFileSync(join(report, 'data', 'console.txt'), 'clean');
@@ -273,8 +268,13 @@ describe('scan-report-secrets CLI, run credentials', () => {
 		expect(result.stdout).toContain('No storage state saved');
 	});
 
-	it('refuses a --storage-state without a path', () => {
-		const result = spawnSync('bun', [CLI, report, '--storage-state'], { encoding: 'utf8' });
-		expect(result.status).toBe(2);
-	});
+	it.each([[['--storage-state']], [['--stack=']], [['--unknown']], [['second-dir']]])(
+		'refuses %j with the usage, and leaves the report alone',
+		(args) => {
+			const result = spawnSync('bun', [CLI, report, ...args], { encoding: 'utf8' });
+			expect(result.status).toBe(2);
+			expect(result.stderr).toContain('usage:');
+			expect(existsSync(report)).toBe(true);
+		}
+	);
 });

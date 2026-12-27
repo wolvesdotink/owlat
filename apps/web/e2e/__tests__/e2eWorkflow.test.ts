@@ -1,12 +1,15 @@
 // @vitest-environment node
 /**
- * The shape of the E2E workflow and Playwright config that keeps the run's
- * credentials out of the public report and ends the run's sessions:
+ * The shape of the E2E workflow and Playwright config that gives every run a
+ * backend of its own, shows what became of it when the run fails, and keeps the
+ * run's credentials out of the public report:
  *
+ * - the job starts the backend before the tests, removes it whatever happened,
+ *   and uses no repository secret;
+ * - a failed run saves the backend's state and log while its container exists;
  * - CI records no trace, in any project;
- * - the test deployment is reset when the run ends, whatever happened;
- * - the report is scanned for the URL secrets, the saved session cookies, JWTs
- *   and traces, and the only upload waits for that scan to succeed.
+ * - the report is scanned for the backend's secrets, the saved session cookies,
+ *   JWTs and traces, and the only upload waits for that scan to succeed.
  *
  * The workflow is read as text with a parser for exactly the subset of YAML a
  * step list uses here; apps/web has no YAML dependency to lean on.
@@ -14,7 +17,8 @@
 import { readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RESET_DEADLINE_MS } from '../resetDeployment';
+import { parseDevStackArgs } from '../../../../scripts/dev-stack/args';
+import { START_BACKEND } from '../backend';
 import { STORAGE_STATE } from '../storage-state';
 
 const WEB = resolve(__dirname, '../..');
@@ -70,7 +74,8 @@ function workflowSteps(text: string): Step[] {
 	});
 }
 
-const steps = workflowSteps(readFileSync(WORKFLOW, 'utf8'));
+const workflow = readFileSync(WORKFLOW, 'utf8');
+const steps = workflowSteps(workflow);
 const stepIndex = (predicate: (step: Step) => boolean) => {
 	const index = steps.findIndex(predicate);
 	expect(index, 'step not found').toBeGreaterThanOrEqual(0);
@@ -78,55 +83,57 @@ const stepIndex = (predicate: (step: Step) => boolean) => {
 };
 const named = (name: string) => (step: Step) => step.name === name;
 
-const RESET = 'bun e2e/reset-deployment.ts';
-const SECRET_NAMES = [
-	'CONVEX_TEST_INSTANCE_SECRET',
-	'CONVEX_TEST_ADMIN_KEY',
-	'CONVEX_TEST_URL',
-	'CONVEX_TEST_SITE_URL',
-];
+const running = (command: string) => (step: Step) => step.run === command;
+
+const REMOVE_BACKEND = 'bun run dev:stack down --volumes';
+const SAVE_STATE = 'bun e2e/save-backend-state.ts playwright-report';
 
 describe('e2e.yml', () => {
-	it('resets the test deployment after the tests, whatever happened, before the upload', () => {
+	it('starts its own backend before the tests, and removes it whatever happened', () => {
+		const start = stepIndex(running(START_BACKEND));
 		const tests = stepIndex(named('Run E2E tests'));
-		const resets = steps.flatMap((step, index) => (step.run === RESET ? [index] : []));
-		const end = resets.find((index) => index > tests);
-		expect(end, 'no reset after the tests').toBeDefined();
-		const step = steps[end!]!;
+		const remove = stepIndex(running(REMOVE_BACKEND));
 
-		expect(step.if).toMatch(/^always\(\)/);
-		// Only skipped when the deployment was never configured, so never touched.
-		const config = stepIndex((candidate) => candidate.id === 'deployment-config');
-		expect(step.if).toContain("steps.deployment-config.outcome == 'success'");
-		expect(config).toBeLessThan(tests);
-		expect(step['working-directory']).toBe('apps/web');
-		expect(step.env).toEqual({
-			CONVEX_TEST_SITE_URL: '${{ secrets.CONVEX_TEST_SITE_URL }}',
-			CONVEX_TEST_INSTANCE_SECRET: '${{ secrets.CONVEX_TEST_INSTANCE_SECRET }}',
-		});
-		expect(end!).toBeLessThan(stepIndex((candidate) => candidate.id === 'report-secrets'));
+		expect(start).toBeLessThan(tests);
+		expect(remove).toBeGreaterThan(tests);
+		expect(steps[remove]!.if).toBe('always()');
+		for (const command of [START_BACKEND, REMOVE_BACKEND]) {
+			const args = command.replace('bun run dev:stack ', '').split(' ');
+			expect(parseDevStackArgs(args), command).toMatchObject({ kind: 'run' });
+		}
 	});
 
-	it('resets before the run through the same script', () => {
-		const tests = stepIndex(named('Run E2E tests'));
-		expect(steps.findIndex((step) => step.run === RESET)).toBeLessThan(tests);
+	it('uses no repository secret, and no run waits for another', () => {
+		// Runs share no backend, so nothing has to keep them apart.
+		expect(workflow).not.toMatch(/\$\{\{[^}]*\bsecrets\b/);
+		expect(workflow).not.toMatch(/^concurrency:/m);
 	});
 
-	it('scans the report for the URL secrets, the saved cookies, JWTs and traces', () => {
+	it('saves the backend state and log of a failed run while the container still exists', () => {
+		const save = stepIndex(running(SAVE_STATE));
+		expect(steps[save]!.if).toBe('failure() || cancelled()');
+		expect(steps[save]!['working-directory']).toBe('apps/web');
+		expect(save).toBeGreaterThan(stepIndex(named('Run E2E tests')));
+		expect(save).toBeLessThan(stepIndex(running(REMOVE_BACKEND)));
+		// Into the report directory, so the scan reads the log before the upload.
+		expect(save).toBeLessThan(stepIndex((step) => step.id === 'report-secrets'));
+	});
+
+	it('scans the report for the backend secrets, the saved cookies, JWTs and traces', () => {
 		const scan = steps[stepIndex((step) => step.id === 'report-secrets')]!;
 		expect(scan.if).toBe('always()');
 		expect(scan['working-directory']).toBe('apps/web');
 
-		const [runner, script, dir, flag, state, ...names] = scan.run!.split(/\s+/);
-		expect([runner, script, dir]).toEqual([
+		expect(scan.run!.split(/\s+/)).toEqual([
 			'bun',
 			'e2e/scan-report-secrets.ts',
 			'playwright-report',
+			// The checkout whose stack the job started: every secret it generated.
+			'--stack',
+			relative(WEB, resolve(WEB, '../..')),
+			'--storage-state',
+			relative(WEB, STORAGE_STATE),
 		]);
-		expect(flag).toBe('--storage-state');
-		expect(state).toBe(relative(WEB, STORAGE_STATE));
-		expect(names.sort()).toEqual([...SECRET_NAMES].sort());
-		for (const name of names) expect(scan.env[name]).toBe(`\${{ secrets.${name} }}`);
 	});
 
 	it('uploads only the scanned report, and only after the scan succeeded', () => {
@@ -149,7 +156,7 @@ describe('e2e.yml time budget', () => {
 	 * post steps, which together take well under a minute on a normal run.
 	 */
 	const OVERHEAD_MINUTES = 5;
-	const job = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(readFileSync(WORKFLOW, 'utf8'))?.[1]);
+	const job = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(workflow)?.[1]);
 	const cap = (step: Step) => Number(step['timeout-minutes']);
 
 	it('caps every step', () => {
@@ -159,16 +166,10 @@ describe('e2e.yml time budget', () => {
 
 	it('caps the job above the sum of its steps, so a step cap always fires first', () => {
 		// Whatever step hangs, it fails on its own cap with every later step's
-		// cap still inside the job's, the end-of-run reset included.
+		// cap still inside the job's, the backend's log and removal included.
 		const total = steps.reduce((sum, step) => sum + cap(step), 0);
 		expect(job).toBeGreaterThan(0);
 		expect(job).toBeGreaterThanOrEqual(total + OVERHEAD_MINUTES);
-	});
-
-	it('caps each reset above the script deadline, so the script reports its own failure', () => {
-		const resets = steps.filter((step) => step.run === RESET);
-		expect(resets).toHaveLength(2);
-		for (const reset of resets) expect(cap(reset) * 60_000).toBeGreaterThan(RESET_DEADLINE_MS);
 	});
 });
 
