@@ -32,23 +32,27 @@ export function useTextClipboard(options: {
 		if (root) reportDroppedImages(pasteIntoEditor(event, root, target(), handlers?.imageUrl));
 	}
 
-	/** The text being dragged is this editor's own. */
-	let isMoving = false;
+	/**
+	 * The HTML this editor last gave to a drag, or null. A drop that brings the
+	 * same is a move. The end of a drag proves nothing: `dragend` does not get
+	 * here when the move took the dragged node away.
+	 */
+	let draggedHtml: string | null = null;
 
 	function onDragstart(event: DragEvent) {
 		const root = options.editorEl.value;
-		isMoving = root !== null && dragFromEditor(event, root);
-	}
-
-	function onDragend() {
-		isMoving = false;
+		draggedHtml =
+			root !== null && dragFromEditor(event, root)
+				? event.dataTransfer!.getData('text/html')
+				: null;
 	}
 
 	function onBeforeinput(event: InputEvent) {
 		const root = options.editorEl.value;
 		if (!root) return;
 		const isDrop = event.inputType === 'insertFromDrop';
-		if (isDrop && !isMoving) {
+		const html = isDrop ? event.dataTransfer?.getData('text/html') : undefined;
+		if (isDrop && (!html || html !== draggedHtml)) {
 			reportDroppedImages(dropIntoEditor(event, root, target(), handlers?.imageUrl));
 			if (event.defaultPrevented) return;
 		}
@@ -56,13 +60,12 @@ export function useTextClipboard(options: {
 		const joins =
 			isDrop || event.inputType.startsWith('delete') || !window.getSelection()?.isCollapsed;
 		if (!joins) return;
-		const html = isDrop ? event.dataTransfer?.getData('text/html') : undefined;
 		// The browser edits the text right after this event, and then says so with
 		// `input`, unless there was nothing to do.
 		setTimeout(holdTextStyle(root, event.getTargetRanges()[0], html));
 	}
 
-	return { onCopy, onPaste, onDragstart, onDragend, onBeforeinput };
+	return { onCopy, onPaste, onDragstart, onBeforeinput };
 }
 
 /** Tells the author through the host that a paste left pictures out. */

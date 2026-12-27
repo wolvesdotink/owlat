@@ -12,10 +12,14 @@ import sanitizeHtml from 'sanitize-html';
 import type { IOptions } from 'sanitize-html';
 import { COLORS, GRADIENT, IMAGE_URL, NAME_START, RAW_HTML_SANITIZE_CONFIG } from './rawHtmlPolicy';
 
+/** What mail programs, Owlat too, tell a quoted or forwarded message by. */
+const QUOTE_CLASSES = ['gmail_quote', 'moz-forward-container'];
+
 /**
  * Personal mail before it is sent: signatures, saved replies, and what the
  * composer shows. The app shows it in its own page, unlike the sent mail, so it
- * takes no `id`, which could stand in for an element of the app, and no
+ * takes no `id`, which could stand in for an element of the app, no class the
+ * app's stylesheet could know, which could lay the text over the app, and no
  * `target` or `rel`, which could hand the app's window to the linked page. A
  * `<title>` is the subject of a mail that was pasted or received, never part of
  * its text.
@@ -29,6 +33,7 @@ export const PERSONAL_HTML_SANITIZE_CONFIG = {
 		),
 		'*': RAW_HTML_SANITIZE_CONFIG.allowedAttributes['*'].filter((name) => name !== 'id'),
 	},
+	allowedClasses: { '*': QUOTE_CLASSES },
 	nonTextTags: [...RAW_HTML_SANITIZE_CONFIG.nonTextTags, 'title'],
 } satisfies IOptions;
 
@@ -42,10 +47,12 @@ const IMAGE_OR_PART_VALUE = new RegExp(
 /**
  * Received mail that is forwarded automatically. It is built and sent without
  * the renderer, together with its original pictures, so a picture may also be a
- * `data:` URL or a part of the message, in `<img>` and behind the text.
+ * `data:` URL or a part of the message, in `<img>` and behind the text. The app
+ * never shows it, so it keeps its class names.
  */
 const FORWARDED_HTML_SANITIZE_CONFIG = {
 	...PERSONAL_HTML_SANITIZE_CONFIG,
+	allowedClasses: {},
 	allowedSchemesByTag: {
 		...PERSONAL_HTML_SANITIZE_CONFIG.allowedSchemesByTag,
 		img: ['http', 'https', 'cid', 'data'],

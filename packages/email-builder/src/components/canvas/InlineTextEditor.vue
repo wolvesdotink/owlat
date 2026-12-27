@@ -275,8 +275,16 @@ defineExpose({
 
 <template>
 	<div ref="wrapperEl" class="relative z-[3]">
-		<!-- Box and typography are inherited from the email's own HTML around it. -->
-		<RenderedText :block="block" :theme="theme" :frame="frame" :html="EDITABLE_MARK">
+		<!-- Box and typography are inherited from the email's own HTML around it. The
+		     text keeps the author's class names, which the email's custom CSS may need
+		     and the app's stylesheet may know too. Nothing they do shows outside. -->
+		<RenderedText
+			:block="block"
+			:theme="theme"
+			:frame="frame"
+			:html="EDITABLE_MARK"
+			class="contain-paint"
+		>
 			<div
 				ref="editorEl"
 				class="outline-none cursor-text min-h-[1lh]"
@@ -312,7 +320,6 @@ defineExpose({
 				@cut="clipboard.onCopy"
 				@paste="clipboard.onPaste"
 				@dragstart="clipboard.onDragstart"
-				@dragend="clipboard.onDragend"
 				@beforeinput="clipboard.onBeforeinput"
 			/>
 		</RenderedText>

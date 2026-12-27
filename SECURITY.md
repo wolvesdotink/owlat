@@ -244,8 +244,8 @@ Pick the sanitizer of the boundary:
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Email body (`rawHtml` and text blocks)        | `sanitizeRawHtml` in `packages/email-renderer/src/sanitize.ts`                                            | Tight email-safe allowlist, `data:`/`javascript:`/`vbscript:` stripped.                                                  |
 | Postbox received email (iframe-sandboxed)     | `POSTBOX_SANITIZE_CONFIG` in `packages/shared/src/postboxSanitize.ts`                                     | Defense-in-depth — the iframe sandbox is the primary defense.                                                            |
-| Signature, saved reply, composer (no sandbox) | `sanitizePersonalHtml` / `PERSONAL_HTML_SANITIZE_CONFIG` in `packages/email-renderer/src/personalHtml.ts` | The allowlist of the sent mail without `id`, `target` and `rel`, and a 64 KB cap on save. Allowlist is the only defense. |
-| Automatic forward                             | `sanitizeForwardedHtml` in `packages/email-renderer/src/personalHtml.ts`                                  | The same, plus `data:` and `cid:` pictures.                                                                              |
+| Signature, saved reply, composer (no sandbox) | `sanitizePersonalHtml` / `PERSONAL_HTML_SANITIZE_CONFIG` in `packages/email-renderer/src/personalHtml.ts` | The sent mail's list without `id`, `target`, `rel`, non-quote `class`; 64 KB save cap. Allowlist is the only defense.    |
+| Automatic forward                             | `sanitizeForwardedHtml` in `packages/email-renderer/src/personalHtml.ts`                                  | The same, plus every `class` and `data:` and `cid:` pictures.                                                            |
 
 The builder canvas shows most blocks as the renderer's own HTML, in a shadow
 root on the editor page. A shadow root scopes styles; it is not a sandbox.
