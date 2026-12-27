@@ -1,11 +1,13 @@
 import { listOrganizations } from '~/lib/auth-client';
 import { isDesktopRuntime } from '~/lib/desktop/activeWorkspace';
+import { holdForSession, isSessionKnown } from '~/utils/sessionHold';
 import { logError } from '~/lib/runtimeLog';
 import { followComposerDraftsUser } from '~/composables/useComposerDrafts';
 
 /**
  * Auth middleware for protecting routes.
- * Redirects unauthenticated users to the login page.
+ * Redirects unauthenticated users to the login page, and holds the navigation
+ * while the server does not say whether they are (`~/utils/sessionHold`).
  * Redirects authenticated users without an organization to the access-request page.
  *
  * It decides on the session alone (signed in, and which organization is
@@ -29,10 +31,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
 		return;
 	}
 
-	const { isAuthenticated, user, activeOrganizationId, waitUntilReady } = useAuth();
+	const { isAuthenticated, user, activeOrganizationId } = useAuth();
 	// Unsent composer text is kept per signed-in person; this follows who that is.
 	followComposerDraftsUser(() => user.value?.id);
-	await waitUntilReady();
+	if (!(await isSessionKnown(to))) return;
 
 	// If not authenticated and trying to access protected route
 	if (!isAuthenticated.value) {
@@ -80,14 +82,19 @@ export default defineNuxtRouteMiddleware(async (to) => {
 		// singletons, so building it after an `await` leaks nothing.
 		const { setActive } = useOrganizationSession();
 		try {
-			const orgsResult = await listOrganizations();
-			const firstOrg = orgsResult.data?.[0];
+			const { data, error } = await listOrganizations();
+			// Without the list, "belongs to no organization" would be a guess. That
+			// goes for a refusal too: the store still says signed in, and the hold
+			// screen makes it ask again, which leads to sign-in.
+			if (error) return holdForSession(to);
+			const firstOrg = data?.[0];
 			if (firstOrg) {
 				await setActive(firstOrg.id);
 				return;
 			}
 		} catch (e) {
 			if (import.meta.dev) logError('Failed to auto-activate organization:', e);
+			return holdForSession(to);
 		}
 
 		// User truly has no organizations - offer them a way to ask for access

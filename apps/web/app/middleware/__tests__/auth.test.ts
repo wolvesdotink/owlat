@@ -108,6 +108,69 @@ describe('auth middleware — signed out', () => {
 	});
 });
 
+describe('auth middleware — the session could not be confirmed', () => {
+	it.each([
+		['the network failed', {}],
+		['the server answered 502', { status: 502 }],
+		['the server answered 429', { status: 429 }],
+	])('holds the navigation instead of signing out when %s', async (_case, error) => {
+		session.error.value = error;
+		const { middleware } = await load();
+		const to = route('/dashboard/campaigns');
+
+		await expect(middleware(to, to)).resolves.toBeUndefined();
+		expect(to.meta.awaitingSession).toBe(true);
+		expect(listOrganizations).not.toHaveBeenCalled();
+		expect(getActiveMember).not.toHaveBeenCalled();
+	});
+
+	it('holds it when no answer came within the wait', async () => {
+		session.pending.value = true;
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const { middleware } = await load();
+			const to = route('/dashboard');
+
+			const decision = middleware(to, to);
+			await vi.advanceTimersByTimeAsync(5_000);
+
+			await expect(decision).resolves.toBeUndefined();
+			expect(to.meta.awaitingSession).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('holds it in the packaged desktop app too', async () => {
+		enterDesktopRuntime();
+		session.error.value = {};
+		const { middleware } = await load();
+		const to = route('/dashboard');
+
+		await expect(middleware(to, to)).resolves.toBeUndefined();
+		expect(to.meta.awaitingSession).toBe(true);
+	});
+
+	it('sends a rejected session to sign in at once', async () => {
+		session.error.value = { status: 401 };
+		const { middleware } = await load();
+		const to = route('/dashboard');
+
+		await expect(middleware(to, to)).resolves.toMatchObject({ redirect: { path: '/auth/login' } });
+		expect(to.meta.awaitingSession).toBeUndefined();
+	});
+
+	it('lets a signed-in member through while a later session check fails', async () => {
+		signIn();
+		session.error.value = { status: 502 };
+		const { middleware } = await load();
+		const to = route('/dashboard');
+
+		await expect(middleware(to, to)).resolves.toBeUndefined();
+		expect(to.meta.awaitingSession).toBeUndefined();
+	});
+});
+
 describe('auth middleware — signed in', () => {
 	it('lets a member with an active organization through', async () => {
 		signIn();
@@ -224,16 +287,18 @@ describe('auth middleware — signed in', () => {
 		expect(setActiveOrganization).not.toHaveBeenCalled();
 	});
 
-	it('still lands on access-request when listing organizations fails', async () => {
+	it.each([
+		['fails', () => Promise.reject(new Error('offline'))],
+		['answers 502', async () => ({ data: null, error: { status: 502 } })],
+		['answers 401', async () => ({ data: null, error: { status: 401 } })],
+	])('holds the navigation when listing organizations %s', async (_case, answer) => {
 		signIn({ organization: false });
-		listOrganizations.mockRejectedValueOnce(new Error('offline'));
+		listOrganizations.mockImplementationOnce(answer);
 		const { middleware } = await load();
 		const to = route('/dashboard');
 
-		await expect(middleware(to, to)).resolves.toEqual({
-			redirect: '/access-request',
-			options: undefined,
-		});
+		await expect(middleware(to, to)).resolves.toBeUndefined();
+		expect(to.meta.awaitingSession).toBe(true);
 	});
 
 	it('never org-checks the access-request page itself (no redirect loop)', async () => {

@@ -67,12 +67,15 @@ function teardownBackgroundClients(): void {
 export function useWorkspaceBadges() {
 	const { activeId, workspaces } = useDesktopWorkspaces();
 	const { isEnabled } = useFeatureFlag();
+	// The titlebar also shows where no session is confirmed (the hold screen, the
+	// welcome page), and the flags are seeded from the device's cache.
+	const isSignedIn = useKnownSignedIn();
 
 	const { data: inboundStats } = useConvexQuery(api.inbox.queries.getInboundStats, () =>
-		isEnabled('inbox') ? {} : 'skip'
+		isSignedIn.value && isEnabled('inbox') ? {} : 'skip'
 	);
 	const { data: mentionCount } = useConvexQuery(api.chat.mentions.countMyUnreadMentions, () =>
-		isEnabled('chat') ? {} : 'skip'
+		isSignedIn.value && isEnabled('chat') ? {} : 'skip'
 	);
 
 	// Active workspace: fed by the global client (already authed against it).

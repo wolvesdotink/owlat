@@ -1,4 +1,5 @@
 import { api } from '@owlat/api';
+import { isSessionKnown } from '~/utils/sessionHold';
 
 /**
  * Platform Admin middleware.
@@ -13,11 +14,11 @@ import { api } from '@owlat/api';
  *     middleware: ['auth', 'platform-admin'],
  *   });
  */
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
 	if (import.meta.server) return;
 
-	const { isAuthenticated, waitUntilReady } = useAuth();
-	await waitUntilReady();
+	const { isAuthenticated } = useAuth();
+	if (!(await isSessionKnown(to))) return;
 
 	if (!isAuthenticated.value) {
 		return navigateTo('/auth/login');

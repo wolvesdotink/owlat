@@ -21908,6 +21908,12 @@
 			"title": "Einstellungen",
 			"navLabel": "Einstellungsbereiche",
 			"navLabelCompact": "Einstellungsbereiche (kompakt)"
+		},
+		"sessionHold": {
+			"description": "Owlat versucht es von selbst weiter und öffnet diese Seite, sobald der Server wieder da ist.",
+			"pageTitle": "Server antwortet nicht — Owlat",
+			"title": "Der Server antwortet gerade nicht",
+			"trying": "Wird erneut versucht…"
 		}
 	},
 	"terms": {

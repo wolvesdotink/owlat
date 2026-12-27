@@ -68,6 +68,8 @@ export interface FakeOrganization {
 
 interface SessionState {
 	pending: Ref<boolean>;
+	/** The last session request failed: no `status` is a network failure. */
+	error: Ref<{ status?: number } | null>;
 	user: Ref<FakeUser | null>;
 	activeOrganizationId: Ref<string | null>;
 	organizations: Ref<FakeOrganization[]>;
@@ -84,6 +86,7 @@ interface SessionState {
 function freshSession(): SessionState {
 	return {
 		pending: ref(false),
+		error: ref<{ status?: number } | null>(null),
 		user: ref<FakeUser | null>(null),
 		activeOrganizationId: ref<string | null>(null),
 		organizations: ref<FakeOrganization[]>([]),
@@ -118,7 +121,11 @@ export const useListOrganizations = vi.fn(() =>
 
 export const listMembers = vi.fn(async () => ({ data: { members: session.members.value } }));
 export const listInvitations = vi.fn(async () => ({ data: [] as unknown[] }));
-export const listOrganizations = vi.fn(async () => ({ data: session.organizations.value }));
+export const listOrganizations = vi.fn(
+	async (): Promise<{ data: FakeOrganization[] | null; error?: { status: number } | null }> => ({
+		data: session.organizations.value,
+	})
+);
 /**
  * better-auth's `/organization/get-active-member`: the caller's member row in
  * the session's active organization, or an error when they are not in it (the
@@ -186,7 +193,11 @@ export function authClientMock() {
 			: null;
 	const authClient = {
 		useSession: () =>
-			computed(() => ({ data: sessionData(), isPending: session.pending.value, error: null })),
+			computed(() => ({
+				data: sessionData(),
+				isPending: session.pending.value,
+				error: session.error.value,
+			})),
 		getSession: async () => ({ data: sessionData() }),
 		$store: { notify: () => undefined },
 		signIn: {},

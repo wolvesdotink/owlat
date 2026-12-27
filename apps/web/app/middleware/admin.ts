@@ -1,3 +1,5 @@
+import { isSessionKnown } from '~/utils/sessionHold';
+
 /**
  * Organization-admin route guard. Pair with `auth` on privileged pages.
  * It waits for the active organization role before deciding, so owners/admins
@@ -5,11 +7,11 @@
  * the only guard that waits for the role (`useActiveMemberRole`, one small
  * lookup); `auth` decides on the session alone.
  */
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
 	if (import.meta.server) return;
 
-	const { isAuthenticated, waitUntilReady } = useAuth();
-	await waitUntilReady();
+	const { isAuthenticated } = useAuth();
+	if (!(await isSessionKnown(to))) return;
 	if (!isAuthenticated.value) return navigateTo('/auth/login');
 
 	// Below the auth check on purpose: the organization context opens better-auth's
