@@ -32,7 +32,7 @@ import { spawn } from 'node:child_process';
 // so both this CLI and the web setup wizard share one list and one selector
 // (`check-env-keys-sync.sh` parses CONVEX_RUNTIME_ENV_KEYS from that shared
 // module). Re-exported here so existing CLI importers keep their import path.
-export { CONVEX_RUNTIME_ENV_KEYS, selectRuntimeEnvVars } from '@owlat/shared/convexRuntimeEnv';
+export { selectRuntimeEnvVars } from '@owlat/shared/convexRuntimeEnv';
 
 interface RunResult {
 	code: number;

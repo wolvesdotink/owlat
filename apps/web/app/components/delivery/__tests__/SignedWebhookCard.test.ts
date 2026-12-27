@@ -20,6 +20,8 @@ import SignedWebhookCard from '../SignedWebhookCard.vue';
 import { createTestI18n, i18nStubs, localizedWith } from '~/__tests__/i18n';
 import { tooltipOf } from '~/__tests__/tooltip';
 
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
+
 /** The kind vocabulary is keyed; the page resolves it before handing it over. */
 const { t } = createTestI18n().global;
 const localized = localizedWith(t);
@@ -111,6 +113,13 @@ describe('SignedWebhookCard', () => {
 				.text()
 		).toBe('missing');
 		expect(mountCard().find('[data-testid="signed-webhook-key-presence"]').text()).toBe('present');
+	});
+
+	it('takes the key of the active kind', () => {
+		const wrapper = mountForKind('emailit', { isWebhookKeyPresent: false });
+		expect(wrapper.get('[data-testid="env-setup-steps"]').attributes('data-variables')).toBe(
+			'EMAILIT_WEBHOOK_SECRET'
+		);
 	});
 
 	it('reports whether feedback has ever actually arrived', () => {

@@ -33,7 +33,7 @@ import {
 	useRelayCredentialDraft,
 	type ValidateTransportResponse,
 } from '~/composables/useRelayCredentialDraft';
-import { redactSecrets } from '~/utils/transportWizard';
+import { redactSecrets } from '~/utils/redactSecrets';
 import TransportCredentialFields from './TransportCredentialFields.vue';
 
 /**

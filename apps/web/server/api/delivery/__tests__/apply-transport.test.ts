@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createEnvBackupBox, isEnvBackupSealedValue } from '@owlat/shared/envBackupBox';
 import { jsonRequestEvent } from '../../../__tests__/nitro';
@@ -51,6 +54,11 @@ const {
 		]),
 	};
 });
+
+// Its own `.env` is what makes the route write directly instead of asking the updater.
+const owlatDir = mkdtempSync(join(tmpdir(), 'owlat-apply-transport-'));
+writeFileSync(join(owlatDir, '.env'), '');
+vi.stubEnv('OWLAT_DIR', owlatDir);
 
 vi.mock('~~/server/utils/requireOrgAdmin', () => ({
 	requireOrgAdmin: requireOrgAdminMock,

@@ -12,6 +12,8 @@
  * same write as in Preferences.
  */
 import { api } from '@owlat/api';
+import { useServerSettings } from '~/composables/useServerSettings';
+import ServerSettingsNotice from './ServerSettingsNotice.vue';
 import { BellIcon } from '@coolicons/vue';
 import { DELIVERABILITY_ALERT_WEBHOOK_PRESET } from '~/utils/webhookPresets';
 
@@ -21,7 +23,13 @@ const PUSH_DOCS_URL =
 
 const { t } = useI18n();
 const { isDesktop } = useDesktopContext();
-const { data: channels } = useOrganizationQuery(api.delivery.checklistAlertChannels.getChannels);
+const { data: channels, refetch } = useOrganizationQuery(
+	api.delivery.checklistAlertChannels.getChannels
+);
+const { isSaving: isCreatingKeys, notice: pushNotice, createPushKeys } = useServerSettings();
+async function turnOnPush(): Promise<void> {
+	if (await createPushKeys()) refetch();
+}
 const { run: savePreference } = useBackendOperation(api.marketing.notifications.setMyPreference, {
 	label: () => t(`${K}.saveOperation`),
 });
@@ -188,9 +196,20 @@ const hasWebhookToManage = computed(() => {
 						<p class="mt-0.5 text-xs text-text-tertiary" data-testid="alert-channel-push">
 							{{ pushDetail }}
 						</p>
+						<ServerSettingsNotice class="mt-1" :notice="pushNotice" />
 					</div>
 					<UiButton
-						v-if="!channels.push.isConfigured"
+						v-if="!channels.push.isConfigured && !isDesktop && pushNotice?.kind !== 'unavailable'"
+						size="sm"
+						variant="secondary"
+						:loading="isCreatingKeys"
+						data-testid="alert-channel-push-enable"
+						@click="turnOnPush"
+					>
+						{{ t(`${K}.push.enableServer`) }}
+					</UiButton>
+					<UiButton
+						v-else-if="!channels.push.isConfigured"
 						size="sm"
 						variant="secondary"
 						:href="PUSH_DOCS_URL"

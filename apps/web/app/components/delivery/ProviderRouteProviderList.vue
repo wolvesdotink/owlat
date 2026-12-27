@@ -14,11 +14,11 @@
  * an operator who cannot see it cannot decide to remove it.
  *
  * A transport that is registered but NOT CONNECTED (its credentials are not on
- * the server) offers its setup in place: the `.env` lines and `owlat` commands
- * for the variables it needs, and it flips to "Connected" — and becomes
- * selectable — once the server reports it ready.
+ * the server) offers its setup in place: a form for its credentials, with the
+ * `.env` way folded below, and it flips to "Connected" — and becomes selectable
+ * — once the server reports it ready.
  */
-import DeliveryEnvSetupSteps from './EnvSetupSteps.vue';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { ChevronDownIcon, ChevronUpIcon } from '@coolicons/vue';
 
 interface ProviderEntry {
@@ -180,6 +180,7 @@ function moveProvider(index: number, direction: -1 | 1) {
 				<DeliveryEnvSetupSteps
 					v-if="openSetup.has(provider.providerType)"
 					class="border-t border-border-subtle px-3 pb-3 pt-3"
+					:kind="provider.providerType"
 					:variables="variablesFor(provider.providerType)"
 					:connected="props.providerAvailable(provider.providerType)"
 					@refresh="emit('refresh')"

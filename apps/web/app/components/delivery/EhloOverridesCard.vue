@@ -5,10 +5,10 @@
  *
  * `EHLO_HOSTNAME` covers the usual single-IP server. Only when the sending IPs
  * resolve to different names does the MTA need `EHLO_HOSTNAMES`, a JSON map from
- * IP to hostname. The operator fills in a small table; the card hands over the
- * `.env` line and `owlat env` command through the shared EnvSetupSteps block,
- * validated by the same parser the MTA uses. The server does not report the
- * value back, so the block does not wait for a connection.
+ * IP to hostname. The operator fills in a small table; the shared EnvSetupSteps
+ * block saves it, validated by the same parser the MTA uses. The server does not
+ * report the value back, so the block does not wait for a connection, and
+ * removing saved names is offered whether or not there are any.
  */
 import {
 	EHLO_ROW_PROBLEM_KEYS,
@@ -16,10 +16,17 @@ import {
 	ehloRowProblem,
 	type EhloOverrideRow,
 } from '~/utils/ehloOverrides';
+import { useServerSettings } from '~/composables/useServerSettings';
+import { isDesktopRuntime } from '~/lib/desktop/activeWorkspace';
 import { stableRowKey } from '~/utils/stableRowKey';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
+import ServerSettingsNotice from './ServerSettingsNotice.vue';
 import { NetworkIcon, PlusIcon, TrashIcon } from '@coolicons/vue';
 
 const { t } = useI18n();
+const { isSaving, notice, save } = useServerSettings();
+// The desktop app has no server routes to save through.
+const canSave = !isDesktopRuntime();
 
 const rows = ref<EhloOverrideRow[]>([{ ip: '', hostname: '' }]);
 const value = computed(() => ehloHostnamesValue(rows.value));
@@ -85,10 +92,23 @@ function removeRow(index: number) {
 				</UiButton>
 			</div>
 
-			<UiButton variant="secondary" size="sm" data-testid="ehlo-override-add" @click="addRow">
-				<PlusIcon class="w-4 h-4" />
-				{{ t('components.delivery.ehloOverrides.addRow') }}
-			</UiButton>
+			<div class="flex flex-wrap gap-2">
+				<UiButton variant="secondary" size="sm" data-testid="ehlo-override-add" @click="addRow">
+					<PlusIcon class="w-4 h-4" />
+					{{ t('components.delivery.ehloOverrides.addRow') }}
+				</UiButton>
+				<UiButton
+					v-if="canSave"
+					variant="ghost"
+					size="sm"
+					:loading="isSaving"
+					data-testid="ehlo-override-clear"
+					@click="save({ EHLO_HOSTNAMES: '' })"
+				>
+					{{ t('components.delivery.ehloOverrides.clearSaved') }}
+				</UiButton>
+			</div>
+			<ServerSettingsNotice :notice="notice" />
 
 			<DeliveryEnvSetupSteps
 				v-if="value"

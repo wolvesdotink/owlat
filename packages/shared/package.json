@@ -194,6 +194,14 @@
 			"types": "./src/mtaStsPolicy.ts",
 			"import": "./src/mtaStsPolicy.ts"
 		},
+		"./serverSettings": {
+			"types": "./src/serverSettings.ts",
+			"import": "./src/serverSettings.ts"
+		},
+		"./applyEnvChange": {
+			"types": "./src/applyEnvChange.ts",
+			"import": "./src/applyEnvChange.ts"
+		},
 		"./setupEnv": {
 			"types": "./src/setupEnv.ts",
 			"import": "./src/setupEnv.ts"

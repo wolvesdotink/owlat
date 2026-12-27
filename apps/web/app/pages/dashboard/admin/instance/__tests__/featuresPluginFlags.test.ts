@@ -2,6 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref, useSlots } from 'vue';
 
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
+
 vi.mock('~/plugins/plugin-composition.generated', () => ({
 	bundledPluginComposition: Object.freeze([
 		Object.freeze({
@@ -121,10 +123,6 @@ function mountPage() {
 			UiButton: buttonStub,
 			NuxtLink: true,
 			OperatingModeCard: true,
-			DeliveryEnvSetupSteps: {
-				props: ['variables'],
-				template: '<pre data-testid="env-setup">{{ variables.join(\'\\n\') }}</pre>',
-			},
 		},
 	});
 }
@@ -193,8 +191,9 @@ describe('Settings Features — plugin approval behavior', () => {
 		const wrapper = mountPage();
 		await wrapper.find(policySwitch).trigger('click');
 
-		// The missing variable goes in the copyable .env block.
-		expect(wrapper.find('[data-testid="env-setup"]').text()).toBe('POLICY_TOKEN');
+		// Only the variable is asked for; the grants are not settings.
+		const steps = wrapper.get('[data-testid="env-setup-steps"]');
+		expect(steps.attributes('data-variables')).toBe('POLICY_TOKEN');
 		expect(wrapper.find('[data-testid="confirmation"]').exists()).toBe(false);
 		expect(setFeatureFlag).not.toHaveBeenCalled();
 	});

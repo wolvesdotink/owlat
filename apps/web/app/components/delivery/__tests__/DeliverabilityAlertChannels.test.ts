@@ -5,9 +5,12 @@
  * caller's switch off, the desktop app) are pinned here.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { computed, ref } from 'vue';
 import { createTestI18n, expectFullyLocalized, i18nStubs } from '~/__tests__/i18n';
+const { apiFetch } = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+vi.mock('~/lib/csrfFetch', () => ({ apiFetch }));
+
 import DeliverabilityAlertChannels from '../DeliverabilityAlertChannels.vue';
 
 interface Channels {
@@ -28,6 +31,7 @@ const READY: Channels = {
 
 const data = ref<Channels | undefined>(undefined);
 const save = vi.fn(async () => ({ ok: true }));
+const refetch = vi.fn();
 const isDesktop = ref(false);
 
 beforeEach(() => {
@@ -37,7 +41,7 @@ beforeEach(() => {
 	vi.stubGlobal('useI18n', i18nStubs.useI18n);
 	vi.stubGlobal('computed', computed);
 	vi.stubGlobal('ref', ref);
-	vi.stubGlobal('useOrganizationQuery', () => ({ data }));
+	vi.stubGlobal('useOrganizationQuery', () => ({ data, refetch }));
 	vi.stubGlobal('useBackendOperation', () => ({ run: save }));
 	vi.stubGlobal('useDesktopContext', () => ({ isDesktop }));
 });
@@ -104,13 +108,39 @@ describe('DeliverabilityAlertChannels', () => {
 		expect(actionTargets(wrapper)).toEqual([
 			'/dashboard/admin/delivery/transport',
 			'',
-			'https://docs.owlat.app/developer/environment-variables#optional-web-push-notifications',
+			'',
 			'/dashboard/admin/delivery/webhooks?preset=deliverability-alerts',
 		]);
 		expect(wrapper.get('[data-testid="alert-channel-webhook"]').text()).toContain(
 			'No webhook receives deliverability alerts'
 		);
 		expect(wrapper.get('[data-testid="alert-channel-my-switch"]').text()).toBe('Turn on for me');
+	});
+
+	const NO_PUSH = { ...READY, push: { isConfigured: false, deviceCount: 0 } };
+	const PUSH_DOCS =
+		'https://docs.owlat.app/developer/environment-variables#optional-web-push-notifications';
+
+	it('sets push up on the server in one click', async () => {
+		apiFetch.mockResolvedValue({ ok: true, live: true });
+		const wrapper = mountCard(NO_PUSH);
+		await wrapper.get('[data-testid="alert-channel-push-enable"]').trigger('click');
+		await flushPromises();
+		expect(apiFetch).toHaveBeenCalledWith('/api/system/push-keys', {
+			method: 'POST',
+			body: undefined,
+		});
+		expect(refetch).toHaveBeenCalledOnce();
+	});
+
+	it('links the guide where the server cannot be changed from here', async () => {
+		apiFetch.mockResolvedValue({ ok: false, reason: 'unavailable', detail: '' });
+		const wrapper = mountCard(NO_PUSH);
+		await wrapper.get('[data-testid="alert-channel-push-enable"]').trigger('click');
+		await flushPromises();
+		expect(actionTargets(wrapper)).toContain(PUSH_DOCS);
+		isDesktop.value = true;
+		expect(actionTargets(mountCard(NO_PUSH))).toContain(PUSH_DOCS);
 	});
 
 	it('sends the caller to turn on push here when none of their devices has it', () => {

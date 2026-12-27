@@ -12,6 +12,8 @@ import UiModal from '@owlat/ui/components/ui/Modal.vue';
 import { installNuxtStubs, mountDashboardPage } from '~/__tests__/a11y';
 import { i18nStubs } from '~/__tests__/i18n';
 
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
+
 vi.mock('~/plugins/plugin-composition.generated', () => ({
 	bundledPluginComposition: [
 		{

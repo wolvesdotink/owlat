@@ -460,6 +460,8 @@ deferred 12 components/contacts/IntegrationImportModal.vue
 deferred 7 components/contacts/csvImport/AddressCheck.vue
 deferred 5 components/contacts/integrationImport/ConfigureStep.vue
 deferred 10 components/dashboard/SendStateNote.vue
+deferred 23 components/delivery/EnvSetupRelayForm.vue
+deferred 17 components/delivery/EnvSetupSteps.vue
 deferred 16 components/delivery/FallbackProviderChoice.vue
 deferred 138 components/delivery/TransactionalReadinessLine.vue
 deferred 16 components/mail/TemplateLibraryModal.vue

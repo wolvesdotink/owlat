@@ -140,7 +140,7 @@ describe('the preset declines to write', () => {
 	it('pre-flights an unconnected relay in the mutation’s own words', async () => {
 		const wrapper = await mountStep({ catalog: catalog({ mandrill: false }) });
 		expect(wrapper.find('[data-testid="migration-preset-preflight"]').text()).toContain(
-			'MANDRILL_API_KEY'
+			'not connected yet'
 		);
 		expect(
 			wrapper.find('[data-testid="migration-preset-apply"]').attributes('disabled')

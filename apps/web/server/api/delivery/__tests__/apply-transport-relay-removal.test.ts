@@ -15,6 +15,9 @@
  * The h3/Nuxt request helpers are stubbed and the shared env/push modules
  * mocked, so the route's own control flow is exercised in isolation.
  */
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getFunctionName } from 'convex/server';
 import { api } from '@owlat/api';
@@ -30,6 +33,11 @@ const { pushMock, readMock, writeMock, requireOrgAdminMock, queryMock } = vi.hoi
 	requireOrgAdminMock: vi.fn(),
 	queryMock: vi.fn(),
 }));
+
+// Its own `.env` is what makes the route write directly instead of asking the updater.
+const owlatDir = mkdtempSync(join(tmpdir(), 'owlat-apply-transport-'));
+writeFileSync(join(owlatDir, '.env'), '');
+vi.stubEnv('OWLAT_DIR', owlatDir);
 
 vi.mock('~~/server/utils/requireOrgAdmin', () => ({
 	requireOrgAdmin: requireOrgAdminMock,

@@ -22,6 +22,8 @@ import { nextTick, ref } from 'vue';
 import { getFunctionName, type FunctionReference } from 'convex/server';
 import { api } from '@owlat/api';
 import TransportPage from '../transport.vue';
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
+import UiInput from '@owlat/ui/components/ui/Input.vue';
 import QueryBoundary from '~/components/ui/QueryBoundary.vue';
 // The can-send verdict (and the paste-ready remedy under it) is a real child
 // component; stubbing it would hide the very sentence these branches are about.
@@ -29,6 +31,9 @@ import DeliveryTransportCanSendCard from '~/components/delivery/TransportCanSend
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 import { DESKTOP_SITE_URL, onDesktop } from '~/__tests__/desktopRuntimeFixture';
 import en from '~~/i18n/locales/en.json';
+
+// The page loads it lazily; here it is there at once.
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/components/delivery/EnvSetupSteps.vue'));
 
 const openExternal = vi.hoisted(() => vi.fn(async (_url: string) => undefined));
 vi.mock('@owlat/desktop/src/shell', () => ({ openExternal }));
@@ -100,12 +105,16 @@ const globalOptions = {
 		DeliveryEhloOverridesCard: true,
 		DeliveryBlocklistLookupsCard: true,
 		DeliveryRelayLimitsCard: true,
-		DeliverySignedWebhookCard: true,
-		DeliverySnsTopicCard: true,
+		DeliveryProviderFeedbackCard: true,
 		DeliveryTlsReportCard: true,
 		UiCard: passthrough,
 	},
-	components: { UiQueryBoundary: QueryBoundary, DeliveryTransportCanSendCard },
+	components: {
+		UiQueryBoundary: QueryBoundary,
+		UiDisclosure,
+		UiInput,
+		DeliveryTransportCanSendCard,
+	},
 	plugins: [createTestI18n()],
 };
 
@@ -196,18 +205,19 @@ describe('one door to change the provider, and receiving rules in one place', ()
 		wrapper.unmount();
 	});
 
-	it('asks for the variables that pick a provider when none is set', () => {
+	it('names the variable that picks a provider when none is set', async () => {
 		stubPage({
 			status: { ...transportStatus(), provider: null, canSend: false, requiredEnv: [] },
 			isLoading: false,
 			error: null,
 		});
 		const wrapper = mount(TransportPage, { global: globalOptions });
+		await wrapper.find('[data-testid="env-setup-env-toggle"] button').trigger('click');
 		expect(wrapper.find('[data-testid="env-setup-env"]').text()).toBe('EMAIL_PROVIDER=');
 		wrapper.unmount();
 	});
 
-	it('lists every missing variable of the active provider in catalog order', () => {
+	it('lists every missing variable of the active provider in catalog order', async () => {
 		stubPage({
 			status: {
 				...transportStatus(),
@@ -222,6 +232,7 @@ describe('one door to change the provider, and receiving rules in one place', ()
 			error: null,
 		});
 		const wrapper = mount(TransportPage, { global: globalOptions });
+		await wrapper.find('[data-testid="env-setup-env-toggle"] button').trigger('click');
 		expect(wrapper.find('[data-testid="env-setup-cli"]').text()).toBe(
 			'owlat env AWS_SES_REGION <value>\nowlat env AWS_SES_SECRET_ACCESS_KEY <value>\nowlat apply'
 		);

@@ -4,14 +4,15 @@
  * accessible (explicit label association, aria-describedby, aria-required, and
  * UiSwitch for booleans) so the schema-driven form needs no per-field custom UI.
  *
- * A secret field is read-only: its value is supplied by a `PLUGIN_`-prefixed
- * deployment environment variable, so the control renders the variable name and
- * whether it is present, and there is no input to type a credential into.
+ * A secret field is not part of the form's values: it lives in a
+ * `PLUGIN_`-prefixed environment variable on the server, so the control shows
+ * whether that is set and saves a new value on its own, never through the form.
  * SSR-safe — no window/document access, ids come from `useId()`.
  */
 import { computed, useId } from 'vue';
 import type { PluginSettingsField } from '@owlat/plugin-kit';
 import { pluginSettingsFieldDefault, type PluginSettingsFormValue } from '~/utils/pluginSettings';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import SettingsResetToDefault from '~/components/settings/ResetToDefault.vue';
 
 const { t } = useI18n();
@@ -26,7 +27,11 @@ const props = withDefaults(
 	{ secretSet: false, disabled: false }
 );
 
-const emit = defineEmits<{ 'update:modelValue': [value: PluginSettingsFormValue] }>();
+const emit = defineEmits<{
+	'update:modelValue': [value: PluginSettingsFormValue];
+	/** A secret was saved or removed on the server. */
+	secretSaved: [];
+}>();
 
 const controlId = useId();
 const labelId = useId();
@@ -148,6 +153,17 @@ function onSelect(event: Event) {
 				<code class="ml-auto text-xs text-text-tertiary">{{ field.envVar }}</code>
 			</p>
 			<p :id="hintId" class="text-xs text-text-tertiary mt-1">{{ secretHint }}</p>
+			<DeliveryEnvSetupSteps
+				class="mt-3"
+				:variables="[field.envVar]"
+				:labels="{ [field.envVar]: field.label }"
+				:connected="secretSet"
+				:connected-label="t('components.delivery.envSetupSteps.set')"
+				:await-connection="false"
+				replaceable
+				removable
+				@refresh="emit('secretSaved')"
+			/>
 		</div>
 
 		<template v-else>

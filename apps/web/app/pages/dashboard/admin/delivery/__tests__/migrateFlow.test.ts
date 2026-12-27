@@ -12,13 +12,20 @@ import { mount } from '@vue/test-utils';
 import { ref } from 'vue';
 import { getFunctionName, type FunctionReference } from 'convex/server';
 import { api } from '@owlat/api';
+import UiDisclosure from '@owlat/ui/components/ui/Disclosure.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
+
+// The page loads it lazily; here it is there at once.
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/components/delivery/EnvSetupSteps.vue'));
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 const stubs = {
 	NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
 	UiCard: { template: '<div><slot /></div>' },
+	UiInput: true,
+	UiSelect: true,
+	UiErrorAlert: true,
 	DeliveryMigrationImportStep: { template: '<div data-testid="import-step-stub" />' },
 	DeliveryMigrationPresetStep: {
 		props: ['catalog', 'routes', 'isApplied', 'isBlocked', 'blockedReason'],
@@ -115,11 +122,10 @@ async function mountPage(
 	});
 	vi.stubGlobal('useCopyToClipboard', () => ({ copy: vi.fn(), isCopied: () => false }));
 	const component = (await import('../migrate.vue')).default;
-	const EnvSetupSteps = (await import('~/components/delivery/EnvSetupSteps.vue')).default;
 	return mount(component, {
 		global: {
 			stubs,
-			components: { DeliveryEnvSetupSteps: EnvSetupSteps },
+			components: { UiDisclosure },
 			plugins: [createTestI18n()],
 		},
 	});
@@ -154,7 +160,7 @@ describe('the flow renders the runbook in order', () => {
 		expect(present.find('[data-testid="env-setup-env"]').exists()).toBe(false);
 	});
 
-	it('sends the operator to the environment when the key is missing', async () => {
+	it('asks for the key when it is missing', async () => {
 		const wrapper = await mountPage({
 			catalog: [
 				{ kind: 'mta', label: 'Own MTA', isAvailable: true },
@@ -163,7 +169,11 @@ describe('the flow renders the runbook in order', () => {
 		});
 		expect(stepState(wrapper, 'connect')).toBe('current');
 		expect(wrapper.find('[data-testid="migration-key-missing"]').exists()).toBe(true);
-		// The exact lines to paste and the owlat commands, names only.
+		// The provider's form loads when it is first needed.
+		await vi.dynamicImportSettled();
+		expect(wrapper.find('[data-testid="env-setup-form"]').exists()).toBe(true);
+		// The .env way stays one click away: the exact lines, names only.
+		await wrapper.find('[data-testid="env-setup-env-toggle"] button').trigger('click');
 		expect(wrapper.find('[data-testid="env-setup-env"]').text()).toBe('MANDRILL_API_KEY=');
 		expect(wrapper.find('[data-testid="env-setup-cli"]').text()).toBe(
 			'owlat env MANDRILL_API_KEY <value>\nowlat apply'

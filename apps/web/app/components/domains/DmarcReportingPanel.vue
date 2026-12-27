@@ -7,7 +7,8 @@
  * the one-click record update (same policy, `rua=` added — the operator still
  * publishes it), the RFC 7489 §7.1 authorization record when the report address
  * sits outside the domain's organizational domain, and a link to the dashboard.
- * When it cannot, it explains why and what the fallback (`MTA_DMARC_RUA`) does.
+ * When it cannot, it explains why and takes the fallback address
+ * (`MTA_DMARC_RUA`), which is one setting for every sending domain.
  *
  * Admin-only, like the query behind it: a member who cannot manage domains
  * never subscribes and sees nothing.
@@ -16,6 +17,7 @@ import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import type { DmarcPolicy } from '~/utils/domainStatus';
 import { formatRelativeTime } from '~/utils/formatters';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { ArrowRightIcon, CircleWarningIcon, FilePlusIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 
@@ -40,6 +42,7 @@ const {
 	data: setup,
 	isLoading,
 	error,
+	refetch,
 } = useConvexQuery(api.domains.dmarcReports.getDomainReporting, () =>
 	props.canManage ? { domainId: props.domainId } : 'skip'
 );
@@ -63,6 +66,10 @@ async function requestReports() {
 
 const needsRecordUpdate = computed(
 	() => setup.value?.mode === 'owlat' && !setup.value.isRecordRequestingReports
+);
+/** The address changed, and this domain's record was generated before that. */
+const isRecordOutdated = computed(
+	() => setup.value !== undefined && setup.value.mode !== 'owlat' && !setup.value.isRecordCurrent
 );
 const reportsLink = computed(
 	() => `/dashboard/admin/delivery/dmarc?domain=${encodeURIComponent(props.domain)}`
@@ -196,8 +203,37 @@ const reportDomain = computed(() => {
 				class="mt-2 text-sm text-text-secondary"
 			>
 				<template #variable><code class="text-text-primary">RETURN_PATH_DOMAIN</code></template>
-				<template #fallback><code class="text-text-primary">MTA_DMARC_RUA</code></template>
 			</I18nT>
+
+			<div v-if="setup.mode !== 'owlat'" class="mt-3 space-y-3">
+				<DeliveryEnvSetupSteps
+					:variables="['MTA_DMARC_RUA']"
+					:connected="setup.mode === 'external'"
+					:connected-label="t('components.delivery.envSetupSteps.set')"
+					:await-connection="false"
+					replaceable
+					removable
+					@refresh="refetch"
+				/>
+				<div
+					v-if="isRecordOutdated"
+					class="flex flex-col gap-3 rounded-lg border border-warning/30 bg-warning/5 p-3 sm:flex-row sm:items-center sm:justify-between"
+					data-testid="dmarc-record-outdated"
+				>
+					<p class="text-sm text-text-secondary">
+						{{ t('components.domains.dmarcReporting.outdated') }}
+					</p>
+					<UiButton
+						size="sm"
+						variant="secondary"
+						class="shrink-0"
+						:loading="isUpdating"
+						@click="requestReports"
+					>
+						{{ t('components.domains.dmarcReporting.owlat.update') }}
+					</UiButton>
+				</div>
+			</div>
 		</template>
 	</div>
 </template>

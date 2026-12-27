@@ -18,11 +18,12 @@
  * generic ceremony, which is correct for any console webhook.
  *
  * Presentational: every fact is a prop, so the copy is testable without a
- * backend. No credential value ever reaches this component — the signing key is
- * rendered as a NAME and a present/missing chip.
+ * backend. No stored credential ever reaches this component — the signing key is
+ * rendered as a NAME and a present/missing chip, and can only be written.
  */
 
 import { formatDateTime } from '~/utils/formatters';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import {
 	BroadcastIcon,
 	CheckIcon,
@@ -56,6 +57,8 @@ const props = defineProps<{
 	lastEventAt: number | null;
 }>();
 
+const emit = defineEmits<{ refresh: [] }>();
+
 const { copy, isCopied } = useCopyToClipboard();
 
 const { t, locale } = useI18n();
@@ -76,7 +79,7 @@ interface ProviderWebhookCopy {
 	readonly urlNote?: string;
 	/**
 	 * How this provider hands the key over, as a clause the generic sentence
-	 * continues with "— copy it into your .env and run owlat apply".
+	 * continues with "— save it here".
 	 */
 	readonly keyIssuance?: string;
 }
@@ -249,6 +252,16 @@ const lastEventLabel = computed(() =>
 						}}
 					</span>
 				</div>
+				<DeliveryEnvSetupSteps
+					class="mt-4"
+					:variables="[signingKeyEnvVar]"
+					:connected="isWebhookKeyPresent"
+					:connected-label="t('components.delivery.envSetupSteps.set')"
+					:await-connection="false"
+					replaceable
+					removable
+					@refresh="emit('refresh')"
+				/>
 			</div>
 
 			<!-- Live "last event received" line -->

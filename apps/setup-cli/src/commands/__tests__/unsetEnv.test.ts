@@ -132,8 +132,11 @@ describe('owlat-setup unset-env', () => {
 
 	it.each([
 		['a compose-only key', 'EHLO_HOSTNAMES', 'not one of the Convex function-runtime keys'],
-		['a named transport instance key', 'SMTP_RELAY_HOST__BACKUP', 'Named transport instances'],
-		['a plugin variable', 'PLUGIN_ACME_TOKEN', 'plugin (PLUGIN_*) variables'],
+		[
+			'a named transport instance key',
+			'SMTP_RELAY_HOST__BACKUP',
+			'Named transport instance variables',
+		],
 		['a lowercase name', 'llm_base_url', 'not one of the Convex function-runtime keys'],
 		['a key every install needs', 'INSTANCE_SECRET', 'required by every install'],
 	])('refuses %s and changes nothing', async (_label, key, reason) => {

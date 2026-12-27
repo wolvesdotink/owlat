@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DeliverabilityIpv6Setup from '../DeliverabilityIpv6Setup.vue';
 import { createTestI18n, expectFullyLocalized, i18nStubs } from '~/__tests__/i18n';
 
+// The page loads it lazily; here it is there at once.
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/components/delivery/EnvSetupSteps.vue'));
+
 const ADDRESS = '2a01:4f8:c0c:1::25';
 const runCheck = vi.fn();
 

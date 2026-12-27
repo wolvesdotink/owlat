@@ -21,7 +21,7 @@ import {
 	type Ipv6SetupResult,
 } from '~/utils/ipv6Setup';
 import { useDeliverabilityChecklistCopy } from '~/composables/useDeliverabilityChecklistCopy';
-import DeliveryEnvSetupSteps from './EnvSetupSteps.vue';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import {
 	CircleCheckIcon,
 	CircleCloseIcon,

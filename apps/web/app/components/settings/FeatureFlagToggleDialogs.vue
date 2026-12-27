@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FeatureFlagKey, FeatureFlagRegistry } from '@owlat/shared/featureFlags';
 import { useFeatureCopy } from '~/composables/useFeatureCopy';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { ArrowTurnDownRightIcon, ShieldCheckIcon } from '@coolicons/vue';
 
 /**
@@ -22,7 +23,13 @@ defineProps<{
 	 * for a sending flag — a delivery provider, which is set up on its own page
 	 * rather than as one variable.
 	 */
-	missingEnv: { flag: FeatureFlagKey; vars: string[]; needsDeliveryProvider?: boolean } | null;
+	missingEnv: {
+		flag: FeatureFlagKey;
+		vars: string[];
+		needsDeliveryProvider?: boolean;
+		/** The server has had the variables since the dialog opened. */
+		isSet?: boolean;
+	} | null;
 	registry: FeatureFlagRegistry;
 	isSaving: boolean;
 }>();
@@ -33,6 +40,8 @@ defineEmits<{
 	closeMissingEnv: [];
 	confirmCascade: [];
 	confirmApproval: [];
+	/** Values were saved: look again at what is missing. */
+	refresh: [];
 }>();
 
 const { t } = useI18n();
@@ -127,14 +136,26 @@ const { flagKeyLabel } = useFeatureCopy();
 				{{ t('dashboard.admin.instance.features.missingEnv.openDelivery') }}
 			</UiButton>
 		</div>
-		<!-- The same copyable .env lines and `owlat` commands every delivery page
-		     hands over. This page cannot see the server's .env, so it does not wait
-		     for a connection. -->
+		<!-- The language model has a settings page of its own, with a test. -->
+		<div v-else-if="missingEnv?.vars.includes('LLM_PROVIDER')" class="space-y-3">
+			<p class="text-text-secondary">
+				{{ t('dashboard.admin.instance.features.missingEnv.aiBody') }}
+			</p>
+			<UiButton
+				variant="secondary"
+				to="/dashboard/admin/instance/ai-provider"
+				@click="$emit('closeMissingEnv')"
+			>
+				{{ t('dashboard.admin.instance.features.missingEnv.openAiProvider') }}
+			</UiButton>
+		</div>
 		<DeliveryEnvSetupSteps
 			v-else-if="missingEnv"
 			:variables="missingEnv.vars"
-			:connected="false"
+			:connected="missingEnv.isSet === true"
+			:connected-label="t('dashboard.admin.instance.features.missingEnv.set')"
 			:await-connection="false"
+			@refresh="$emit('refresh')"
 		/>
 
 		<template #footer>

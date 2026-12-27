@@ -29,7 +29,9 @@
  */
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
+import { serverSettingField } from '~/utils/serverSettingFields';
 import { streamLabel } from '~/utils/deliverabilityMeasurement';
+import DeliveryEnvSetupSteps from '~/lib/envSetupStepsAsync';
 import { useLocalized } from '~/composables/useLocalized';
 import { CircleInfoIcon } from '@coolicons/vue';
 
@@ -62,7 +64,7 @@ const adviceCopy = (line: { key: string; text: string }): string => {
 
 // Admin-gated on the backend, so a member who cannot manage domains must not
 // subscribe at all (matches YahooCflPanel / MtaStsModeCard).
-const { data: plan } = useConvexQuery(
+const { data: plan, refetch } = useConvexQuery(
 	api.domains.streamSubdomainWizard.getStreamSubdomainPlan,
 	() => (props.canManage ? { domainId: props.domainId } : 'skip')
 );
@@ -158,16 +160,20 @@ const recordPanels = computed(() =>
 
 type RejectedInput = ReadyPlan['bimiOffers'][number]['offer']['rejectedInputs'][number];
 
-const REJECTED_INPUT_LABELS: Record<RejectedInput, string> = {
+const BIMI_VARIABLES: Record<RejectedInput, string> = {
 	logoUrl: 'MTA_BIMI_LOGO_URL',
 	vmcUrl: 'MTA_BIMI_VMC_URL',
+};
+const REJECTED_INPUT_LABELS: Record<RejectedInput, string> = {
+	logoUrl: 'shared.serverSettings.fields.bimiLogo',
+	vmcUrl: 'shared.serverSettings.fields.bimiVmc',
 };
 
 /** Name the value to fix rather than silently rendering nothing. */
 const rejectedInputCopy = (keys: readonly RejectedInput[]): string =>
 	t('components.domains.streamSubdomainPlanPanel.bimiRejected', {
 		inputs: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(
-			keys.map((key) => REJECTED_INPUT_LABELS[key])
+			keys.map((key) => t(REJECTED_INPUT_LABELS[key]))
 		),
 	});
 
@@ -175,6 +181,22 @@ const rejectedInputCopy = (keys: readonly RejectedInput[]): string =>
 const bimiOffers = computed(() =>
 	(ready.value?.bimiOffers ?? []).filter((entry) => entry.offer.offered)
 );
+
+/** One logo and one certificate for every domain, so one input each. */
+const bimiInputs = computed(() => {
+	const offers = bimiOffers.value.map(({ offer }) => offer);
+	const isRejected = (key: RejectedInput) =>
+		offers.some((offer) => offer.rejectedInputs.includes(key));
+	const record = offers.find((offer) => offer.record)?.record;
+	return [
+		{ key: 'logoUrl' as const, isInUse: record !== undefined },
+		{ key: 'vmcUrl' as const, isInUse: record?.value.includes('; a=') === true },
+	].map(({ key, isInUse }) => ({
+		variable: BIMI_VARIABLES[key],
+		isInUse,
+		isRejected: isRejected(key),
+	}));
+});
 </script>
 
 <template>
@@ -304,6 +326,24 @@ const bimiOffers = computed(() =>
 			<p v-else class="mt-2 text-xs text-text-tertiary" data-testid="stream-subdomain-bimi-no-logo">
 				{{ t('components.domains.streamSubdomainPlanPanel.bimiNoLogo') }}
 			</p>
+		</div>
+		<div
+			v-if="bimiOffers.length > 0"
+			class="mt-3 space-y-4"
+			data-testid="stream-subdomain-bimi-form"
+		>
+			<DeliveryEnvSetupSteps
+				v-for="input in bimiInputs"
+				:key="input.variable"
+				:variables="[input.variable]"
+				:connected="input.isInUse"
+				:connected-label="t(serverSettingField(input.variable).label ?? input.variable)"
+				:await-connection="false"
+				:is-presence-unknown="input.isRejected"
+				replaceable
+				removable
+				@refresh="refetch"
+			/>
 		</div>
 	</section>
 </template>

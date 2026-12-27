@@ -81,7 +81,7 @@ describe('step 1 — the key is a presence check, per kind', () => {
 	it('names the missing side, and the MTA is a side too', () => {
 		expect(migrationTransportIssue(catalog())).toBeNull();
 		expect(say(migrationTransportIssue(catalog({ mandrill: false })))).toContain(
-			'MANDRILL_API_KEY'
+			'Mailchimp Transactional is not connected'
 		);
 		expect(say(migrationTransportIssue(catalog({ mta: false })))).toContain('nothing to migrate');
 	});
@@ -190,7 +190,9 @@ describe('step 4 — the preset shape', () => {
 		expect(migrationPresetIssue(catalog())).toBeNull();
 		// An unconfigured relay is written as disabled, which is exactly the state
 		// `setRoute` refuses — and it refuses in these words.
-		expect(say(migrationPresetIssue(catalog({ mandrill: false })))).toContain('MANDRILL_API_KEY');
+		expect(say(migrationPresetIssue(catalog({ mandrill: false })))).toContain(
+			'Mailchimp Transactional is not connected'
+		);
 		const noMta = migrationRoutePayloads(catalog({ mta: false }))[0];
 		expect(noMta?.providers[0]).toEqual({ providerType: 'mta', isEnabled: false });
 	});

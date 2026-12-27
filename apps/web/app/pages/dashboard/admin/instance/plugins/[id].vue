@@ -111,10 +111,21 @@ watch(
 	{ immediate: true }
 );
 
+// A secret is saved on its own, outside the form, so its presence follows the
+// live overview without touching the edits in progress.
+watch(
+	() => entry.value?.secretsSet,
+	(secretsSet) => {
+		if (secretsSet && initializedFor === entry.value?.pluginId) {
+			serverState.value = { ...serverState.value, secretsSet };
+		}
+	}
+);
+
 const isDirty = computed(() => hasPluginSettingsChanges(schema.value, form.value, baseline.value));
 // Required secrets whose deployment variable is absent. Surfaced as a persistent
-// warning, never as a save gate: they have no input on this form, so blocking the
-// submit on one would strand every editable setting behind a deployment change.
+// warning, never as a save gate: they are saved on their own, so blocking the
+// submit on one would strand every other setting behind it.
 const unsetSecrets = computed(() => unsetRequiredPluginSecrets(schema.value, serverState.value));
 // Both destructive paths (in-form "Reset to defaults" and the orphaned-plugin
 // "Clear residual settings") confirm before invoking reset(), so a single
@@ -372,6 +383,7 @@ function confirmOrphanClear() {
 									:secret-set="serverState.secretsSet[field.key] === true"
 									:disabled="isSaving || isResetting"
 									@update:model-value="form[field.key] = $event"
+									@secret-saved="refetch"
 								/>
 							</div>
 

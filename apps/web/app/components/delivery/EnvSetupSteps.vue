@@ -1,30 +1,43 @@
 <script setup lang="ts">
 /**
- * The one way a Delivery page asks an operator for an environment variable.
+ * The one way a page asks an operator for an environment variable.
  *
- * Credentials live in the server's `.env` by design, so a page that needs one
- * cannot set it. What it can do is hand over exactly what to paste, the exact
- * `owlat` command that does the same, and then notice on its own when the
- * server sees the value — so the operator is not left refreshing a page that
- * still says "missing" after the apply.
+ * The variables live in the server's `.env` whoever sets them. An admin types
+ * the values here and the server writes them; the `.env` lines and the `owlat`
+ * commands stay one click away for whoever keeps their configuration in files.
+ * Where the web app cannot write the file (the desktop app, a variable the
+ * installer owns, a server without the updater) those blocks are shown instead
+ * of the form.
  *
- * The page owns the question "is it connected?" (it already reads a query that
- * answers it); this component only asks it to look again, by emitting
- * `refresh` on an interval while the answer is no. Names only ever reach here:
- * both blocks end at the `=` / `<value>`, never at a secret.
+ * The page owns the question "is it set?" (it already reads a query that
+ * answers it); this component asks it to look again, by emitting `refresh`
+ * after a save and on an interval while the answer is no. Values only ever go
+ * to the server: nothing here can show one that is already set.
  */
-import {
-	buildDeliveryEnvSnippet,
-	buildEnvCliCommands,
-	ENV_CONNECTION_POLL_MS,
-} from '~/utils/deliveryEnvSnippet';
-import { CheckIcon, CircleCheckIcon, CopyIcon } from '@coolicons/vue';
+import { defineAsyncComponent } from 'vue';
+import { ENV_CONNECTION_POLL_MS } from '~/utils/deliveryEnvSnippet';
+import { composedSendProviderCatalogEntry } from '~/utils/composedSendProviderCatalog';
+import { isServerSettingKey } from '@owlat/shared/serverSettings';
+import { useServerSettings } from '~/composables/useServerSettings';
+import { isDesktopRuntime } from '~/lib/desktop/activeWorkspace';
+import EnvSetupForm from './EnvSetupForm.vue';
+import EnvSetupSnippets from './EnvSetupSnippets.vue';
+import ServerSettingsNotice from './ServerSettingsNotice.vue';
+import { CircleCheckIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
+
+// Loaded when a provider form opens: it brings the whole credential form along.
+const EnvSetupRelayForm = defineAsyncComponent({
+	loader: () => import('./EnvSetupRelayForm.vue'),
+	suspensible: false,
+});
 
 const props = withDefaults(
 	defineProps<{
 		/** Variable names the server still needs, in the order to show them. */
 		variables: readonly string[];
+		/** The provider they belong to, when they are its credentials. */
+		kind?: string;
 		/** The server reports the change as live. */
 		connected: boolean;
 		/** Sentence shown once connected; defaults to "Connected". */
@@ -32,22 +45,34 @@ const props = withDefaults(
 		/** Poll cadence while waiting. */
 		pollIntervalMs?: number;
 		/**
-		 * Non-secret values the page built itself (never a credential), filled
-		 * into both blocks instead of the blank / `<value>` placeholder.
+		 * Non-secret values the page built itself (never a credential), saved as
+		 * they are and filled into both blocks instead of a placeholder.
 		 */
 		values?: Readonly<Record<string, string>>;
+		/** Input labels the page knows better, by variable name. */
+		labels?: Readonly<Record<string, string>>;
 		/**
-		 * Whether the page can tell when the server has the value. Without that,
-		 * the blocks show but nothing polls or claims to be waiting.
+		 * Whether the page waits for the server to have the value. Without that,
+		 * nothing polls or claims to be waiting.
 		 */
 		awaitConnection?: boolean;
 		/** What loads the change after `owlat env`; defaults to `owlat apply`. */
 		applyCommands?: readonly string[];
+		/** Offer new values once connected. */
+		replaceable?: boolean;
+		/** Offer to unset the variables once connected. */
+		removable?: boolean;
+		/** The page cannot tell whether they are set, so removing is always offered. */
+		isPresenceUnknown?: boolean;
+		/** Another control on the page sets these, so fold the `.env` way too. */
+		foldEnv?: boolean;
 	}>(),
 	{
+		kind: undefined,
 		connectedLabel: undefined,
 		pollIntervalMs: ENV_CONNECTION_POLL_MS,
 		values: undefined,
+		labels: undefined,
 		awaitConnection: true,
 		applyCommands: undefined,
 	}
@@ -56,14 +81,62 @@ const props = withDefaults(
 const emit = defineEmits<{ refresh: [] }>();
 
 const { t } = useI18n();
-const { copy, isCopied } = useCopyToClipboard();
+const { isSaving, notice, save } = useServerSettings();
 
-const envSnippet = computed(() => buildDeliveryEnvSnippet(props.variables, props.values));
-const cliCommands = computed(() =>
-	buildEnvCliCommands(props.variables, props.values, props.applyCommands)
+const isReplacing = ref(false);
+const wasReplaced = ref(false);
+const isEnvOpen = ref(false);
+/** Remounts the form after a save, which drops the entered values from memory. */
+const formRound = ref(0);
+
+/** The desktop app ships no server routes, so there the `.env` file stays the only way. */
+const canSave = computed(
+	() =>
+		!isDesktopRuntime() && props.variables.length > 0 && props.variables.every(isServerSettingKey)
 );
-const showBlocks = computed(() => !props.connected && envSnippet.value !== '');
-const isWaiting = computed(() => showBlocks.value && props.awaitConnection);
+const isEditing = computed(
+	() => props.variables.length > 0 && (!props.connected || isReplacing.value)
+);
+/** The provider's own form, unless only some of its variables are asked for. */
+const formKind = computed(() => {
+	const required = composedSendProviderCatalogEntry(props.kind)?.requiredEnvVars ?? [];
+	const isWhole = required.length > 0 && required.every((key) => props.variables.includes(key));
+	return isWhole ? props.kind : undefined;
+});
+const hasFoldedEnv = computed(() => canSave.value || props.foldEnv);
+const isWaiting = computed(
+	() => !props.connected && props.variables.length > 0 && props.awaitConnection
+);
+const shownNotice = computed(() =>
+	// "Connected" says it already.
+	props.connected && notice.value?.kind === 'saved' && !wasReplaced.value ? null : notice.value
+);
+
+async function onSave(values: Record<string, string>) {
+	const wasConnected = props.connected;
+	if (await save(values)) {
+		wasReplaced.value = wasConnected;
+		isReplacing.value = false;
+		formRound.value++;
+		emit('refresh');
+	} else if (notice.value?.kind === 'unavailable') {
+		isEnvOpen.value = true;
+	}
+}
+
+function remove() {
+	return onSave(Object.fromEntries(props.variables.map((variable) => [variable, ''])));
+}
+
+// Another provider or variable is another question.
+watch(
+	() => [props.kind, props.variables.join()].join(':'),
+	() => {
+		isReplacing.value = false;
+		// The list empties when the values arrive; what was said about them stays.
+		if (props.variables.length > 0) notice.value = null;
+	}
+);
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -88,87 +161,89 @@ onBeforeUnmount(stopPolling);
 
 <template>
 	<div class="space-y-4" data-testid="env-setup-steps">
-		<p
-			v-if="connected"
-			class="inline-flex items-center gap-1.5 text-sm font-medium text-success"
-			role="status"
-			data-testid="env-setup-connected"
-		>
-			<CircleCheckIcon class="h-4 w-4" />
-			{{ connectedLabel ?? t('components.delivery.envSetupSteps.connected') }}
-		</p>
-
-		<template v-else-if="showBlocks">
-			<!-- A focused button's changed name is not announced, so the copy is. -->
-			<p class="sr-only" aria-live="polite">
-				{{ isCopied('env-setup-env') || isCopied('env-setup-cli') ? t('common.copied') : '' }}
+		<div v-if="connected" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+			<p
+				class="inline-flex items-center gap-1.5 text-sm font-medium text-success"
+				role="status"
+				data-testid="env-setup-connected"
+			>
+				<CircleCheckIcon class="h-4 w-4" />
+				{{ connectedLabel ?? t('components.delivery.envSetupSteps.connected') }}
 			</p>
-			<div>
-				<div class="mb-2 flex items-center justify-between gap-3">
-					<p class="text-xs font-medium text-text-primary">
-						{{ t('components.delivery.envSetupSteps.envTitle') }}
-					</p>
-					<UiButton
-						variant="ghost"
-						size="sm"
-						:aria-label="
-							isCopied('env-setup-env')
-								? t('common.copied')
-								: t('components.delivery.envSetupSteps.copyEnv')
-						"
-						data-testid="env-setup-copy-env"
-						@click="copy(envSnippet, 'env-setup-env')"
-					>
-						<component
-							:is="isCopied('env-setup-env') ? CheckIcon : CopyIcon"
-							class="h-3.5 w-3.5"
-							:class="isCopied('env-setup-env') ? 'text-success' : ''"
-						/>
-						{{ isCopied('env-setup-env') ? t('common.copied') : t('common.copy') }}
-					</UiButton>
-				</div>
-				<pre
-					class="select-all overflow-x-auto rounded-lg bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary"
-					data-testid="env-setup-env"
-					>{{ envSnippet }}</pre>
-				<p v-if="!values" class="mt-1.5 text-xs text-text-tertiary">
-					{{ t('components.delivery.envSetupSteps.blankValues') }}
-				</p>
-			</div>
+			<UiButton
+				v-if="replaceable && canSave"
+				variant="ghost"
+				size="sm"
+				:aria-expanded="isReplacing"
+				data-testid="env-setup-replace"
+				@click="isReplacing = !isReplacing"
+			>
+				{{ isReplacing ? t('common.cancel') : t('components.delivery.envSetupSteps.replace') }}
+			</UiButton>
+			<UiButton
+				v-if="removable && canSave && !isReplacing"
+				variant="ghost"
+				size="sm"
+				:loading="isSaving"
+				data-testid="env-setup-remove"
+				@click="remove"
+			>
+				{{ t('components.delivery.envSetupSteps.remove') }}
+			</UiButton>
+		</div>
 
-			<div>
-				<div class="mb-2 flex items-center justify-between gap-3">
-					<p class="text-xs font-medium text-text-primary">
-						{{ t('components.delivery.envSetupSteps.cliTitle') }}
-					</p>
-					<UiButton
-						variant="ghost"
-						size="sm"
-						:aria-label="
-							isCopied('env-setup-cli')
-								? t('common.copied')
-								: t('components.delivery.envSetupSteps.copyCommands')
-						"
-						data-testid="env-setup-copy-cli"
-						@click="copy(cliCommands, 'env-setup-cli')"
-					>
-						<component
-							:is="isCopied('env-setup-cli') ? CheckIcon : CopyIcon"
-							class="h-3.5 w-3.5"
-							:class="isCopied('env-setup-cli') ? 'text-success' : ''"
-						/>
-						{{ isCopied('env-setup-cli') ? t('common.copied') : t('common.copy') }}
-					</UiButton>
-				</div>
-				<pre
-					class="select-all overflow-x-auto rounded-lg bg-bg-surface px-3 py-2 font-mono text-xs text-text-primary"
-					data-testid="env-setup-cli"
-					>{{ cliCommands }}</pre>
-			</div>
+		<template v-if="isEditing && canSave">
+			<EnvSetupRelayForm
+				v-if="formKind"
+				:key="`${formKind}-${formRound}`"
+				:kind="formKind"
+				:is-saving="isSaving"
+				@save="onSave"
+			/>
+			<EnvSetupForm
+				v-else
+				:key="`${variables.join()}-${formRound}`"
+				:variables="variables"
+				:values="values"
+				:labels="labels"
+				:is-saving="isSaving"
+				@save="onSave"
+			/>
+			<UiButton
+				v-if="removable && isPresenceUnknown"
+				variant="ghost"
+				size="sm"
+				:loading="isSaving"
+				data-testid="env-setup-remove"
+				@click="remove"
+			>
+				{{ t('components.delivery.envSetupSteps.remove') }}
+			</UiButton>
+		</template>
 
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+		<ServerSettingsNotice :notice="shownNotice" />
+
+		<template v-if="isEditing">
+			<UiDisclosure
+				v-if="hasFoldedEnv"
+				v-model="isEnvOpen"
+				:label="t('components.delivery.envSetupSteps.envInstead')"
+				data-testid="env-setup-env-toggle"
+			>
+				<EnvSetupSnippets :variables="variables" :values="values" :apply-commands="applyCommands" />
+			</UiDisclosure>
+			<EnvSetupSnippets
+				v-else
+				:variables="variables"
+				:values="values"
+				:apply-commands="applyCommands"
+			/>
+
+			<div
+				v-if="isWaiting && (isEnvOpen || !hasFoldedEnv)"
+				class="flex flex-wrap items-center gap-x-3 gap-y-2"
+			>
 				<p
-					v-if="isWaiting"
 					class="inline-flex items-center gap-1.5 text-xs text-text-secondary"
 					role="status"
 					aria-live="polite"
@@ -178,7 +253,6 @@ onBeforeUnmount(stopPolling);
 					{{ t('components.delivery.envSetupSteps.waiting') }}
 				</p>
 				<UiButton
-					v-if="isWaiting"
 					variant="ghost"
 					size="sm"
 					data-testid="env-setup-check-now"
@@ -186,13 +260,6 @@ onBeforeUnmount(stopPolling);
 				>
 					{{ t('components.delivery.envSetupSteps.checkNow') }}
 				</UiButton>
-				<a
-					href="https://docs.owlat.app/developer/environment-variables"
-					target="_blank"
-					rel="noopener"
-					class="text-xs text-brand underline hover:text-brand-hover"
-					>{{ t('components.delivery.envSetupSteps.guideLink') }}</a
-				>
 			</div>
 		</template>
 	</div>

@@ -82,7 +82,7 @@ import {
 	type CoreSendProviderKind,
 	type TransportCredentialEnvKey,
 } from '@owlat/shared';
-import { CONVEX_RUNTIME_ENV_KEYS } from '@owlat/shared/convexRuntimeEnv';
+import { isConvexRuntimeEnvKey } from '@owlat/shared/convexRuntimeEnv';
 import { describe, expect, it } from 'vitest';
 import type { EnvKey } from '../../env';
 import { SEND_PROVIDER_CATALOG } from '../catalog';
@@ -199,9 +199,8 @@ describe('every env variable the catalog declares is one the deployment can carr
 			// `apps/setup-cli/scripts/check-env-keys-sync.sh` holds this list EQUAL to
 			// the `EnvKey` union minus the `CONVEX_SITE_URL` built-in. A name missing
 			// from both lists fails here; a name in `EnvKey` alone fails that script.
-			const runtime = new Set<string>(CONVEX_RUNTIME_ENV_KEYS);
 			const unpushed = DECLARED_VARIABLES.filter(
-				(variable) => variable.kind === kind && !runtime.has(variable.name)
+				(variable) => variable.kind === kind && !isConvexRuntimeEnvKey(variable.name)
 			);
 			expect(
 				unpushed.map((variable) => `${variable.field}: ${variable.name}`),

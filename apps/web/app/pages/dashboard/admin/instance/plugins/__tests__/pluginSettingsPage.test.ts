@@ -1,10 +1,9 @@
 /**
  * The plugin settings page's save path.
  *
- * A secret is env-supplied and renders read-only, so a `required` secret whose
- * deployment variable is absent must NOT block the form: the page would
- * otherwise refuse to save every other setting while naming a field that has no
- * input. It is surfaced as a persistent warning instead.
+ * A secret is saved on its own, outside the form, so a `required` secret whose
+ * variable is absent must NOT block the form: the page would otherwise refuse to
+ * save every other setting. It is surfaced as a persistent warning instead.
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
@@ -43,6 +42,8 @@ vi.mock('~/plugins/plugin-composition.generated', () => ({
 import { i18nStubs } from '~/__tests__/i18n';
 import PluginSettingsPage from '../[id].vue';
 import { mountDashboardPage } from '~/__tests__/a11y';
+
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
 
 const overview = ref<unknown>(undefined);
 const setPluginSettings = vi.fn();
@@ -141,6 +142,19 @@ describe('plugin settings page — absent required secret', () => {
 	it('warns which environment variable the deployment still needs', () => {
 		const wrapper = mountPage();
 		expect(wrapper.text()).toContain('PLUGIN_SLACK_SIGNING_SECRET');
+	});
+
+	it('drops the warning once the secret is saved, and keeps unsaved edits', async () => {
+		const wrapper = mountPage();
+		await wrapper.get('input[type="text"]').setValue('#ops');
+		const plugin = (overview.value as { plugins: Record<string, unknown>[] }).plugins[0]!;
+		overview.value = {
+			plugins: [{ ...plugin, secretsSet: { signingSecret: true } }],
+			orphaned: [],
+		};
+		await flushPromises();
+		expect(wrapper.text()).not.toContain('needs a value below');
+		expect(wrapper.get<HTMLInputElement>('input[type="text"]').element.value).toBe('#ops');
 	});
 
 	it('still blocks the save on a required field the operator CAN fill', async () => {

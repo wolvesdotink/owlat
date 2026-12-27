@@ -9,6 +9,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import DmarcReportingPanel from '../DmarcReportingPanel.vue';
 import { createTestI18n, i18nStubs } from '~/__tests__/i18n';
 
+vi.mock('~/lib/envSetupStepsAsync', () => import('~/__tests__/envSetupStepsStub'));
+
 Object.assign(globalThis, { useI18n: i18nStubs.useI18n });
 
 let queryArgs: unknown;
@@ -112,7 +114,29 @@ describe('DmarcReportingPanel', () => {
 		expect(external.text()).toContain('mailto:r@elsewhere.example');
 		expect(external.find('[data-testid="dmarc-reports-link"]').exists()).toBe(false);
 		const none = mountPanel(setup({ mode: 'none', reportAddress: null }));
-		expect(none.text()).toContain('MTA_DMARC_RUA');
+		const address = none.get('[data-testid="env-setup-steps"]');
+		expect(address.attributes('data-variables')).toBe('MTA_DMARC_RUA');
+		expect(address.attributes('data-connected')).toBe('false');
+	});
+
+	it('offers to update a record generated before the address changed', async () => {
+		const external = {
+			mode: 'external',
+			reportAddress: null,
+			externalRua: 'mailto:r@elsewhere.example',
+		};
+		const current = mountPanel(setup(external));
+		expect(current.find('[data-testid="dmarc-record-outdated"]').exists()).toBe(false);
+
+		const outdated = mountPanel(setup({ ...external, isRecordCurrent: false }));
+		await outdated.get('[data-testid="dmarc-record-outdated"] button').trigger('click');
+		await flushPromises();
+		expect(run).toHaveBeenCalledWith({
+			domainId: 'domain_1',
+			policy: 'quarantine',
+			subdomainPolicy: 'none',
+			pct: 50,
+		});
 	});
 
 	it('stays hidden, without subscribing, for members who cannot manage domains', () => {

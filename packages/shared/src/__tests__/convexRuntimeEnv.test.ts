@@ -30,6 +30,12 @@ describe('selectRuntimeEnvVars', () => {
 		expect(out).not.toHaveProperty('REDIS_PASSWORD');
 	});
 
+	it('picks the variables a plugin reads, which no list names', () => {
+		expect(
+			selectRuntimeEnvVars({ PLUGIN_ACME_TOKEN: 'token', PLUGIN_ACME_REGION: '', ACME_TOKEN: 'x' })
+		).toEqual([['PLUGIN_ACME_TOKEN', 'token']]);
+	});
+
 	// The deploy-time RESEED contract for secrets sealed at rest in the .env
 	// backup copy: sealed tokens are unsealed before the env push, plain values
 	// pass through untouched (legacy .env), and an unopenable token FAILS CLOSED

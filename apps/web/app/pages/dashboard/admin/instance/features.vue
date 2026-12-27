@@ -100,6 +100,17 @@ const missingEnv = ref<{
 	vars: string[];
 	needsDeliveryProvider?: boolean;
 } | null>(null);
+/** The same dialog, once the values it asked for have arrived. */
+const missingEnvState = computed(() => {
+	const asked = missingEnv.value;
+	if (!asked) return null;
+	const stillMissing = configStatusError.value ? undefined : flagsConfigStatus.value?.[asked.flag];
+	const isSet =
+		asked.vars.length > 0 &&
+		flagsConfigStatus.value != null &&
+		!asked.vars.some((variable) => stillMissing?.includes(variable));
+	return { ...asked, isSet: isSet && !configStatusError.value };
+});
 const pendingPluginApproval = ref<{
 	flag: FeatureFlagKey;
 	capabilities: readonly string[];
@@ -327,12 +338,13 @@ async function togglePack(packKey: FeaturePackKey) {
 		<FeatureFlagToggleDialogs
 			:pending-cascade="pendingCascade"
 			:pending-plugin-approval="pendingPluginApproval"
-			:missing-env="missingEnv"
+			:missing-env="missingEnvState"
 			:registry="featureFlagRegistry"
 			:is-saving="isSavingFlag"
 			@close-cascade="pendingCascade = null"
 			@close-approval="pendingPluginApproval = null"
 			@close-missing-env="missingEnv = null"
+			@refresh="retryConfigStatus"
 			@confirm-cascade="confirmCascade"
 			@confirm-approval="confirmPluginApproval"
 		/>
