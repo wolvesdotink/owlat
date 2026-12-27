@@ -8,12 +8,14 @@
  */
 import { isConvexRuntimeEnvKey, pushConvexRuntimeEnv } from './convexRuntimeEnv';
 import { sealRelayPasswordForBackup } from './envBackupBox';
+import { projectCanonicalMtaRuntimeEnv } from './outboundIdentity';
+import { isOutboundIpPoolKey, parseOutboundIpPools } from './outboundIpPools';
 import { isMtaContainerKey } from './serverSettings';
 import { readEnvFile, writeEnvFile } from './setupEnv';
 
 export type EnvChangeResult =
-	/** Nothing was changed anywhere. */
-	| { ok: false; stage: 'push' | 'write'; reason: string }
+	/** Nothing was changed anywhere. `refused`: the mail server would not start with it. */
+	| { ok: false; stage: 'refused' | 'push' | 'write'; reason: string }
 	| {
 			ok: true;
 			/** The deployment has the new values. False without an admin key in `.env`. */
@@ -50,6 +52,16 @@ export async function applyEnvChange(change: EnvChange): Promise<EnvChangeResult
 	}
 
 	const runtime = Object.entries(changes).filter(([key]) => isConvexRuntimeEnvKey(key));
+	if (Object.keys(changes).some(isOutboundIpPoolKey)) {
+		// Checked against the merged file, because only `.env` says whether IPv6 is on.
+		try {
+			parseOutboundIpPools(merged);
+		} catch (err) {
+			return { ok: false, stage: 'refused', reason: (err as Error).message };
+		}
+		// Convex reads both pools as one list, for the SPF record it hands out.
+		runtime.push(['MTA_IP_POOLS', projectCanonicalMtaRuntimeEnv(merged)['MTA_IP_POOLS'] ?? '']);
+	}
 	const mtaChanged = Object.entries(changes).some(
 		([key, value]) => isMtaContainerKey(key) && value !== (existing[key] ?? '')
 	);

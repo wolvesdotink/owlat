@@ -57,6 +57,8 @@ describe('what the web app may write to .env', () => {
 			...relays.flatMap((entry) => [...entry.requiredEnvVars, ...(entry.optionalEnvVars ?? [])]),
 			'SES_SNS_TOPIC_ARN',
 			'EHLO_HOSTNAMES',
+			'IP_POOLS_TRANSACTIONAL',
+			'IP_POOLS_CAMPAIGN',
 			'MTA_BIMI_LOGO_URL',
 			'MTA_BIMI_VMC_URL',
 			'MTA_DMARC_RUA',

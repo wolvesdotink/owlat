@@ -7,7 +7,8 @@ import { formatNumber, formatCompactRelativeTime } from '~/utils/formatters';
 import { healthChipClass, healthDotClass } from '~/utils/healthTone';
 import { outboundIpPresentation } from '~/utils/outboundIpStatus';
 import { useLocalized } from '~/composables/useLocalized';
-import { ArrowRightIcon, ExternalLinkIcon } from '@coolicons/vue';
+import OutboundIpVerdict from './OutboundIpVerdict.vue';
+import { ArrowRightIcon } from '@coolicons/vue';
 
 type Overview = NonNullable<
 	FunctionReturnType<typeof api.analytics.reputationQueries.getSendingOverview>
@@ -56,8 +57,6 @@ function dnsblLabel(status: string | null | undefined): string {
 	const key = status === null || status === undefined ? undefined : DNSBL_STATUS_KEYS[status];
 	return key === undefined ? t('common.unknown') : t(key);
 }
-
-const DOCS_BASE = 'https://docs.owlat.app';
 </script>
 
 <template>
@@ -71,9 +70,19 @@ const DOCS_BASE = 'https://docs.owlat.app';
 					{{ t('components.delivery.sendingDetails.subtitle') }}
 				</p>
 			</div>
-			<span v-if="lastSynced" class="text-xs text-text-tertiary shrink-0">
-				{{ t('components.delivery.sendingDetails.synced', { relativeTime: lastSynced }) }}
-			</span>
+			<div class="flex shrink-0 flex-col items-end gap-1">
+				<NuxtLink
+					to="/dashboard/admin/delivery/ip-pools"
+					class="inline-flex items-center gap-1 text-sm font-medium text-brand hover:text-brand-hover"
+					data-testid="sending-details-manage"
+				>
+					{{ t('components.delivery.sendingDetails.manage') }}
+					<ArrowRightIcon class="h-3.5 w-3.5" />
+				</NuxtLink>
+				<span v-if="lastSynced" class="text-xs text-text-tertiary">
+					{{ t('components.delivery.sendingDetails.synced', { relativeTime: lastSynced }) }}
+				</span>
+			</div>
 		</div>
 
 		<div v-if="ips.length === 0" class="px-5 py-5 text-sm text-text-secondary">
@@ -144,61 +153,7 @@ const DOCS_BASE = 'https://docs.owlat.app';
 					</div>
 				</div>
 
-				<!-- Only a problem earns a tinted callout; a healthy IP gets one quiet
-     line, so a multi-IP server is not a wall of green. -->
-				<div
-					class="text-sm"
-					:class="
-						ip.presentation.tone === 'error'
-							? 'rounded-lg border px-3 py-2.5 border-error/20 bg-error/10 text-error'
-							: ip.presentation.tone === 'warning'
-								? 'rounded-lg border px-3 py-2.5 border-warning/20 bg-warning/10 text-warning'
-								: 'text-text-secondary'
-					"
-				>
-					<p>
-						{{ localized(ip.presentation.detail) }}
-						<template v-if="ip.presentation.consequence">
-							{{ localized(ip.presentation.consequence) }}
-						</template>
-					</p>
-					<p v-if="ip.presentation.remediation" class="mt-1">
-						{{ localized(ip.presentation.remediation) }}
-						<template v-if="ip.blockReasons?.includes('fcrdns')">
-							<I18nT
-								keypath="components.delivery.sendingDetails.ptrRemediation"
-								tag="span"
-								scope="global"
-							>
-								<template #ehlo>
-									<code class="font-mono">{{ ip.fcrdns?.ehlo }}</code>
-								</template>
-							</I18nT>
-						</template>
-					</p>
-					<NuxtLink
-						v-if="ip.presentation.linksBlocklistLookups"
-						to="/dashboard/admin/delivery/transport#blocklist-lookups"
-						class="mt-2 inline-flex items-center gap-1 font-medium underline underline-offset-2"
-						data-testid="sending-details-blocklist-lookups"
-					>
-						{{ t('components.delivery.sendingDetails.openBlocklistLookups') }}
-						<ArrowRightIcon class="w-3.5 h-3.5" />
-					</NuxtLink>
-					<div v-if="ip.dnsblDefinitions.length > 0" class="mt-2 flex flex-wrap gap-2">
-						<a
-							v-for="list in ip.dnsblDefinitions"
-							:key="list.id"
-							:href="`${DOCS_BASE}${list.runbookPath}`"
-							target="_blank"
-							rel="noopener"
-							class="inline-flex items-center gap-1 font-medium underline underline-offset-2"
-						>
-							{{ t('components.delivery.sendingDetails.recoverySteps', { blocklist: list.name }) }}
-							<ExternalLinkIcon class="w-3 h-3" />
-						</a>
-					</div>
-				</div>
+				<OutboundIpVerdict :ip="ip" />
 			</section>
 		</div>
 

@@ -107,7 +107,7 @@ describe('SendingDetails', () => {
 				},
 			},
 		});
-		const links = wrapper.findAll('a');
+		const links = wrapper.findAll('a[target="_blank"]');
 		expect(links.map((link) => link.text())).toEqual([
 			'Barracuda recovery steps',
 			'Abusix recovery steps',

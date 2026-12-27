@@ -10,6 +10,7 @@
  * Data only, and browser-safe: the forms ask it which variables they can offer.
  */
 import { CORE_SEND_PROVIDER_CATALOG_ENTRIES, isOwnSendProviderKind } from './sendProviderCatalog';
+import { OUTBOUND_IP_POOL_ENV_KEYS } from './outboundIpPools';
 import { PROVIDER_ENV_KEYS } from './setupSendingPresets';
 
 const RELAY_ENTRIES = CORE_SEND_PROVIDER_CATALOG_ENTRIES.filter(
@@ -25,7 +26,11 @@ const RELAY_REQUIRED_KEYS: ReadonlySet<string> = new Set(
  * Variables the MTA reads from its container environment, so a change takes
  * effect only once compose recreates the container.
  */
-const MTA_CONTAINER_KEYS: ReadonlySet<string> = new Set(['EHLO_HOSTNAMES', 'OUTBOUND_TLS_MODE']);
+const MTA_CONTAINER_KEYS: ReadonlySet<string> = new Set([
+	...Object.values(OUTBOUND_IP_POOL_ENV_KEYS),
+	'EHLO_HOSTNAMES',
+	'OUTBOUND_TLS_MODE',
+]);
 
 /**
  * The own MTA's required variables are absent on purpose: the installer mints
@@ -35,6 +40,7 @@ const SETTABLE_KEYS: ReadonlySet<string> = new Set([
 	...RELAY_REQUIRED_KEYS,
 	...RELAY_ENTRIES.flatMap((entry): readonly string[] => entry.optionalEnvVars ?? []),
 	'SES_SNS_TOPIC_ARN',
+	...Object.values(OUTBOUND_IP_POOL_ENV_KEYS),
 	'EHLO_HOSTNAMES',
 	'MTA_BIMI_LOGO_URL',
 	'MTA_BIMI_VMC_URL',

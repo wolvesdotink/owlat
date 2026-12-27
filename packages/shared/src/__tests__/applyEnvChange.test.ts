@@ -90,4 +90,38 @@ describe('applyEnvChange', () => {
 		expect(result).toMatchObject({ ok: false, stage: 'write' });
 		expect(fetchImpl).not.toHaveBeenCalled();
 	});
+
+	it('tells Convex about both pools when one of them changes', async () => {
+		writeFileSync(
+			envPath,
+			`${INITIAL}IP_POOLS_TRANSACTIONAL=203.0.113.10\nIP_POOLS_CAMPAIGN=203.0.113.11\n`
+		);
+		const campaign = '203.0.113.11,203.0.113.12';
+		expect(await apply({ IP_POOLS_CAMPAIGN: campaign })).toEqual({
+			ok: true,
+			live: true,
+			mtaChanged: true,
+		});
+		expect(pushed()).toEqual([['MTA_IP_POOLS', '203.0.113.10,203.0.113.11,203.0.113.12']]);
+		expect(readFileSync(envPath, 'utf-8')).toContain(campaign);
+	});
+
+	it.each([
+		['an address that is not one', '203.0.113.300', /not a valid bare IP/],
+		['an empty pool', '', /at least one IP/],
+		['IPv6 while it is switched off', '203.0.113.11,2001:db8::11', /MTA_IPV6_ENABLED/],
+	])(
+		'changes nothing for a pool the mail server would not start with: %s',
+		async (_, pool, why) => {
+			const env = `${INITIAL}IP_POOLS_TRANSACTIONAL=203.0.113.10\nIP_POOLS_CAMPAIGN=203.0.113.11\n`;
+			writeFileSync(envPath, env);
+			expect(await apply({ IP_POOLS_CAMPAIGN: pool })).toEqual({
+				ok: false,
+				stage: 'refused',
+				reason: expect.stringMatching(why),
+			});
+			expect(fetchImpl).not.toHaveBeenCalled();
+			expect(readFileSync(envPath, 'utf-8')).toBe(env);
+		}
+	);
 });

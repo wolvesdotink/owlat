@@ -139,6 +139,13 @@ describe('what it applies', () => {
 		expect(commandMock).not.toHaveBeenCalled();
 	});
 
+	it('refuses a pool the mail server would not start with, and leaves it running', async () => {
+		const res = await post({ IP_POOLS_TRANSACTIONAL: '203.0.113.10', IP_POOLS_CAMPAIGN: 'mail2' });
+		expect(res.status).toBe(400);
+		expect(commandMock).not.toHaveBeenCalled();
+		expect(readFileSync(ENV_FILE, 'utf-8')).toBe(INITIAL_ENV);
+	});
+
 	it('answers that the setting is saved when the mail server cannot be recreated', async () => {
 		const run = commandMock.getMockImplementation()!;
 		commandMock.mockImplementation((file: string, args: string[]) => {

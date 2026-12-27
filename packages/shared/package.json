@@ -186,6 +186,10 @@
 			"types": "./src/outboundIdentity.ts",
 			"import": "./src/outboundIdentity.ts"
 		},
+		"./outboundIpPools": {
+			"types": "./src/outboundIpPools.ts",
+			"import": "./src/outboundIpPools.ts"
+		},
 		"./dane": {
 			"types": "./src/dane.ts",
 			"import": "./src/dane.ts"
