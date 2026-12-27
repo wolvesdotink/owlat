@@ -233,6 +233,18 @@ export async function discardSnapshot(): Promise<void> {
 	await rm(SNAPSHOT_DIR, { recursive: true, force: true });
 }
 
+/**
+ * Remove what a capture has copied so far and keep the journal, which names the
+ * containers still to be started. Never throws: they are started either way.
+ */
+export async function dropCopies(): Promise<void> {
+	try {
+		await rm(join(SNAPSHOT_DIR, 'data'), { recursive: true, force: true });
+	} catch (err) {
+		console.error('[update] could not remove a partial copy:', err);
+	}
+}
+
 export interface Plumbing {
 	image: string;
 	/** The snapshot directory as the HOST sees it, for a helper's `-v`. */
@@ -264,7 +276,7 @@ export async function helperPlumbing(installation: string): Promise<Plumbing | n
 /**
  * `docker run` for a helper that only copies files: no network, no Docker
  * access, removed when it exits. It runs the updater's own image (already on
- * the host), whose busybox has `tar`, `du` and `find`. It carries this
+ * the host), whose busybox has every tool they call. It carries this
  * installation's label, so one a lost client left running is found and
  * stopped before the next update or rollback (deployRun.ts).
  */

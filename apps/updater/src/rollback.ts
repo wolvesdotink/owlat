@@ -16,6 +16,7 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeOwnerOnlyFile } from '@owlat/shared/ownerOnlyFile';
+import { gib } from '@owlat/shared/updateDiskSpace';
 import { errorMessage } from '@owlat/shared';
 import { exec, OWLAT_DIR } from './http.js';
 import { composeArgvIn, oneLine, servicesToRecreate } from './rollout.js';
@@ -34,6 +35,7 @@ import {
 	SNAPSHOT_DIR,
 	statefulContainers,
 	UNFINISHED_STATES,
+	type Plumbing,
 	type Snapshot,
 	type SnapshotStep,
 } from './snapshot.js';
@@ -70,6 +72,53 @@ async function damagedPayload(snapshot: Snapshot): Promise<string | null> {
 			await readFile(join(SNAPSHOT_DIR, 'config', file), 'utf-8');
 		} catch {
 			return `its copy of ${file} is missing`;
+		}
+	}
+	return null;
+}
+
+/** Room left over by a restore, for file system overhead and so the stores can start. */
+const RESTORE_MARGIN_BYTES = 64 * 1024 ** 2;
+
+/** Per folder it is given: its filesystem, the KiB free there, and the KiB the folder takes. */
+const ROOM =
+	'for m; do echo "$(stat -c %d "$m") ' +
+	`$(df -Pk "$m" | awk 'NR == 2 { print $4 }') $(du -sk "$m" | cut -f1)"; done`;
+
+/**
+ * Why the copies do not fit where they go, or null when they do. The restore
+ * empties and refills one volume after the other, so the room a volume's data
+ * takes counts as free from its own turn on, not before. Asked per filesystem,
+ * because volumes and binds can be on different ones. Room that cannot be read
+ * refuses nothing: the rollback is the way out of a failed update.
+ */
+async function missingRoom(plumbing: Plumbing, snapshot: Snapshot): Promise<string | null> {
+	const { mounts } = snapshot;
+	if (mounts.length === 0) return null;
+	const binds = mounts.map((mount, i) => `${mount.source}:/m${i}:ro`);
+	const paths = mounts.map((_, i) => `/m${i}`);
+	const read = await exec(
+		'docker',
+		helperRun(plumbing, binds, 'sh', ['-c', ROOM, 'sh', ...paths]),
+		OWLAT_DIR
+	);
+	const rows = read.stdout.trim().split('\n');
+	if (!read.ok || rows.length !== mounts.length || !rows.every((r) => /^\d+ \d+ \d+$/.test(r))) {
+		console.error('[rollback] free disk space could not be read, so it is not checked');
+		return null;
+	}
+	const disks = new Map<string, { needed: number; free: number }>();
+	for (const [i, mount] of mounts.entries()) {
+		const [id = '', free, used] = (rows[i] ?? '').split(' ');
+		const disk = disks.get(id) ?? { needed: RESTORE_MARGIN_BYTES, free: Number(free) * 1024 };
+		disk.needed += mount.bytes ?? 0;
+		disk.free += Number(used) * 1024;
+		disks.set(id, disk);
+		if (disk.needed > disk.free) {
+			return (
+				`not enough disk space to put the data back: it needs ${gib(disk.needed)}, and ` +
+				`${gib(disk.free)} is free, counting the data replaced by then`
+			);
 		}
 	}
 	return null;
@@ -201,6 +250,13 @@ async function restoreAndStart(
 		const reason = `could not stop a container an update or rollback of this install started (${settled.reason})`;
 		fail('rollback-restore', reason);
 		return result('untouched', `${reason}. Nothing was restored.`);
+	}
+
+	// Before anything is stopped, so a refusal leaves everything running.
+	const noRoom = await missingRoom(plumbing, snapshot);
+	if (noRoom) {
+		fail('rollback-restore', noRoom);
+		return result('untouched', `${noRoom}. Nothing was restored.`);
 	}
 
 	const previousState = snapshot.state;
