@@ -44,9 +44,8 @@ const OUTLOOK_RESET_STYLE =
  * The measure and the text size are the reader's settings and live in the
  * separate comfort block below.
  *
- * `pre` wraps: a plain-text body arrives as a `<pre style="white-space:pre-wrap">`,
- * but the sanitizer allowlist has no `white-space`, so the inline style is
- * stripped and every plain-text message ran off the card on one line.
+ * `pre` wraps, also where the sender did not ask for it: a plain-text original
+ * in one would run off the card on one line.
  */
 function simpleMeasureStyle(quoteBorder: string, quoteText: string): string {
 	return (
@@ -107,7 +106,8 @@ function buildSchemeStyle(scheme: PostboxRenderScheme, kind: EmailHtmlKind): str
 			`html,body{${base}color:${POSTBOX_DARK_PALETTE.text};background:${POSTBOX_DARK_PALETTE.background};}` +
 			'img{max-width:100%;height:auto;}' +
 			`a{color:${POSTBOX_DARK_PALETTE.link};}` +
-			`blockquote{border-color:${POSTBOX_DARK_PALETTE.mutedBorder};}` +
+			// Over the sender's own, which was picked for a light page.
+			`blockquote{border-color:${POSTBOX_DARK_PALETTE.mutedBorder}!important;}` +
 			OUTLOOK_RESET_STYLE +
 			(kind === 'simple'
 				? simpleMeasureStyle(POSTBOX_DARK_PALETTE.mutedBorder, POSTBOX_DARK_PALETTE.mutedText)

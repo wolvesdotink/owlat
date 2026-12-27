@@ -17,7 +17,19 @@
 import type { IOptions } from 'sanitize-html';
 import { keepListStart } from './html';
 
-/** Subset of CSS properties safe to inline in received mail. */
+/**
+ * One side of a border: a width, a style and a colour. The colour functions are
+ * named and take only numbers, so no address and no nested function fits in.
+ */
+const BORDER_SIDE = [/^(?:[#\w\s.%-]|(?<![\w-])(?:rgb|hsl)a?\([\d\s.,%/]*\))+$/i];
+
+const WORD_BREAK = [/^(normal|break-word|break-all|keep-all|anywhere)$/i];
+
+/**
+ * Subset of CSS properties safe to inline in received mail. It covers what a
+ * mail written in Owlat consists of, so a sent copy looks like the mail did: the
+ * bar of a quote, the line of a design, the line breaks of a plain-text original.
+ */
 const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
 	color: [/^.+$/],
 	'background-color': [/^.+$/],
@@ -29,13 +41,21 @@ const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
 	'background-position': [/^.+$/],
 	'background-repeat': [/^(repeat|no-repeat|repeat-x|repeat-y|space|round)$/i],
 	'background-size': [/^.+$/],
-	'font-size': [/^[\d.]+(px|pt|em|rem|%)$/i],
+	'font-size': [/^(0|[\d.]+(px|pt|em|rem|%))$/i],
 	'font-family': [/^[A-Za-z0-9 ,"'\-_]+$/],
 	'font-weight': [/^(normal|bold|bolder|lighter|[1-9]00)$/i],
 	'font-style': [/^(normal|italic|oblique)$/i],
 	'text-align': [/^(left|right|center|justify|start|end)$/i],
 	'text-decoration': [/^(none|underline|overline|line-through)( \w+)*$/i],
-	'line-height': [/^[\d.]+(px|pt|em|rem|%)?$/i],
+	'text-transform': [/^(none|uppercase|lowercase|capitalize)$/i],
+	// Letters may move a little closer, not on top of each other.
+	'letter-spacing': [/^(normal|0|[\d.]+(px|pt|em|rem)|-\d(\.\d+)?(px|pt)|-0?\.\d+(em|rem))$/i],
+	// The columns of a design set 0 on the row and `normal` again on each column.
+	'line-height': [/^(normal|[\d.]+(px|pt|em|rem|%)?)$/i],
+	'white-space': [/^pre-wrap$/i],
+	'word-break': WORD_BREAK,
+	'word-wrap': WORD_BREAK,
+	'overflow-wrap': WORD_BREAK,
 	padding: [/^[\d.\s\-a-z%]+$/i],
 	'padding-top': [/^[\d.\-a-z%]+$/i],
 	'padding-right': [/^[\d.\-a-z%]+$/i],
@@ -47,6 +67,11 @@ const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
 	'margin-bottom': [/^[\d.\-a-z%]+$/i],
 	'margin-left': [/^[\d.\-a-z%]+$/i],
 	border: [/^[\d.\s\-a-z#%(),]+$/i],
+	'border-top': BORDER_SIDE,
+	'border-right': BORDER_SIDE,
+	'border-bottom': BORDER_SIDE,
+	'border-left': BORDER_SIDE,
+	'border-collapse': [/^(collapse|separate)$/i],
 	'border-color': [/^.+$/],
 	'border-style': [/^(none|solid|dashed|dotted|double)$/i],
 	'border-width': [/^[\d.\s\-a-z%]+$/i],
@@ -56,6 +81,7 @@ const STYLE_PROPERTY_PATTERNS: Record<string, RegExp[]> = {
 	'max-width': [/^[\d.\-a-z%]+$/i],
 	'min-width': [/^[\d.\-a-z%]+$/i],
 	'max-height': [/^[\d.\-a-z%]+$/i],
+	'min-height': [/^[\d.\-a-z%]+$/i],
 	display: [/^(inline|block|inline-block|none|table|table-row|table-cell)$/i],
 	'vertical-align': [/^(top|middle|bottom|baseline)$/i],
 };
@@ -86,6 +112,7 @@ export const POSTBOX_SANITIZE_CONFIG: IOptions = {
 		'sub',
 		'sup',
 		'mark',
+		's',
 		'a',
 		'ul',
 		'ol',
@@ -115,7 +142,7 @@ export const POSTBOX_SANITIZE_CONFIG: IOptions = {
 		th: ['colspan', 'rowspan', 'align', 'valign', 'bgcolor', 'width', 'height'],
 		table: ['width', 'cellspacing', 'cellpadding', 'border', 'align', 'bgcolor'],
 		tr: ['align', 'valign', 'bgcolor'],
-		'*': ['style', 'class'],
+		'*': ['style', 'class', 'dir'],
 	},
 	// `cid:` and `data:` permitted on images so inline attachments and
 	// tracking-pixel substitutes render; explicitly excluded from <a href>.
