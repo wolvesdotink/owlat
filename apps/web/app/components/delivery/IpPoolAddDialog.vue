@@ -96,6 +96,7 @@ type Check = Extract<NonNullable<typeof result.value>, { ok: true }>['checks'][n
 function checkDetail(entry: Check): string {
 	// The two that build on the reverse DNS name are open for another reason once it exists.
 	if (entry.status === 'unknown' && report.value?.ptrName && entry.id !== 'spf') {
+		if (entry.id === 'greeting') return t('components.delivery.ipPools.check.greeting.unset');
 		return t('components.delivery.ipPools.checkFailed');
 	}
 	return t(`components.delivery.ipPools.check.${entry.id}.${entry.status}`, {
@@ -176,48 +177,51 @@ function add() {
 				</div>
 			</fieldset>
 
-			<section v-if="report" aria-live="polite" data-testid="ip-pool-add-report">
-				<h3 class="mb-2 text-sm font-medium text-text-primary">
-					{{
-						isAllClear
-							? t('components.delivery.ipPools.add.allClear')
-							: t('components.delivery.ipPools.add.someOpen')
-					}}
-				</h3>
-				<ul class="divide-y divide-border-subtle rounded-lg border border-border-subtle">
-					<li v-for="entry in checks" :key="entry.id" class="flex items-start gap-3 px-4 py-3">
-						<component
-							:is="entry.icon"
-							class="mt-0.5 h-4 w-4 shrink-0"
-							:class="entry.class"
-							aria-hidden="true"
-						/>
-						<div class="min-w-0">
-							<p class="font-medium text-text-primary">
-								{{ entry.title }}
-								<span class="sr-only">{{
-									t(`components.delivery.ipPools.checkStatus.${entry.status}`)
-								}}</span>
-							</p>
-							<p class="mt-0.5 break-words text-text-secondary">{{ entry.detail }}</p>
-							<NuxtLink
-								v-if="entry.id === 'greeting' && entry.status === 'fail'"
-								to="/dashboard/admin/delivery/transport"
-								class="mt-1 inline-block font-medium text-brand hover:text-brand-hover"
-							>
-								{{ t('components.delivery.ipPools.check.greeting.link') }}
-							</NuxtLink>
-						</div>
-					</li>
-				</ul>
-				<UiErrorAlert
-					v-if="report.sharesEgress"
-					class="mt-3"
-					variant="warning"
-					:title="t('components.delivery.ipPools.add.natTitle')"
-					:message="t('components.delivery.ipPools.add.natBody', { ip: report.address })"
-				/>
-			</section>
+			<!-- Always there, because a live region that appears with its text is not read out. -->
+			<div aria-live="polite">
+				<section v-if="report" data-testid="ip-pool-add-report">
+					<h3 class="mb-2 text-sm font-medium text-text-primary">
+						{{
+							isAllClear
+								? t('components.delivery.ipPools.add.allClear')
+								: t('components.delivery.ipPools.add.someOpen')
+						}}
+					</h3>
+					<ul class="divide-y divide-border-subtle rounded-lg border border-border-subtle">
+						<li v-for="entry in checks" :key="entry.id" class="flex items-start gap-3 px-4 py-3">
+							<component
+								:is="entry.icon"
+								class="mt-0.5 h-4 w-4 shrink-0"
+								:class="entry.class"
+								aria-hidden="true"
+							/>
+							<div class="min-w-0">
+								<p class="font-medium text-text-primary">
+									{{ entry.title }}
+									<span class="sr-only">{{
+										t(`components.delivery.ipPools.checkStatus.${entry.status}`)
+									}}</span>
+								</p>
+								<p class="mt-0.5 break-words text-text-secondary">{{ entry.detail }}</p>
+								<NuxtLink
+									v-if="entry.id === 'greeting' && entry.status === 'fail'"
+									to="/dashboard/admin/delivery/transport"
+									class="mt-1 inline-block font-medium text-brand hover:text-brand-hover"
+								>
+									{{ t('components.delivery.ipPools.check.greeting.link') }}
+								</NuxtLink>
+							</div>
+						</li>
+					</ul>
+					<UiErrorAlert
+						v-if="report.sharesEgress"
+						class="mt-3"
+						variant="warning"
+						:title="t('components.delivery.ipPools.add.natTitle')"
+						:message="t('components.delivery.ipPools.add.natBody', { ip: report.address })"
+					/>
+				</section>
+			</div>
 		</div>
 
 		<template #footer>

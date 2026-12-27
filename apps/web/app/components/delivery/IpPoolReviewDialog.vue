@@ -7,7 +7,7 @@ import type { FunctionReturnType } from 'convex/server';
 import { api } from '@owlat/api';
 import type { OutboundIpPools } from '@owlat/shared/outboundIpPools';
 import type { ServerSettingsNotice as Notice } from '~/composables/useServerSettings';
-import { poolEnvValues, type PoolRow } from '~/utils/ipPools';
+import { poolEnvValues, type PoolProblem, type PoolRow } from '~/utils/ipPools';
 import EnvSetupSnippets from './EnvSetupSnippets.vue';
 import ServerSettingsNotice from './ServerSettingsNotice.vue';
 import { ArrowLeftRightIcon, CheckIcon, CopyIcon, MinusIcon, PlusIcon } from '@coolicons/vue';
@@ -16,6 +16,8 @@ const props = defineProps<{
 	open: boolean;
 	changes: readonly PoolRow[];
 	pools: OutboundIpPools;
+	/** Why these pools cannot be applied; they can change while this is open. */
+	problems: readonly PoolProblem[];
 	isSaving: boolean;
 	notice: Notice | null;
 	/** Whether this app can write the server's `.env`. */
@@ -48,14 +50,20 @@ const { run: checkSpf } = useBackendOperation(api.delivery.ipPools.checkSpf, {
 });
 const missingSpf = computed(() => (spf.value?.status === 'missing' ? spf.value : null));
 
+// Joined, so a sync that brings the same addresses again asks nothing.
+const addressKey = computed(() =>
+	props.open
+		? [...new Set([...props.pools.transactional, ...props.pools.campaign])].sort().join(',')
+		: ''
+);
 watch(
-	() => props.open,
-	async (isOpen) => {
+	addressKey,
+	async (key) => {
 		spf.value = null;
-		if (!isOpen) return;
-		const addresses = [...new Set([...props.pools.transactional, ...props.pools.campaign])];
-		const answer = await checkSpf({ addresses });
-		if (answer.ok) spf.value = answer.result;
+		if (key === '') return;
+		const answer = await checkSpf({ addresses: key.split(',') });
+		// A slower answer for an earlier set would leave an address out of the record.
+		if (answer.ok && key === addressKey.value) spf.value = answer.result;
 	},
 	{ immediate: true }
 );
@@ -89,6 +97,14 @@ const showsSnippets = computed(() => !props.canSave || props.notice?.kind === 'u
 				</li>
 			</ul>
 
+			<div v-if="problems.length > 0" role="alert" data-testid="ip-pool-review-problems">
+				<p v-for="problem in problems" :key="problem.pool" class="text-error">
+					{{ t(`components.delivery.ipPools.problem.${problem.reason}.${problem.pool}`) }}
+				</p>
+			</div>
+
+			<!-- A focused button's changed name is not announced, so the copy is. -->
+			<p class="sr-only" aria-live="polite">{{ isCopied('spf') ? t('common.copied') : '' }}</p>
 			<section
 				v-if="missingSpf"
 				class="rounded-lg border border-warning/30 bg-warning/5 p-4"
@@ -114,7 +130,9 @@ const showsSnippets = computed(() => !props.canSave || props.notice?.kind === 'u
 					<UiButton
 						variant="ghost"
 						size="sm"
-						:aria-label="t('components.delivery.ipPools.review.spfCopy')"
+						:aria-label="
+							isCopied('spf') ? t('common.copied') : t('components.delivery.ipPools.review.spfCopy')
+						"
 						@click="copy(missingSpf.record, 'spf')"
 					>
 						<component :is="isCopied('spf') ? CheckIcon : CopyIcon" class="h-4 w-4" />
@@ -127,7 +145,11 @@ const showsSnippets = computed(() => !props.canSave || props.notice?.kind === 'u
 				<p v-if="!canSave" class="text-text-secondary">
 					{{ t('components.delivery.ipPools.review.byHand') }}
 				</p>
-				<EnvSetupSnippets :variables="Object.keys(envValues)" :values="envValues" />
+				<EnvSetupSnippets
+					v-if="problems.length === 0"
+					:variables="Object.keys(envValues)"
+					:values="envValues"
+				/>
 			</template>
 			<template v-else>
 				<p class="text-text-secondary">{{ t('components.delivery.ipPools.review.restart') }}</p>
@@ -142,6 +164,7 @@ const showsSnippets = computed(() => !props.canSave || props.notice?.kind === 'u
 			<UiButton
 				v-if="!showsSnippets"
 				:loading="isSaving"
+				:disabled="problems.length > 0 || changes.length === 0"
 				data-testid="ip-pool-apply"
 				@click="emit('apply')"
 			>

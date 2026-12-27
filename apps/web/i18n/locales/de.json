@@ -3831,6 +3831,7 @@
 						"title": "Name des Mailservers",
 						"pass": "Der Mailserver stellt sich als {ehlo} vor, das passt.",
 						"fail": "Der Mailserver stellt sich als {ehlo} vor, diese Adresse heißt aber {ptr}. Gib der Adresse einen eigenen Namen, damit beides passt.",
+						"unset": "Der Name des Mailservers ist noch nicht bekannt. Setze EHLO_HOSTNAME in der .env-Datei oder warte, bis der Mailserver ihn gemeldet hat.",
 						"unknown": "Lässt sich prüfen, sobald die Adresse einen Reverse-DNS-Namen hat.",
 						"link": "Namen pro Adresse festlegen"
 					},

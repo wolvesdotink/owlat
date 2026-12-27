@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,11 +25,43 @@ const apply = (changes: Record<string, string>) =>
 	applyEnvChange({ envPath, adminUrl: 'http://convex:3210', changes, fetchImpl });
 
 beforeEach(() => {
+	rmSync(envPath, { recursive: true, force: true });
 	writeFileSync(envPath, INITIAL);
 	fetchImpl.mockReset().mockImplementation(async () => new Response(null, { status: 200 }));
 });
 
 describe('applyEnvChange', () => {
+	describe('for sending pools, which the mail server reads from .env', () => {
+		const env = `${INITIAL}IP_POOLS_TRANSACTIONAL=203.0.113.10\nIP_POOLS_CAMPAIGN=203.0.113.11\n`;
+		const wanted = { IP_POOLS_CAMPAIGN: '203.0.113.12' };
+		beforeEach(() => writeFileSync(envPath, env));
+
+		it('tells Convex nothing when .env cannot be written', async () => {
+			// A line break is one thing the writer refuses.
+			const result = await apply({ ...wanted, MTA_DMARC_RUA: 'a@example.com\nB=1' });
+			expect(result).toMatchObject({ ok: false, stage: 'write' });
+			expect(fetchImpl).not.toHaveBeenCalled();
+			expect(readFileSync(envPath, 'utf-8')).toBe(env);
+		});
+
+		it('puts .env back when Convex refuses the push', async () => {
+			fetchImpl.mockImplementation(async () => new Response('no', { status: 500 }));
+			expect(await apply(wanted)).toMatchObject({ ok: false, stage: 'push' });
+			const saved = readFileSync(envPath, 'utf-8');
+			expect(saved).toMatch(/^IP_POOLS_CAMPAIGN=203\.0\.113\.11$/m);
+			expect(saved).toContain('CONVEX_ADMIN_KEY=convex-self-hosted|key');
+		});
+
+		it('says the deployment is behind when .env cannot be put back either', async () => {
+			fetchImpl.mockImplementation(async () => {
+				rmSync(envPath);
+				mkdirSync(envPath);
+				return new Response('no', { status: 500 });
+			});
+			expect(await apply(wanted)).toEqual({ ok: true, live: false, mtaChanged: true });
+		});
+	});
+
 	it('pushes the runtime and plugin variables, and saves everything', async () => {
 		const result = await apply({
 			MANDRILL_API_KEY: 'md-1',

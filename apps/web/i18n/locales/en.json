@@ -3831,6 +3831,7 @@
 						"title": "Mail server name",
 						"pass": "The mail server introduces itself as {ehlo}, which matches.",
 						"fail": "The mail server introduces itself as {ehlo}, but this address is named {ptr}. Give the address its own name so both match.",
+						"unset": "The mail server's own name is not known yet. Set EHLO_HOSTNAME in .env, or wait until the mail server has reported it.",
 						"unknown": "Can be checked once the address has a reverse DNS name.",
 						"link": "Set a name per address"
 					},

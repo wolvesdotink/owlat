@@ -68,6 +68,14 @@ describe('checkPoolAddress', () => {
 		});
 	});
 
+	it('does not take an empty reverse DNS answer for a name', async () => {
+		const reverse = async () => ['.'];
+		expect(await statuses({ ehloHostname: undefined }, { reverse })).toMatchObject({
+			ptr: 'fail',
+			forward: 'unknown',
+		});
+	});
+
 	it('does not call a resolver outage a missing record', async () => {
 		expect(await statuses({}, { reverse: outage, resolveTxt: outage })).toEqual({
 			ptr: 'unknown',
@@ -140,6 +148,13 @@ describe('checkPoolSpf', () => {
 			domain: 'bounces.example.com',
 			record: 'v=spf1 ip4:203.0.113.10 ~all',
 			replaces: false,
+		});
+	});
+
+	it('lists an address once, and only addresses that receivers can see', async () => {
+		const pools = ['203.0.113.10', '203.0.113.10', '10.0.0.4', 'fe80::1', '2a01:4f8:c0c:1::25'];
+		expect(await spf(pools, missing)).toMatchObject({
+			record: 'v=spf1 ip4:203.0.113.10 ip6:2a01:4f8:c0c:1::25 ~all',
 		});
 	});
 

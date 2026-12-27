@@ -17,6 +17,8 @@ type Overview = NonNullable<
 const props = defineProps<{
 	warming: Overview['warming'];
 	volume: Overview['volume'];
+	/** Set on the page the "Manage IPs" link leads to. */
+	hideManageLink?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -72,6 +74,7 @@ function dnsblLabel(status: string | null | undefined): string {
 			</div>
 			<div class="flex shrink-0 flex-col items-end gap-1">
 				<NuxtLink
+					v-if="!hideManageLink"
 					to="/dashboard/admin/delivery/ip-pools"
 					class="inline-flex items-center gap-1 text-sm font-medium text-brand hover:text-brand-hover"
 					data-testid="sending-details-manage"

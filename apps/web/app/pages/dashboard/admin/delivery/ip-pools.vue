@@ -86,9 +86,13 @@ function openReview() {
 	notice.value = null;
 	isReviewing.value = true;
 }
-async function applyChanges() {
-	if (await apply()) isReviewing.value = false;
-}
+// Applied here, or by another admin while the review was open.
+watch(
+	() => changes.value.length,
+	(count) => {
+		if (count === 0) isReviewing.value = false;
+	}
+);
 function add(ip: string, wanted: OutboundIpPool[]) {
 	setPools(ip, wanted);
 }
@@ -226,7 +230,12 @@ function reviewInstead() {
 						@undo="reset(row.ip)"
 					/>
 				</template>
-				<DeliverySendingDetails v-else-if="data" :warming="warming" :volume="data.volume" />
+				<DeliverySendingDetails
+					v-else-if="data"
+					:warming="warming"
+					:volume="data.volume"
+					hide-manage-link
+				/>
 			</div>
 		</UiQueryBoundary>
 
@@ -270,10 +279,11 @@ function reviewInstead() {
 			v-model:open="isReviewing"
 			:changes="changes"
 			:pools="pools"
+			:problems="problems"
 			:is-saving="isSaving"
 			:notice="notice"
 			:can-save="canSave"
-			@apply="applyChanges"
+			@apply="apply"
 		/>
 		<UiUnsavedChangesDialog
 			:show="showUnsavedDialog"

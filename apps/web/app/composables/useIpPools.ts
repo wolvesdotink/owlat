@@ -7,6 +7,7 @@ import {
 	poolProblems,
 	poolRows,
 	poolsFromRows,
+	prunePoolDraft,
 	withPoolDraft,
 	type PoolDraft,
 } from '~/utils/ipPools';
@@ -49,6 +50,12 @@ export function useIpPools() {
 	const changes = computed(() => rows.value.filter((row) => row.change !== 'none'));
 	const problems = computed(() => (changes.value.length > 0 ? poolProblems(pools.value) : []));
 
+	// An edit the mail server already runs with is done, and must not come back as
+	// a change when the pools move on.
+	watch(current, (now) => {
+		if (now) draft.value = prunePoolDraft(now, draft.value);
+	});
+
 	function setPools(ip: string, wanted: readonly OutboundIpPool[]) {
 		if (current.value) draft.value = withPoolDraft(current.value, draft.value, ip, wanted);
 	}
@@ -64,41 +71,63 @@ export function useIpPools() {
 	// ── From saved to running ────────────────────────────────────────────────
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let isGone = false;
+	/** Counts the waits, so a read that outlives its own does not go on asking. */
+	let round = 0;
+	/** Pools the mail server may still report on its way to the saved ones. */
+	let passing: OutboundIpPools[] = [];
+
+	function stopAsking() {
+		clearTimeout(timer);
+		round += 1;
+	}
+
+	function finish() {
+		stopAsking();
+		passing = [];
+		saved.value = null;
+		settling.value = null;
+		settings.notice.value = null;
+	}
 
 	function settle(attemptsLeft: number) {
-		clearTimeout(timer);
-		if (saved.value === null || isGone) return;
 		if (attemptsLeft === 0) {
 			settling.value = 'late';
 			return;
 		}
 		settling.value = 'waiting';
+		const mine = round;
 		timer = setTimeout(async () => {
 			// A failed read is expected while the mail server restarts.
 			await refresh.run({ recheckIdentity: false }, { onError: () => true });
-			settle(attemptsLeft - 1);
+			if (mine === round) settle(attemptsLeft - 1);
 		}, SETTLE_INTERVAL_MS);
 	}
 
 	watch(reported, (now) => {
-		if (!now || !saved.value || !isSamePools(now, saved.value)) return;
-		clearTimeout(timer);
-		saved.value = null;
-		settling.value = null;
-		settings.notice.value = null;
+		// Pools that are neither the saved ones nor on the way there were saved by
+		// someone else, and theirs are what the mail server runs with.
+		if (now && saved.value && !passing.some((pools) => isSamePools(pools, now))) finish();
 	});
 
 	onScopeDispose(() => {
 		isGone = true;
-		clearTimeout(timer);
+		stopAsking();
 	});
 
 	async function apply(): Promise<boolean> {
 		const target = pools.value;
 		if (changes.value.length === 0 || problems.value.length > 0) return false;
 		if (!(await settings.save(poolEnvValues(target)))) return false;
-		saved.value = target;
+		if (isGone) return true;
+		stopAsking();
 		draft.value = {};
+		if (reported.value && isSamePools(reported.value, target)) {
+			finish();
+			return true;
+		}
+		for (const earlier of [reported.value, saved.value]) if (earlier) passing.push(earlier);
+		passing = passing.filter((pools) => !isSamePools(pools, target));
+		saved.value = target;
 		if (settings.notice.value?.kind === 'saved') settle(SETTLE_ATTEMPTS);
 		else settling.value = 'manual';
 		return true;

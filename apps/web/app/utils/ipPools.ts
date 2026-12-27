@@ -74,6 +74,14 @@ export function withPoolDraft(
 	return isSameSet(poolsOf(current, ip), pools) ? rest : { ...rest, [ip]: pools };
 }
 
+/** Drop every draft entry the current pools already match. */
+export function prunePoolDraft(current: OutboundIpPools, draft: PoolDraft): PoolDraft {
+	const open = Object.entries(draft).filter(
+		([ip, pools]) => !isSameSet(poolsOf(current, ip), pools)
+	);
+	return open.length === Object.keys(draft).length ? draft : Object.fromEntries(open);
+}
+
 export interface PoolProblem {
 	pool: OutboundIpPool;
 	/** `empty`: no address left. `ipv4`: IPv6 with no IPv4 address beside it. */

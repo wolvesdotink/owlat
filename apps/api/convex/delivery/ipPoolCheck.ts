@@ -77,6 +77,11 @@ function check(id: IpPoolCheckId, passed: boolean | null, found: string[] = []):
 	return { id, status: passed === null ? 'unknown' : passed ? 'pass' : 'fail', found };
 }
 
+/** Whether receivers can see mail from this address. Takes the canonical form. */
+function isPublicAddress({ address, family }: { address: string; family: string }): boolean {
+	return family === 'ipv6' ? isPublicIpv6(address) : !isPrivateOrLoopbackIp(address);
+}
+
 export async function checkPoolAddress(
 	input: IpPoolCheckInput,
 	deps: IpPoolDnsDeps
@@ -84,9 +89,7 @@ export async function checkPoolAddress(
 	const parsed = parseIpAddress(input.address);
 	if (!parsed) return { ok: false, refusal: 'invalid-address' };
 	const { address, family } = parsed;
-	if (family === 'ipv6' ? !isPublicIpv6(address) : isPrivateOrLoopbackIp(address)) {
-		return { ok: false, refusal: 'not-public' };
-	}
+	if (!isPublicAddress(parsed)) return { ok: false, refusal: 'not-public' };
 	const families = input.current.map((entry) => ({
 		...entry,
 		family: parseIpAddress(entry.ip)?.family,
@@ -105,9 +108,10 @@ export async function checkPoolAddress(
 		isFqdn(returnPathDomain) ? lookupTxt(returnPathDomain, deps) : null,
 	]);
 	const ptrNames = ptrAnswer?.map(normalizeDomain) ?? [];
-	const ptrName = ptrNames.includes(ehloHostname)
-		? ehloHostname
-		: (ptrNames.find((name) => isFqdn(name)) ?? null);
+	const ptrName =
+		isFqdn(ehloHostname) && ptrNames.includes(ehloHostname)
+			? ehloHostname
+			: (ptrNames.find((name) => isFqdn(name)) ?? null);
 
 	const forward =
 		ptrName === null
@@ -160,10 +164,10 @@ export async function checkPoolSpf(
 	deps: IpPoolDnsDeps
 ): Promise<PoolSpfResult> {
 	const domain = normalizeDomain(input.returnPathDomain ?? '');
-	const addresses = input.addresses.flatMap((entry) => {
-		const address = parseIpAddress(entry)?.address;
-		return address && !isPrivateOrLoopbackIp(address) ? [address] : [];
-	});
+	const parsed = input.addresses.map((entry) => parseIpAddress(entry));
+	const addresses = [
+		...new Set(parsed.flatMap((entry) => (entry && isPublicAddress(entry) ? [entry.address] : []))),
+	];
 	if (!isFqdn(domain) || addresses.length === 0) return { status: 'unknown' };
 	const txt = await lookupTxt(domain, deps);
 	if (txt === null) return { status: 'unknown' };
