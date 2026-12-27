@@ -260,10 +260,13 @@ export function useAuth() {
 				: await authClient.twoFactor.verifyTotp({ code: input.code });
 
 		if (result.error) {
-			// Unlike the sibling calls above, this reads no code: every failure
-			// here is "that code was not accepted" (wrong code, spent backup code,
-			// expired challenge), so one catalog message says it in the user's
-			// language.
+			// Too many wrong codes pause the account, and a right code is refused
+			// too until the pause is over.
+			if (result.error.status === 429) throw new Error(t('shared.authErrors.tooManyAttempts'));
+			// Unlike the sibling calls above, this reads no code: every other
+			// failure here is "that code was not accepted" (wrong code, spent
+			// backup code, expired challenge), so one catalog message says it in
+			// the user's language.
 			throw new Error(t('shared.useAuth.twoFactorFailed'));
 		}
 

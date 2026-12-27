@@ -110,8 +110,8 @@ export async function verifyMtaIdentity(
  *
  * Seeding does NOT change what happens here: demo content for a real install
  * goes through `POST /sample-data/install`, so nothing has to flip
- * `OWLAT_DEV_MODE` (which would also unlock `POST /dev/reset` and disable
- * BetterAuth rate limiting on a production instance).
+ * `OWLAT_DEV_MODE` (which would also unlock `POST /dev/reset` on a
+ * production instance).
  */
 export async function deployBackend(
 	owlatDir: string,

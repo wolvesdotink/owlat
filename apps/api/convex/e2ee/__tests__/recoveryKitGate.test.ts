@@ -23,7 +23,7 @@ function harness(overrides: Partial<RecoveryKitGateDeps<string>> = {}) {
 		isFeatureEnabled: track('isFeatureEnabled', true),
 		ownsAddress: track('ownsAddress', true),
 		isThrottled: track('isThrottled', false),
-		verifyPassword: track('verifyPassword', true),
+		verifyPassword: track('verifyPassword', 'match' as const),
 		recordFailure: track('recordFailure', undefined),
 		exportKit: track('exportKit', 'KIT'),
 		...Object.fromEntries(
@@ -80,7 +80,7 @@ describe('guardRecoveryKitExport', () => {
 	});
 
 	it('never assembles a kit when the password is wrong, and records the failure', async () => {
-		const { deps, calls } = harness({ verifyPassword: async () => false });
+		const { deps, calls } = harness({ verifyPassword: async () => 'mismatch' });
 		await expect(guardRecoveryKitExport(deps)).resolves.toEqual({
 			ok: false,
 			reason: 'bad_password',
@@ -92,6 +92,13 @@ describe('guardRecoveryKitExport', () => {
 			'verifyPassword',
 			'recordFailure',
 		]);
+		expect(calls).not.toContain('exportKit');
+	});
+
+	it('records no failure when the password was refused without being compared', async () => {
+		const { deps, calls } = harness({ verifyPassword: async () => 'throttled' });
+		await expect(guardRecoveryKitExport(deps)).resolves.toEqual({ ok: false, reason: 'throttled' });
+		expect(calls).not.toContain('recordFailure');
 		expect(calls).not.toContain('exportKit');
 	});
 

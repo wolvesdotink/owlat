@@ -223,6 +223,14 @@ describe('useTwoFactorEnrolment', () => {
 		});
 	});
 
+	it('says when an attempt was refused for coming too often, code or no code', async () => {
+		disable.mockResolvedValue({ data: null, error: { status: 429, message: 'raw' } });
+		expect(await useTwoFactorEnrolment().disable('nope')).toEqual({
+			ok: false,
+			code: 'too-many-attempts',
+		});
+	});
+
 	it('classifies by error CODE, never by the server message', async () => {
 		// The message is English server prose that is never shown; a classifier
 		// keyed on it would break the moment it were reworded.

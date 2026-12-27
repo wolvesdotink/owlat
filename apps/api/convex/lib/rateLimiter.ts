@@ -68,10 +68,18 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	formConfirmationMail: { kind: 'token bucket', rate: 60, period: HOUR, capacity: 100 },
 
 	// Auth mail (auth/authMailLimit.ts). Per recipient and kind of mail; the
-	// refill period has to stay below the one-hour lifetime of the links. Per
-	// client, the same rate as BetterAuth's own limit on these endpoints.
+	// refill period has to stay below the one-hour lifetime of the links.
 	authMailPerRecipient: { kind: 'token bucket', rate: 2, period: HOUR, capacity: 3 },
+
+	// Auth endpoints (auth/attemptLimit.ts). Per client and endpoint, at the rates
+	// BetterAuth ships: requests for auth mail, endpoints that take a password or
+	// a two-factor code, and all others.
 	authMailPerIp: { kind: 'token bucket', rate: 3, period: MINUTE },
+	authGuessPerIp: { kind: 'token bucket', rate: 3, period: 10 * SECOND },
+	authRequestPerIp: { kind: 'token bucket', rate: 100, period: 10 * SECOND },
+	// Failed passwords per account, from all clients together: ten at once, then
+	// one every three minutes. The refill is what an owner under attack waits for.
+	authPasswordAttempt: { kind: 'token bucket', rate: 20, period: HOUR, capacity: 10 },
 
 	// Admin seed endpoint (`POST /seed/admin`). A one-shot bootstrap that hashes
 	// nothing and touches the auth store; cap per IP so a spoofable-header-less

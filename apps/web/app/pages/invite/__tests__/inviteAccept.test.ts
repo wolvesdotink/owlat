@@ -26,10 +26,12 @@ const acceptInvitation = vi.fn(
 		error: null,
 	})
 );
-const sendVerificationEmail = vi.fn(async (_args: unknown) => ({
-	data: { status: true },
-	error: null,
-}));
+const sendVerificationEmail = vi.fn(
+	async (_args: unknown): Promise<{ data: unknown; error: { status: number } | null }> => ({
+		data: { status: true },
+		error: null,
+	})
+);
 
 vi.mock('~/lib/auth-client', () => ({
 	getSession: (options?: unknown) => getSession(options),
@@ -124,6 +126,19 @@ describe('accepting an invitation with a new account', () => {
 			callbackURL: '/invite/accept?id=inv-1',
 		});
 		expect(wrapper.text()).toContain('Another link is on its way');
+	});
+
+	it('says to wait when the confirmation was asked for too often', async () => {
+		sessionUser = { email: 'new@owlat.example', emailVerified: false };
+		sendVerificationEmail.mockResolvedValueOnce({ data: null, error: { status: 429 } });
+		const wrapper = mountPage();
+		await flushPromises();
+
+		const resend = wrapper.findAll('button').find((b) => b.text().includes('Send the email again'));
+		await resend!.trigger('click');
+		await flushPromises();
+
+		expect(wrapper.text()).toContain('Too many attempts. Wait a few minutes');
 	});
 
 	it('accepts once the email is confirmed and the person checks again', async () => {

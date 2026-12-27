@@ -66,20 +66,13 @@ export default defineEventHandler(async (event) => {
 		headers.set('cookie', cookieHeader);
 	}
 
-	// BetterAuth's rate limiter keys on the FIRST (leftmost) entry of
-	// X-Forwarded-For. A client-supplied X-Forwarded-For puts an
-	// attacker-controlled value there, so appending the peer IP after it would
-	// let an attacker rotate the leftmost entry per request and mint a fresh
-	// rate-limit bucket, defeating sign-in / forget-password / sign-up limits.
-	// Overwrite the header with the trusted connecting peer IP only, deliberately
-	// discarding any client-appended value. Behind a trusted reverse proxy (e.g.
-	// Caddy) the peer is that proxy, so the rate-limit key becomes the proxy's own
-	// IP: a single shared auth-limit bucket for the whole deployment. That is
-	// intentional and acceptable for this single-org self-hosted deployment. Do NOT
-	// "restore" per-client granularity by re-reading the dropped client entry: it
-	// is attacker-controlled and doing so reopens the rate-limit bypass. With
-	// nothing in front (local dev) this supplies the peer IP the limiter would
-	// otherwise lack.
+	// X-Forwarded-For carries the connecting peer only, never the value the client
+	// sent: the attempt limits (convex/auth/attemptLimit.ts) may read this header,
+	// and a client that could choose it would get a fresh allowance per request.
+	// Behind a reverse proxy the peer is that proxy, whose private address those
+	// limits do not count, so sign-in there is limited per account. Limits per
+	// client on browser traffic come from the proxy's own IP header with
+	// X-Owlat-Proxy-Secret, both forwarded above, not from the dropped value.
 	const peerIp = getRequestIP(event);
 	if (peerIp) {
 		headers.set('x-forwarded-for', peerIp);

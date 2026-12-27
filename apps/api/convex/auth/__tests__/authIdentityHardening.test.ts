@@ -46,16 +46,14 @@ describe('resolveBetterAuthIpAddressConfig (M12)', () => {
 		});
 	});
 
-	it('an un-proxied production deployment still rate-limits sign-in (limiter enabled, tracking not disabled)', () => {
+	it('an un-proxied production deployment uses the stored limits, never the in-memory limiter', () => {
 		vi.stubEnv('OWLAT_DEV_MODE', '');
 		vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', '');
 		const options = createAuthOptions(ctx);
-		// The limiter is enabled outside dev...
-		expect(options.rateLimit?.enabled).toBe(true);
-		// ...and the un-proxied default does NOT disable IP tracking (which would
-		// switch the login/reset limiter off entirely in better-auth 1.6.25).
-		expect(options.advanced?.ipAddress).toEqual({ ipAddressHeaders: [] });
-		expect(options.advanced?.ipAddress?.disableIpTracking).toBeUndefined();
+		expect(options.plugins[0]?.id).toBe('attempt-limit');
+		expect(options.emailAndPassword.password.verify).toBeTypeOf('function');
+		expect(options.rateLimit).toEqual({ enabled: false });
+		expect(options.advanced.ipAddress).toEqual({ ipAddressHeaders: [] });
 	});
 });
 

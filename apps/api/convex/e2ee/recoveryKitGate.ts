@@ -30,6 +30,8 @@
  * injected dependency.
  */
 
+import type { PasswordCheck } from '../auth/passwordReauth';
+
 /** Why an export was refused. Deliberately coarse — see {@link guardRecoveryKitExport}. */
 export type RecoveryKitDenial =
 	/** `sealedMail` is off on this instance. */
@@ -53,7 +55,7 @@ export interface RecoveryKitGateDeps<Kit> {
 	/** Have there been too many recent failed re-authentications for this caller? */
 	isThrottled: () => Promise<boolean>;
 	/** Verify the re-prompt password against the caller's own credentials. */
-	verifyPassword: () => Promise<boolean>;
+	verifyPassword: () => Promise<PasswordCheck>;
 	/** Record a failed re-authentication (feeds {@link RecoveryKitGateDeps.isThrottled}). */
 	recordFailure: () => Promise<void>;
 	/** Assemble the kit. Returns null when the address holds no active key. */
@@ -75,7 +77,11 @@ export async function guardRecoveryKitExport<Kit>(
 	if (!(await deps.isFeatureEnabled())) return { ok: false, reason: 'feature_off' };
 	if (!(await deps.ownsAddress())) return { ok: false, reason: 'not_your_address' };
 	if (await deps.isThrottled()) return { ok: false, reason: 'throttled' };
-	if (!(await deps.verifyPassword())) {
+	const check = await deps.verifyPassword();
+	// Refused by the limit all password prompts share, so nothing was compared and
+	// there is no failure to record.
+	if (check === 'throttled') return { ok: false, reason: 'throttled' };
+	if (check !== 'match') {
 		await deps.recordFailure();
 		return { ok: false, reason: 'bad_password' };
 	}

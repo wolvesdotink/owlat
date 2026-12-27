@@ -21,7 +21,6 @@ import type { ActionCtx } from '../_generated/server';
 // still work (BetterAuth plane) but every `ctx.auth.getUserIdentity()` returns
 // null and every authed query throws "Not authenticated".
 import authConfig from '../auth.config';
-import { isDevDeployment } from '../devShortcuts/_guard';
 import {
 	changeLoginEmailEmail,
 	inboxInviteEmail,
@@ -31,10 +30,13 @@ import {
 	type SystemEmailContent,
 } from '../lib/systemEmails';
 import { linkEmailCopy } from '../lib/linkEmailCopy';
-import { AUTH_LINK_LIFETIME_MS, limitAuthMailPerClient, type AuthMailKind } from './authMailLimit';
+import type { AppLocale } from '../lib/appLocales';
+import { answerBeforeLookup } from './anonymousMail';
+import { attemptLimits } from './attemptLimit';
+import { AUTH_LINK_LIFETIME_MS, type AuthMailKind } from './authMailLimit';
 import { desktopConnectToken } from './desktopConnectToken';
 import { resolveBetterAuthIpAddressConfig } from './ipAddress';
-import { accountMailLocale } from './mailLocale';
+import { accountMailLocale, requestLocale } from './mailLocale';
 import { resolveTrustedOrigins } from './trustedOrigins';
 import { assertRegistrationAllowed } from './registrationGate';
 import { isEmailChangeToken, verificationEmailFor } from './verificationEmail';
@@ -59,13 +61,19 @@ const editor = ac.newRole({ ...memberAc.statements });
 // organization plugin tables for full organization support
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
+type AuthMailOptions = {
+	/** Set by a caller that charged its own limit for the mail it is about to send. */
+	isRecipientLimitCharged?: boolean;
+	/** The language of the page that asked, from a caller that has no request to pass on. */
+	pageLocale?: AppLocale;
+};
+
 // Factory function to create auth options. The betterAuth component does not load
 // it: a plugin that adds a unique field also goes into `uniquenessOptions` in
 // betterAuth/schema.ts.
 export const createAuthOptions = (
 	ctx: ActionCtx,
-	// Set by a caller that charged its own limit for the mail it is about to send.
-	{ isRecipientLimitCharged = false }: { isRecipientLimitCharged?: boolean } = {}
+	{ isRecipientLimitCharged = false, pageLocale }: AuthMailOptions = {}
 ) => {
 	// Auth emails send through the configured system transport (Send system email
 	// module), which routes to whatever delivery provider is set up (MTA / Resend
@@ -78,16 +86,30 @@ export const createAuthOptions = (
 		content: SystemEmailContent;
 		linkExpiresAt?: number;
 	}) => ctx.runAction(internal.maintenance.systemMail.sendSystemEmail, params);
-	// For a link that was made just now. A mail refused at the moment goes out
-	// later, except an admin's resend: the admin is told that it failed.
-	const sendLinkMail = (params: Omit<Parameters<typeof sendViaMta>[0], 'linkExpiresAt'>) =>
+	type LinkMail = Omit<Parameters<typeof sendViaMta>[0], 'linkExpiresAt'>;
+	// For a link that was made just now.
+	const withLinkExpiry = (params: LinkMail) => ({
+		...params,
+		idempotencyKey: crypto.randomUUID(),
+		expiresAt: Date.now() + AUTH_LINK_LIFETIME_MS,
+	});
+	// A mail refused at the moment goes out later, except an admin's resend: the
+	// admin is told that it failed.
+	const sendLinkMail = (params: LinkMail) =>
 		isRecipientLimitCharged
 			? sendViaMta({ ...params, linkExpiresAt: Date.now() + AUTH_LINK_LIFETIME_MS })
-			: ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, {
-					...params,
-					idempotencyKey: crypto.randomUUID(),
-					expiresAt: Date.now() + AUTH_LINK_LIFETIME_MS,
-				});
+			: ctx.runAction(internal.maintenance.systemMail.sendLinkEmail, withLinkExpiry(params));
+	// BetterAuth answers a change to an address that is already taken without a
+	// mail. The answer must not wait for the mail otherwise: that would tell the
+	// two apart.
+	const scheduleLinkMail = (params: LinkMail) =>
+		ctx.scheduler.runAfter(
+			0,
+			internal.maintenance.systemMail.sendLinkEmail,
+			withLinkExpiry(params)
+		);
+	const mailLocale = (authUserId: string, request?: Request) =>
+		accountMailLocale(ctx, authUserId, requestLocale(request) ?? pageLocale);
 	const isHeldBack = async (kind: AuthMailKind, recipient: string): Promise<boolean> =>
 		!isRecipientLimitCharged &&
 		(await ctx.runMutation(internal.auth.authMailLimit.isHeldBack, { kind, recipient }));
@@ -109,11 +131,11 @@ export const createAuthOptions = (
 			name: user.name || undefined,
 		});
 	};
+	const limits = attemptLimits(ctx);
 	return {
 		// Cast required: BetterAuth component bundles its own copy of Convex types
 		// which are structurally identical but nominally different (bun duplicate resolution)
 		database: authComponent.adapter(ctx as Parameters<typeof authComponent.adapter>[0]),
-		hooks: { before: limitAuthMailPerClient(ctx) },
 		// H3: enforce invite-only registration on the server. Fires for every email
 		// signup routed through the BetterAuth instance (the seed path uses the raw
 		// component adapter and is intentionally not gated). See
@@ -131,11 +153,9 @@ export const createAuthOptions = (
 		// publicly-known default, which would let anyone forge session cookies.
 		// Real deploys always set it (quickstart generates it); this throws loudly
 		// on a misconfigured deploy instead of silently signing with a weak key.
-		// Lazy getter: http.ts builds these options at import time to register the
-		// auth routes, so an eager getRequired would fail module analysis on every
-		// push to a deployment that has not set the secret yet. Reading on first
-		// access keeps the fail-closed throw for real auth flows without breaking
-		// the push.
+		// Lazy getter: setup pushes the functions before it sets the secret, and
+		// the options can be built without a request, to read the schema or the
+		// paths. Reading on first access keeps the throw for real auth flows only.
 		get secret() {
 			return getRequired('BETTER_AUTH_SECRET');
 		},
@@ -144,6 +164,8 @@ export const createAuthOptions = (
 			enabled: true,
 			minPasswordLength: MIN_PASSWORD_LENGTH,
 			maxPasswordLength: MAX_PASSWORD_LENGTH,
+			password: { verify: limits.verify },
+			onPasswordReset: limits.onPasswordReset,
 			// When enabled (REQUIRE_EMAIL_VERIFICATION), an unverified account cannot
 			// sign in — BetterAuth sends a verification link instead. Guarded so
 			// existing installs default to the prior behavior.
@@ -157,7 +179,7 @@ export const createAuthOptions = (
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
 				if (await isHeldBack('passwordReset', user.email)) return;
 				const resetUrl = `${siteUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
-				const locale = await accountMailLocale(ctx, user.id, request);
+				const locale = await mailLocale(user.id, request);
 
 				await sendLinkMail({
 					to: user.email,
@@ -207,8 +229,8 @@ export const createAuthOptions = (
 					const from = `Owlat <${requireSystemSenderAddress()}>`;
 
 					if (await isHeldBack('emailChangeApproval', user.email)) return;
-					const locale = await accountMailLocale(ctx, user.id, request);
-					await sendLinkMail({
+					const locale = await mailLocale(user.id, request);
+					await scheduleLinkMail({
 						// Sent to the CURRENT address on file, not the new one.
 						to: user.email,
 						from,
@@ -248,17 +270,14 @@ export const createAuthOptions = (
 				request?: Request
 			) => {
 				const from = `Owlat <${requireSystemSenderAddress()}>`;
-				const kind = isEmailChangeToken(token) ? 'emailChangeVerification' : 'verification';
+				const isEmailChange = isEmailChangeToken(token);
+				const kind = isEmailChange ? 'emailChangeVerification' : 'verification';
 				if (await isHeldBack(kind, user.email)) return;
-				const locale = await accountMailLocale(ctx, user.id, request);
+				const locale = await mailLocale(user.id, request);
 				const { subject, content } = verificationEmailFor({ user, url, token, locale });
 
-				await sendLinkMail({
-					to: user.email,
-					from,
-					subject,
-					content,
-				});
+				const mail = { to: user.email, from, subject, content };
+				await (isEmailChange ? scheduleLinkMail(mail) : sendLinkMail(mail));
 			},
 		},
 		session: {
@@ -289,17 +308,9 @@ export const createAuthOptions = (
 				maxAge: 5 * 60, // 5 minutes
 			},
 		},
-		rateLimit: {
-			// BetterAuth's built-in login/reset limiter keys on the resolved client
-			// IP (see `advanced.ipAddress` below; the trust policy is lib/clientIp.ts).
-			// Production deployments get the client IP from the fronting proxy
-			// (Caddy, and the web app's /api/auth proxy extends the chain). Traffic
-			// that reaches a DEV deployment directly (the desktop app in `tauri dev`,
-			// curl against :3211) carries no such header, so the limiter would skip
-			// every request and log a WARN each time — disable it where OWLAT_DEV_MODE
-			// is set, keep the default elsewhere.
-			enabled: !isDevDeployment(),
-		},
+		// Off: `limits` (auth/attemptLimit.ts) does this with stored counts. This one
+		// counts in module memory, which Convex drops between requests.
+		rateLimit: { enabled: false },
 		advanced: {
 			// The client-IP header list derives from the same RATE_LIMIT_TRUSTED_PROXY
 			// policy as publicRateLimit.getClientIp (lib/clientIp.ts), replacing
@@ -308,12 +319,16 @@ export const createAuthOptions = (
 			// (`withVerifiedClientIp` in http.ts), since this list is static.
 			ipAddress: resolveBetterAuthIpAddressConfig(),
 		},
-		// Deferred to request time (a function, not an eager array): in production
-		// this REQUIRES SITE_URL rather than silently trusting the loopback
-		// fallback, and evaluating it at import time (http.ts builds these options
-		// there to register the routes) would fail a push that comes before SITE_URL.
+		// A function, not an eager array: in production this REQUIRES SITE_URL
+		// rather than silently trusting the loopback fallback, and building the
+		// options must not throw on a deployment that has not set it yet.
 		trustedOrigins: () => resolveTrustedOrigins(),
 		plugins: [
+			// First, so a refused request reaches no other hook and `crossDomain`
+			// still sees the cookie it sets.
+			limits.plugin,
+			// Next, so a refused request schedules nothing.
+			answerBeforeLookup(ctx),
 			// Mints the short-lived token the desktop app redeems on the
 			// cross-domain verify route below.
 			desktopConnectToken(),
@@ -439,7 +454,7 @@ export const createAuthOptions = (
 					// The invited person usually has no account yet and the organization
 					// stores no language, so the mail is in the language of the person
 					// who writes to them.
-					const locale = await accountMailLocale(ctx, inviter.user.id, request);
+					const locale = await mailLocale(inviter.user.id, request);
 					const copy = linkEmailCopy(locale);
 					const inviterDisplayName = inviter.user.name || inviter.user.email;
 					const content = inboxContext
@@ -480,6 +495,6 @@ export const createAuthOptions = (
 };
 
 // Factory function to create auth instance with proper context
-export const createAuth = (ctx: ActionCtx, limits?: { isRecipientLimitCharged?: boolean }) => {
-	return betterAuth(createAuthOptions(ctx, limits));
+export const createAuth = (ctx: ActionCtx, mail?: AuthMailOptions) => {
+	return betterAuth(createAuthOptions(ctx, mail));
 };

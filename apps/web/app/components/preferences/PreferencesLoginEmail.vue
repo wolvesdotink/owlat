@@ -43,7 +43,12 @@ async function changeEmail() {
 			callbackURL: '/dashboard/preferences/account',
 		});
 		if (res.error) {
-			showToast(res.error.message ?? t('dashboard.preferences.account.emailChangeFailed'), 'error');
+			showToast(
+				res.error.status === 429
+					? t('shared.authErrors.tooManyAttempts')
+					: (res.error.message ?? t('dashboard.preferences.account.emailChangeFailed')),
+				'error'
+			);
 			return;
 		}
 		emailRequested.value = true;

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,11 +6,12 @@ import type * as RuntimeLog from '../../lib/runtimeLog';
 import { resolveBetterAuthIpAddressConfig, withVerifiedClientIp } from '../ipAddress';
 
 /**
- * GHSA-vq6p-3982-9fmm: the public-endpoint limiter and BetterAuth's sign-in /
+ * GHSA-vq6p-3982-9fmm: the public-endpoint limiter and the sign-in /
  * password-reset limiter must agree, for every RATE_LIMIT_TRUSTED_PROXY mode,
  * on whether a forwarded client-IP header is trusted. The sign-in side runs a
  * real BetterAuth instance behind the same wrapper the `/api/auth/*` route uses,
- * and reads the limiter key it actually produced.
+ * and reads the client address BetterAuth's `getIP` resolved from its limiter key.
+ * `attemptLimit.integration.test.ts` covers the limits themselves.
  */
 
 vi.mock('../../lib/runtimeLog', async (importOriginal) => {
@@ -28,32 +28,20 @@ const CF_IP = '203.0.113.10';
 const REAL_IP = '203.0.113.20';
 const XFF_IP = '203.0.113.30';
 // Under NODE_ENV=test BetterAuth substitutes this when no client IP resolves;
-// in production the same case is its shared `no-trusted-ip` bucket.
-const SHARED_BUCKET = '127.0.0.1';
-
-function recordingStorage() {
-	const counts = new Map<string, number>();
-	const keys: string[] = [];
-	return {
-		keys,
-		storage: {
-			get: async () => null,
-			set: async () => {},
-			consume: async (key: string, rule: { window: number; max: number }) => {
-				keys.push(key);
-				const count = (counts.get(key) ?? 0) + 1;
-				counts.set(key, count);
-				return count <= rule.max
-					? { allowed: true, retryAfter: null }
-					: { allowed: false, retryAfter: rule.window };
-			},
-		},
-	};
-}
+// in production there is none, and the per-client limit does not apply.
+const NO_CLIENT_IP = '127.0.0.1';
 
 /** A BetterAuth instance configured from the current env, as the route serves it. */
 function authRoute() {
-	const { keys, storage } = recordingStorage();
+	const keys: string[] = [];
+	const storage = {
+		get: async () => null,
+		set: async () => {},
+		consume: async (key: string) => {
+			keys.push(key);
+			return { allowed: true, retryAfter: null };
+		},
+	};
 	const auth = betterAuth({
 		baseURL: 'https://deployment.convex.site',
 		secret: 'test-secret-with-enough-entropy-0123456789',
@@ -123,7 +111,7 @@ describe('public and sign-in limiters agree on forwarded-header trust', () => {
 		const loginIp = keyIp(route.keys[0]);
 
 		const publicTrusted = publicIp !== 'unknown';
-		const loginTrusted = loginIp !== SHARED_BUCKET;
+		const loginTrusted = loginIp !== NO_CLIENT_IP;
 		expect(loginTrusted).toBe(publicTrusted);
 		if (publicTrusted) {
 			expect(publicIp).toBe(expectedIp[mode!]);
@@ -134,69 +122,6 @@ describe('public and sign-in limiters agree on forwarded-header trust', () => {
 			mode === 'xforwarded' || ((mode === 'cloudflare' || mode === 'xrealip') && verified);
 		expect(publicTrusted).toBe(shouldTrust);
 	});
-});
-
-const THROTTLED_MODES = ['cloudflare', 'xrealip'] as const;
-const headerFor = (mode: (typeof THROTTLED_MODES)[number]) =>
-	mode === 'cloudflare' ? 'CF-Connecting-IP' : 'X-Real-IP';
-const PROXY_SECRET_CASES = [
-	['no proxy secret configured', undefined, undefined],
-	['proxy secret not presented', SECRET, undefined],
-	['wrong proxy secret presented', SECRET, 'not-the-secret'],
-] as const;
-
-describe('sign-in and reset throttle with an unverified forwarded header', () => {
-	it.each(
-		THROTTLED_MODES.flatMap((mode) =>
-			PROXY_SECRET_CASES.map(
-				([label, configured, presented]) =>
-					[mode, label, headerFor(mode), configured, presented] as const
-			)
-		)
-	)(
-		'%s, %s: a new %s per attempt still hits the limiter',
-		async (mode, _label, header, configured, presented) => {
-			vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', mode);
-			vi.stubEnv('RATE_LIMIT_PROXY_SECRET', configured ?? '');
-			const route = authRoute();
-			const statuses: number[] = [];
-			for (let attempt = 1; attempt <= 4; attempt += 1) {
-				const response = await route.handler(
-					signIn({
-						[header]: `198.51.100.${attempt}`,
-						...(presented ? { 'X-Owlat-Proxy-Secret': presented } : {}),
-					})
-				);
-				statuses.push(response.status);
-			}
-			expect(new Set(route.keys).size).toBe(1);
-			expect(statuses.slice(0, 3)).not.toContain(429);
-			expect(statuses[3]).toBe(429);
-		}
-	);
-
-	it.each(THROTTLED_MODES.map((mode) => [mode, headerFor(mode)] as const))(
-		'%s: password-reset requests share one bucket without the proxy secret',
-		async (mode, header) => {
-			vi.stubEnv('RATE_LIMIT_TRUSTED_PROXY', mode);
-			vi.stubEnv('RATE_LIMIT_PROXY_SECRET', SECRET);
-			const route = authRoute();
-			const statuses: number[] = [];
-			for (let attempt = 1; attempt <= 4; attempt += 1) {
-				const response = await route.handler(
-					authRequest(
-						'/request-password-reset',
-						{ [header]: `198.51.100.${attempt}` },
-						{ email: 'nobody@example.com', redirectTo: '/reset-password' }
-					)
-				);
-				statuses.push(response.status);
-			}
-			expect(new Set(route.keys).size).toBe(1);
-			expect(statuses.slice(0, 3)).not.toContain(429);
-			expect(statuses[3]).toBe(429);
-		}
-	);
 });
 
 describe('advisory when an unverified header is removed', () => {
@@ -223,71 +148,5 @@ describe('advisory when an unverified header is removed', () => {
 		expect(seen).toEqual([REAL_IP, null, null]);
 		expect(logWarn).toHaveBeenCalledTimes(1);
 		expect(String(vi.mocked(logWarn).mock.calls[0]?.[0])).toContain('web app origin');
-	});
-});
-
-/**
- * The fix relies on BetterAuth still limiting a request for which no client IP
- * resolves, keyed `no-trusted-ip|<path>` (better-auth 1.6.25:
- * `resolveRateLimitConfig` in dist/api/rate-limiter/index.mjs, and `getIp` in
- * @better-auth/core dist/utils/ip.mjs). Under NODE_ENV=test `getIp` returns
- * 127.0.0.1 instead of null, so the suites above never reach that branch. This
- * runs BetterAuth in a child process with the production environment to pin the
- * contract; if an upgrade skips limiting when no IP resolves, this fails.
- */
-describe('BetterAuth contract: no resolvable client IP still rate-limits', () => {
-	it('keys a request without the configured IP header into one shared bucket', () => {
-		const script = `
-			import { betterAuth } from 'better-auth';
-			import { memoryAdapter } from 'better-auth/adapters/memory';
-			const keys = [];
-			const counts = new Map();
-			const auth = betterAuth({
-				baseURL: 'https://deployment.convex.site',
-				secret: 'test-secret-with-enough-entropy-0123456789',
-				database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
-				emailAndPassword: { enabled: true },
-				rateLimit: {
-					enabled: true,
-					customStorage: {
-						get: async () => null,
-						set: async () => {},
-						consume: async (key, rule) => {
-							keys.push(key);
-							const count = (counts.get(key) ?? 0) + 1;
-							counts.set(key, count);
-							return count <= rule.max
-								? { allowed: true, retryAfter: null }
-								: { allowed: false, retryAfter: rule.window };
-						},
-					},
-				},
-				advanced: { ipAddress: { ipAddressHeaders: ['x-real-ip'] } },
-				logger: { disabled: true },
-			});
-			const statuses = [];
-			for (let attempt = 1; attempt <= 4; attempt += 1) {
-				const response = await auth.handler(new Request('https://deployment.convex.site/api/auth/sign-in/email', {
-					method: 'POST',
-					headers: { 'content-type': 'application/json' },
-					body: JSON.stringify({ email: 'nobody@example.com', password: 'not-the-password-1234' }),
-				}));
-				statuses.push(response.status);
-			}
-			process.stdout.write(JSON.stringify({ keys, statuses }));
-		`;
-		const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'production' };
-		delete env['TEST'];
-		delete env['VITEST'];
-		const output = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
-			cwd: process.cwd(),
-			env,
-			encoding: 'utf8',
-		});
-		const { keys, statuses } = JSON.parse(output) as { keys: string[]; statuses: number[] };
-
-		expect(new Set(keys)).toEqual(new Set(['no-trusted-ip|/sign-in/email']));
-		expect(statuses.slice(0, 3)).not.toContain(429);
-		expect(statuses[3]).toBe(429);
 	});
 });

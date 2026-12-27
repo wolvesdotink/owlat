@@ -17,7 +17,7 @@ import type { ActionCtx } from '../_generated/server';
  * cookie, else what the browser asks for. The desktop app calls from another
  * origin and sends no cookie.
  */
-function requestLocale(request: Request | undefined): AppLocale | undefined {
+export function requestLocale(request: Request | undefined): AppLocale | undefined {
 	const cookie = request?.headers
 		.get('cookie')
 		?.split(';')
@@ -27,16 +27,16 @@ function requestLocale(request: Request | undefined): AppLocale | undefined {
 }
 
 /**
- * The language `authUserId` saved, else the one of the request they (or, for a
- * password reset, whoever knows their address) made, else English.
+ * The language `authUserId` saved, else `asked`, the one of the request they (or,
+ * for a password reset, whoever knows their address) made, else English.
  */
 export async function accountMailLocale(
 	ctx: ActionCtx,
 	authUserId: string,
-	request: Request | undefined
+	asked: AppLocale | undefined
 ): Promise<AppLocale> {
 	const [saved] = await ctx.runQuery(internal.auth.userProfiles.localesOf, {
 		authUserIds: [authUserId],
 	});
-	return shippedLocaleOf(saved?.locale) ?? requestLocale(request) ?? 'en';
+	return shippedLocaleOf(saved?.locale) ?? asked ?? 'en';
 }

@@ -218,9 +218,9 @@ export default defineNuxtConfig({
 		// while a real user behind a proxy could not.
 		//
 		// What remains in front of each route on this tier: `/api/auth/**` has
-		// BetterAuth's limiter (`convex/auth/auth.ts`, on outside dev) — itself
-		// one shared bucket behind a proxy, since this proxy deliberately
-		// overwrites XFF with the peer IP; `/api/setup/*` a 238-bit timing-safe
+		// the stored limits of `convex/auth/attemptLimit.ts` — per account only
+		// behind a proxy, since this proxy deliberately overwrites XFF with the
+		// peer IP; `/api/setup/*` a 238-bit timing-safe
 		// token; `/api/self-update` and `/api/internal/*` the instance secret;
 		// `/api/system/*` and `/api/delivery/*` an admin check. The gap worth
 		// knowing about is the unauthenticated `.well-known` handlers, which run

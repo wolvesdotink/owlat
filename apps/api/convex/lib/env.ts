@@ -259,22 +259,22 @@ export type EnvKey =
 	| 'GOOGLE_SAFE_BROWSING_API_KEY'
 	// Trusted-proxy source for per-IP rate limiting. Parsed once by
 	// lib/clientIp.ts and used by BOTH limiters: the public-endpoint limiter
-	// (publicRateLimit.getClientIp) and BetterAuth's sign-in / password-reset
-	// limiter (auth/ipAddress.ts). Per mode:
+	// (publicRateLimit.getClientIp) and the per-client limit on /api/auth/*
+	// (auth/ipAddress.ts, auth/attemptLimit.ts). Per mode:
 	//   - unset / unrecognised: no forwarded header is trusted. Public endpoints
-	//     share the 'unknown' bucket; sign-in / reset share BetterAuth's
-	//     'no-trusted-ip' bucket (still throttled, never switched off).
+	//     share the 'unknown' bucket; sign-in / reset have no per-client limit,
+	//     only the ones per account and per mail recipient.
 	//   - 'cloudflare' (CF-Connecting-IP) / 'xrealip' (X-Real-IP): the header is
 	//     client-settable, so both limiters trust it only on a request whose
-	//     X-Owlat-Proxy-Secret matches RATE_LIMIT_PROXY_SECRET. Otherwise both
-	//     fall back to their shared bucket (the auth HTTP route removes the
+	//     X-Owlat-Proxy-Secret matches RATE_LIMIT_PROXY_SECRET. Otherwise the
+	//     client is unknown, as above (the auth HTTP route removes the
 	//     unverified header before BetterAuth reads it).
 	//   - 'xforwarded' / 'xforwarded:<hops>' (X-Forwarded-For, no secret): the
 	//     two limiters read the chain DIFFERENTLY. The public limiter takes the
 	//     entry <hops> from the right (default 1). The sign-in limiter ignores
 	//     <hops>: it walks right-to-left skipping RATE_LIMIT_TRUSTED_PROXIES and
 	//     keys the first untrusted entry; with that list unset it trusts only a
-	//     single-value header and a multi-hop chain lands in its shared bucket.
+	//     single-value header, and a multi-hop chain names no client.
 	| 'RATE_LIMIT_TRUSTED_PROXY'
 	// Shared secret a trusted reverse proxy INJECTS as `X-Owlat-Proxy-Secret`
 	// (stripping any client copy) to authenticate the `cloudflare` / `xrealip`
@@ -282,13 +282,13 @@ export type EnvKey =
 	// Convex deployment is directly reachable at its *.convex.site URL, so the
 	// forwarded IP header is believed only when this secret is presented
 	// (constant-time compared). Unset, or a mismatched/absent secret ⇒ the header
-	// is NOT trusted and the caller falls back to the shared bucket (fail
+	// is NOT trusted and the client counts as unknown (fail
 	// closed) — see lib/clientIp.ts. Unused by the `xforwarded` mode. The proxy
 	// must inject it on the web app origin too: browser sign-in reaches
 	// /api/auth/* through the web app's auth proxy, which forwards the headers.
 	| 'RATE_LIMIT_PROXY_SECRET'
 	// Reverse-proxy IPs / CIDR ranges that front this deployment, used ONLY by the
-	// BetterAuth sign-in limiter when RATE_LIMIT_TRUSTED_PROXY is `xforwarded`: the
+	// sign-in limiter when RATE_LIMIT_TRUSTED_PROXY is `xforwarded`: the
 	// X-Forwarded-For chain is walked right-to-left and trusted hops are skipped so
 	// the first UNTRUSTED entry is keyed — a client-injected leftmost hop can never
 	// mint a fresh limiter bucket. Comma- or whitespace-separated (e.g.

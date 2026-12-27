@@ -212,10 +212,10 @@ export const CONVEX_RUNTIME_ENV_KEYS = [
 	// the `cloudflare`/`xrealip` trust modes to believe their forwarded-IP
 	// header. Read at Convex function runtime by lib/clientIp.ts (public and
 	// sign-in limiters), so it must be pushed into the deployment — otherwise
-	// those modes never trust the header and every caller shares one bucket.
+	// those modes never trust the header and no client can be told apart.
 	'RATE_LIMIT_PROXY_SECRET',
-	// Reverse-proxy IPs / CIDRs that front this deployment, used by the BetterAuth
-	// login limiter's right-anchored X-Forwarded-For walk. Read at Convex
+	// Reverse-proxy IPs / CIDRs that front this deployment, used by the
+	// sign-in limiter's right-anchored X-Forwarded-For walk. Read at Convex
 	// function runtime by auth/auth.ts, so it must be pushed into the deployment —
 	// otherwise a multi-hop XFF chain degrades to single-value-only trust.
 	'RATE_LIMIT_TRUSTED_PROXIES',

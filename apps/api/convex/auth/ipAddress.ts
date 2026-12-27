@@ -10,8 +10,8 @@ import {
 import { logWarn } from '../lib/runtimeLog';
 
 /**
- * Client-IP resolution for BetterAuth's built-in sign-in / password-reset
- * limiter, derived from the shared policy in `lib/clientIp.ts` (the same one
+ * Client-IP resolution for the per-client limit on `/api/auth/*`
+ * (`attemptLimit.ts`, through BetterAuth's `getIP`), derived from the shared policy in `lib/clientIp.ts` (the same one
  * `publicRateLimit.getClientIp` uses).
  *
  * BetterAuth reads the client IP from a STATIC header list, so it cannot check
@@ -20,18 +20,16 @@ import { logWarn } from '../lib/runtimeLog';
  * on the `/api/auth/*` HTTP route: an unverified request has the IP header
  * removed before BetterAuth sees it. Per mode:
  *   - `cloudflare` → `CF-Connecting-IP`, `xrealip` → `X-Real-IP`, each only on a
- *     request whose `X-Owlat-Proxy-Secret` verifies; otherwise the shared bucket.
+ *     request whose `X-Owlat-Proxy-Secret` verifies; otherwise no client.
  *   - `xforwarded` → `X-Forwarded-For`; with `RATE_LIMIT_TRUSTED_PROXIES` set,
  *     BetterAuth walks the chain right-to-left, skips trusted hops, and keys the
  *     first untrusted entry. Without it, only a single-value header is trusted
- *     and a multi-hop chain lands in the shared bucket. The `:<hops>` suffix the
+ *     and a multi-hop chain names no client. The `:<hops>` suffix the
  *     public limiter honours is ignored here.
- *   - unset / unrecognised → no header is trusted; the shared bucket.
+ *   - unset / unrecognised → no header is trusted; no client.
  *
- * "The shared bucket" is BetterAuth's `no-trusted-ip` key: when no client IP
- * resolves, the limiter keeps throttling on one per-path bucket. An empty
- * `ipAddressHeaders` list is used for that, never `disableIpTracking`, which
- * would turn the sign-in / reset limiter off entirely.
+ * A request that names no client has no per-client limit; the limits per account
+ * and per mail recipient hold without one.
  */
 type BetterAuthIpAddressConfig = {
 	ipAddressHeaders?: string[];
@@ -84,7 +82,7 @@ export function withVerifiedClientIp<
 			if (checked !== request && isSecretGatedMode(mode) && !warnedUnverifiedHeader) {
 				warnedUnverifiedHeader = true;
 				logWarn(
-					`[auth] RATE_LIMIT_TRUSTED_PROXY='${mode.kind}': ignored ${SECRET_GATED_IP_HEADER[mode.kind]} on an /api/auth request because ${PROXY_SECRET_HEADER} did not match RATE_LIMIT_PROXY_SECRET (or RATE_LIMIT_PROXY_SECRET is unset). Such sign-in and password-reset requests share one rate-limit bucket. Have your trusted proxy inject ${PROXY_SECRET_HEADER} on every origin that reaches /api/auth, including the web app origin.`
+					`[auth] RATE_LIMIT_TRUSTED_PROXY='${mode.kind}': ignored ${SECRET_GATED_IP_HEADER[mode.kind]} on an /api/auth request because ${PROXY_SECRET_HEADER} did not match RATE_LIMIT_PROXY_SECRET (or RATE_LIMIT_PROXY_SECRET is unset). Such sign-in and password-reset requests have no per-client rate limit. Have your trusted proxy inject ${PROXY_SECRET_HEADER} on every origin that reaches /api/auth, including the web app origin.`
 				);
 			}
 			return auth.handler(checked);

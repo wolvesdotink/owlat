@@ -1,15 +1,16 @@
 /**
- * How much auth mail one address can be sent, and one client can ask for.
+ * How much auth mail one address can be sent.
  *
  * Anyone who knows an address can ask for its password-reset or verification
  * mail, so without a cap a stranger could fill that inbox from the domain that
- * carries login mail. BetterAuth's own limiter does not help: it counts per
- * client in module memory, which Convex does not keep between requests.
+ * carries login mail. The limit per client (`attemptLimit.ts`) does not cover
+ * that: it is absent where clients cannot be told apart, and a stranger can use
+ * many addresses.
  *
  * The recipient limit is charged in BetterAuth's mail hooks, which run only once
- * an account was found, and it HOLDS the mail back instead of refusing the
- * request: a refusal there would answer a real account differently from an
- * unknown address. Charging later also means a stranger's guesses add no rows.
+ * an account was found, so a stranger's guesses add no rows. It HOLDS the mail
+ * back without an error: the stranger's request has its answer by then
+ * (`anonymousMail.ts`), and nobody who asked could act on one.
  *
  * A stranger can use up the owner's allowance. That must not lock the owner
  * out, so a slot comes back (30 minutes) sooner than a link expires
@@ -20,11 +21,7 @@
  */
 
 import { v, type Infer } from 'convex/values';
-import { APIError, createAuthMiddleware, getIP } from 'better-auth/api';
 import { redactEmailAddress } from '@owlat/shared/logRedaction';
-import { isPrivateOrLoopbackIp } from '@owlat/shared/ipAddress';
-import { internal } from '../_generated/api';
-import type { ActionCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
 import { rateLimiter } from '../lib/rateLimiter';
 import { logWarn } from '../lib/runtimeLog';
@@ -85,56 +82,3 @@ export const chargeAdminResend = internalMutation({
 		);
 	},
 });
-
-/** Take one slot of a client's allowance; the wait in ms when there is none left. */
-export const chargeClient = internalMutation({
-	args: { path: v.string(), ip: v.string() },
-	handler: async (ctx, { path, ip }): Promise<number | null> => {
-		const { ok, retryAfter } = await rateLimiter.limit(ctx, 'authMailPerIp', {
-			key: `${path}:${ip}`,
-		});
-		return ok ? null : retryAfter;
-	},
-});
-
-/** The endpoints that mail an address the caller types, with no session needed. */
-const ANONYMOUS_MAIL_PATHS = new Set(['/request-password-reset', '/send-verification-email']);
-
-/**
- * Whether an address in the form `getIP` returns it is public. It expands IPv6
- * and cuts it to its /64, so `::1` arrives as all zeros and only the global
- * unicast range (2000::/3) can be told apart.
- */
-function isPublicIp(ip: string): boolean {
-	return ip.includes(':') ? /^[23]/.test(ip) : !isPrivateOrLoopbackIp(ip);
-}
-
-/**
- * BetterAuth before-hook: the stored per-client limit on the endpoints above.
- * It runs before any account lookup, so its refusal says nothing about the
- * address.
- *
- * It applies only to an address that names one client. With no trusted header
- * there is none, and the web app's `/api/auth` proxy passes on the address of
- * the reverse proxy in front of it, which is private in the shipped setup. A
- * stored bucket on either would be shared by everyone, and one caller could
- * keep the whole installation from resetting a password. A proxy with a public
- * address belongs in `RATE_LIMIT_TRUSTED_PROXIES`, which `getIP` skips.
- */
-export function limitAuthMailPerClient(ctx: ActionCtx) {
-	return createAuthMiddleware(async (request) => {
-		if (!request.request || !ANONYMOUS_MAIL_PATHS.has(request.path)) return;
-		const ip = getIP(request.request, request.context.options);
-		if (!ip || !isPublicIp(ip)) return;
-		const retryAfter = await ctx.runMutation(internal.auth.authMailLimit.chargeClient, {
-			path: request.path,
-			ip,
-		});
-		if (retryAfter === null) return;
-		throw new APIError(
-			'TOO_MANY_REQUESTS',
-			{ message: 'Too many requests. Please try again later.' },
-			{ 'X-Retry-After': String(Math.ceil(retryAfter / 1000)) }
-		);
-	});
-}

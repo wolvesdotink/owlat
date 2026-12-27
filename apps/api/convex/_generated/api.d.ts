@@ -161,6 +161,8 @@ import type * as auth_accountExportPushQueries from "../auth/accountExportPushQu
 import type * as auth_accountExportQueries from "../auth/accountExportQueries.js";
 import type * as auth_accountExportThreadBriefQueries from "../auth/accountExportThreadBriefQueries.js";
 import type * as auth_accountManagement from "../auth/accountManagement.js";
+import type * as auth_anonymousMail from "../auth/anonymousMail.js";
+import type * as auth_anonymousMailSend from "../auth/anonymousMailSend.js";
 import type * as auth_apiAuth from "../auth/apiAuth.js";
 import type * as auth_apiAuthHttp from "../auth/apiAuthHttp.js";
 import type * as auth_apiHandlers from "../auth/apiHandlers.js";
@@ -169,6 +171,8 @@ import type * as auth_apiKeys from "../auth/apiKeys.js";
 import type * as auth_apiRequestReceipts from "../auth/apiRequestReceipts.js";
 import type * as auth_apiResponses from "../auth/apiResponses.js";
 import type * as auth_apiScopes from "../auth/apiScopes.js";
+import type * as auth_attemptCounts from "../auth/attemptCounts.js";
+import type * as auth_attemptLimit from "../auth/attemptLimit.js";
 import type * as auth_auth from "../auth/auth.js";
 import type * as auth_authMailLimit from "../auth/authMailLimit.js";
 import type * as auth_desktopConnectToken from "../auth/desktopConnectToken.js";
@@ -2445,6 +2449,8 @@ declare const fullApi: ApiFromModules<{
 	"auth/accountExportQueries": typeof auth_accountExportQueries;
 	"auth/accountExportThreadBriefQueries": typeof auth_accountExportThreadBriefQueries;
 	"auth/accountManagement": typeof auth_accountManagement;
+	"auth/anonymousMail": typeof auth_anonymousMail;
+	"auth/anonymousMailSend": typeof auth_anonymousMailSend;
 	"auth/apiAuth": typeof auth_apiAuth;
 	"auth/apiAuthHttp": typeof auth_apiAuthHttp;
 	"auth/apiHandlers": typeof auth_apiHandlers;
@@ -2453,6 +2459,8 @@ declare const fullApi: ApiFromModules<{
 	"auth/apiRequestReceipts": typeof auth_apiRequestReceipts;
 	"auth/apiResponses": typeof auth_apiResponses;
 	"auth/apiScopes": typeof auth_apiScopes;
+	"auth/attemptCounts": typeof auth_attemptCounts;
+	"auth/attemptLimit": typeof auth_attemptLimit;
 	"auth/auth": typeof auth_auth;
 	"auth/authMailLimit": typeof auth_authMailLimit;
 	"auth/desktopConnectToken": typeof auth_desktopConnectToken;
