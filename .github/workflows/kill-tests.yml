@@ -80,6 +80,52 @@ jobs:
         timeout-minutes: 10
         run: ./node_modules/.bin/turbo run build --filter='@owlat/api^...'
 
+      # Build the three compose images through Buildx with read-only GHA layer
+      # caches populated by main CI instead of rebuilding from scratch each run.
+      - name: Set up Docker Buildx
+        timeout-minutes: 5
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Write kill-test bake file
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          cat > .ci-kill-bake.json <<'JSON'
+          {
+            "group": { "default": { "targets": ["convex", "mta", "mail-sync"] } },
+            "target": {
+              "convex": {
+                "context": "docker",
+                "dockerfile": "convex-backend.Dockerfile",
+                "tags": ["ghcr.io/wolvesdotink/convex-backend:dev"],
+                "output": ["type=docker"],
+                "cache-from": ["type=gha,scope=convex-backend"]
+              },
+              "mta": {
+                "context": ".",
+                "dockerfile": "apps/mta/Dockerfile",
+                "tags": ["owlat-kill-tests-mta:local"],
+                "output": ["type=docker"],
+                "cache-from": ["type=gha,scope=mta"]
+              },
+              "mail-sync": {
+                "context": ".",
+                "dockerfile": "apps/mail-sync/Dockerfile",
+                "tags": ["owlat-kill-tests-mail-sync:local"],
+                "output": ["type=docker"],
+                "cache-from": ["type=gha,scope=mail-sync"]
+              }
+            }
+          }
+          JSON
+
+      - name: Build kill-test images with GHA layer caches
+        timeout-minutes: 15
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: .ci-kill-bake.json
+
       - name: Kill and restart the MTA and mail-sync
         timeout-minutes: 30
-        run: bun scripts/kill-tests/run.ts
+        run: bun scripts/kill-tests/run.ts --no-build

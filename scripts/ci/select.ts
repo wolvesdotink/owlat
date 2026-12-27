@@ -7,8 +7,13 @@ const full = process.env['RUN_ALL'] === 'true',
 	base = process.env['BASE_SHA'];
 if (!full && !base) throw new Error('Affected selection requires BASE_SHA');
 const env = { ...process.env, ...(base ? { TURBO_SCM_BASE: base } : {}) };
+const turboBin = process.env['TURBO_BIN'];
 function turbo(args: string[]): string {
-	return execFileSync('bunx', ['turbo', ...args], {
+	const command = turboBin ?? 'bunx';
+	// `--skip-infer` prevents a standalone turbo binary from trying to download
+	// a repo-local copy when running without a full workspace `node_modules`.
+	const argv = turboBin ? ['--skip-infer', ...args] : ['turbo', ...args];
+	return execFileSync(command, argv, {
 		env,
 		encoding: 'utf8',
 		maxBuffer: 256 * 1024 * 1024,

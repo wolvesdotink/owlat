@@ -59,11 +59,40 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # --affected diffs HEAD against the PR base, so the base commit must
-          # be present in the checkout.
-          fetch-depth: 0
+          # `--affected` diffs HEAD against the PR base, so PRs need history;
+          # full runs (push, schedule, dispatch) skip the diff and need depth 1.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
 
-      - uses: ./.github/actions/setup-bun
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+
+      # `select.ts` only invokes `turbo --dry=json` and `turbo ls`, neither of
+      # which needs the workspace's node_modules. Installing only the pinned
+      # turbo binary skips a 30s full lockfile install on the critical path.
+      - name: Resolve turbo version
+        id: turbo-ver
+        run: echo "version=$(jq -r '.devDependencies.turbo' package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore standalone turbo binary
+        id: turbo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/owlat-turbo
+          key: turbo-bin-${{ runner.os }}-${{ runner.arch }}-${{ steps.turbo-ver.outputs.version }}
+
+      - name: Install standalone turbo binary
+        if: steps.turbo-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/owlat-turbo
+          bun add --cwd ~/.cache/owlat-turbo --no-save "turbo@${{ steps.turbo-ver.outputs.version }}"
+
+      - name: Save standalone turbo binary on main
+        if: github.ref == 'refs/heads/main' && steps.turbo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/owlat-turbo
+          key: ${{ steps.turbo-cache.outputs.cache-primary-key }}
 
       - name: Select affected work
         id: select
@@ -71,7 +100,7 @@ jobs:
           # Anything that isn't a PR (push, schedule, dispatch) runs everything.
           RUN_ALL: ${{ github.event_name != 'pull_request' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/ci-select-affected.sh
+        run: TURBO_BIN="$HOME/.cache/owlat-turbo/node_modules/.bin/turbo" bash scripts/ci-select-affected.sh
 
   test:
     name: Test group (${{ matrix.id }})
@@ -344,11 +373,10 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # ci:lint (scripts/ci-gate.sh) includes the oxfmt format gate
-          # (scripts/check-format.sh), which diffs changed JS/TS files against
-          # the base branch. Full history is needed so
-          # `git merge-base origin/<base> HEAD` resolves.
-          fetch-depth: 0
+          # Only the `gates` leg runs base-diffing checks (format and
+          # stored-block-corpus) that need `git merge-base`; `workspaces` and
+          # `script-tests` only inspect the checked-out tree and stay shallow.
+          fetch-depth: ${{ matrix.leg == 'gates' && 0 || 1 }}
 
       - uses: ./.github/actions/setup-bun
 
@@ -703,6 +731,14 @@ jobs:
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Summary only reads package.json (bun version) and scripts/ci/summary.ts
+          # with its local helpers, so a sparse checkout skips the full tree.
+          sparse-checkout: |
+            package.json
+            scripts/json.ts
+            scripts/ci
+          sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
