@@ -29,6 +29,7 @@ on:
       - 'apps/api/convex/mail/deliveryPipeline/**'
       - 'apps/api/convex/schema/**'
       - 'docker/convex-backend.Dockerfile'
+      - 'docker/convex-backend-entrypoint.sh'
       - 'scripts/dev-stack/stage.ts'
       - 'packages/email-scanner/**'
       - 'packages/mail-auth/**'

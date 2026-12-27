@@ -227,7 +227,7 @@ function docker(cmd: string, args: string[]): string {
 			'owlat_default owlat_docker-proxy ',
 		].join('\n');
 	}
-	if (cmd.startsWith('docker run') && cmd.includes('--entrypoint du'))
+	if (cmd.startsWith('docker run') && cmd.includes('--entrypoint find'))
 		return '1024\t/m0\n16\t/m1\n';
 	if (cmd.startsWith('docker run') && cmd.includes('--entrypoint tar')) {
 		// The copy helper writes the payload through the install bind.
@@ -327,6 +327,24 @@ describe('the snapshot before convex-deploy', () => {
 		expect(statSync(join(SNAPSHOT_DIR, 'config', '.env')).mode & 0o777).toBe(0o600);
 	});
 
+	it("leaves Convex's scratch folder out of the size check and the copy, and nothing else", async () => {
+		// A bind an override added is mounted elsewhere, so its `tmp` is the operator's data.
+		stack[0]?.mounts.push(bind('/srv/extra', '/extra'));
+		await update();
+
+		const helpers = commandLines().filter((c) => c.startsWith('docker run --rm'));
+		const measured = helpers.find((c) => c.includes('--entrypoint find'));
+		expect(measured).toContain('/m0 /m1 /m2 -mindepth 1 -maxdepth 1 ! -path /m0/tmp -exec du -sk');
+		const excludes = helpers
+			.filter((c) => c.includes('--entrypoint tar'))
+			.map((c) => [c.match(/-v (\S+):\/source/)?.[1], c.match(/--exclude=\S+/)?.[0]]);
+		expect(excludes).toEqual([
+			['owlat_convex-data', '--exclude=./tmp'],
+			['/srv/extra', undefined],
+			['owlat_redis-data', undefined],
+		]);
+	});
+
 	it('keeps the snapshot once the release is confirmed ready, and never rolls back to it on its own', async () => {
 		await update();
 		expect(journal()).toMatchObject({
@@ -359,7 +377,7 @@ describe('the snapshot before convex-deploy', () => {
 		freeBytesMock.mockReturnValue(5 * 1024 ** 3);
 		// The disk check before the pull passes; the copy needs more than is left.
 		overrides.push((cmd) =>
-			cmd.includes('--entrypoint du') ? `${8 * 1024 * 1024}\t/m0\n16\t/m1\n` : undefined
+			cmd.includes('--entrypoint find') ? `${8 * 1024 * 1024}\t/m0\n16\t/m1\n` : undefined
 		);
 		const { status, json } = await update();
 
