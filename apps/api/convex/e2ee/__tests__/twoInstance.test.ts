@@ -40,6 +40,7 @@
  * cannot be a CI fixture.
  */
 
+import type * as Undici from 'undici';
 import { convexTest } from 'convex-test';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import schema from '../../schema';
@@ -59,6 +60,12 @@ import { modules, type ConvexTestCtx } from './sealedMailTestHelpers';
 vi.mock('node:dns/promises', () => {
 	const lookup = async () => [{ address: '93.184.216.34', family: 4 }];
 	return { default: { lookup }, lookup };
+});
+
+// The guard fetches through undici; this sends it to the stubbed global `fetch`.
+vi.mock('undici', async (importOriginal) => {
+	const { undiciWithGlobalFetch } = await import('../../__tests__/helpers/undiciGlobalFetch');
+	return undiciWithGlobalFetch(await importOriginal<typeof Undici>());
 });
 
 const E2EE_KEY_BOX = { salt: 'owlat:e2ee:keys:salt:v1', info: 'owlat:e2ee:keys:v1' };

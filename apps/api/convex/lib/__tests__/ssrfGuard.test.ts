@@ -11,16 +11,32 @@
  * resolver so no real DNS is needed.
  */
 
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LookupAddress, LookupAllOptions } from 'dns';
+import type * as Undici from 'undici';
+import { fetch as undiciFetch, Response as UndiciResponse } from 'undici';
 import {
 	fetchGuarded,
+	fetchWithGuardedDispatcher,
 	isDisallowedIpAddress,
 	RedirectRefusedError,
 	SsrfBlockedError,
 	ssrfLookup,
 	type LookupFn,
 } from '../ssrfGuard';
+
+// undici's own `fetch`, real unless a test replaces it.
+vi.mock('undici', async (importOriginal) => {
+	const actual = await importOriginal<typeof Undici>();
+	return { ...actual, fetch: vi.fn(actual.fetch) };
+});
+const fetchMock = vi.mocked(undiciFetch);
+
+const redirect = (status: number, location: string) =>
+	new UndiciResponse(null, { status, headers: { location } });
 
 /** Build a fake `dns.lookup`-shaped resolver that always returns `addresses`. */
 function staticResolver(addresses: LookupAddress[]): LookupFn {
@@ -157,22 +173,46 @@ describe('isDisallowedIpAddress', () => {
 	});
 });
 
-describe('fetchGuarded typed refusals', () => {
+describe('fetchWithGuardedDispatcher over a real socket', () => {
 	afterEach(() => vi.unstubAllGlobals());
+
+	it("does not hand its Agent to the runtime's own fetch", async () => {
+		// The runtime bundles its own undici, whose version is not ours to pick, and
+		// a fetch rejects a dispatcher from another major before it connects.
+		vi.stubGlobal('fetch', () => {
+			throw new TypeError('invalid onRequestStart method');
+		});
+		const server = createServer((req, res) => {
+			res.writeHead(200, { 'x-method': req.method });
+			req.pipe(res);
+		});
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		try {
+			// A literal IP needs no lookup, so the connect-time hook does not refuse it.
+			const { port } = server.address() as AddressInfo;
+			const response = await fetchWithGuardedDispatcher(`http://127.0.0.1:${port}/`, {
+				method: 'POST',
+				body: 'ping',
+			});
+			expect(response.status).toBe(200);
+			expect(response.headers.get('x-method')).toBe('POST');
+			expect(await response.text()).toBe('ping');
+		} finally {
+			server.closeAllConnections();
+			server.close();
+			await once(server, 'close');
+		}
+	});
+});
+
+describe('fetchGuarded typed refusals', () => {
+	afterEach(() => fetchMock.mockReset());
 
 	it('throws a typed RedirectRefusedError when the destination answers a 3xx', async () => {
 		// A literal PUBLIC IP passes the up-front check without DNS; a stubbed fetch
 		// returns a redirect so the guard's redirect-refusal path is exercised.
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(
-				async () =>
-					({
-						status: 302,
-						headers: new Headers({ location: 'https://10.0.0.1/' }),
-					}) as unknown as Response
-			)
-		);
+		fetchMock.mockResolvedValue(redirect(302, 'https://10.0.0.1/'));
 		await expect(
 			fetchGuarded('https://8.8.8.8/hook', { protocols: ['https:'] })
 		).rejects.toBeInstanceOf(RedirectRefusedError);
@@ -180,25 +220,19 @@ describe('fetchGuarded typed refusals', () => {
 });
 
 describe('fetchGuarded with maxRedirects', () => {
-	afterEach(() => vi.unstubAllGlobals());
-
-	const redirect = (location: string) =>
-		({ status: 301, headers: new Headers({ location }), body: null }) as unknown as Response;
+	afterEach(() => fetchMock.mockReset());
 
 	it('follows a redirect to another public address', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce(redirect('/home'))
-			.mockResolvedValueOnce({ status: 200, headers: new Headers(), body: null });
-		vi.stubGlobal('fetch', fetchMock);
+		fetchMock
+			.mockResolvedValueOnce(redirect(301, '/home'))
+			.mockResolvedValueOnce(new UndiciResponse(null, { status: 200 }));
 		const res = await fetchGuarded('https://8.8.8.8/', { maxRedirects: 2 });
 		expect(res.status).toBe(200);
 		expect(fetchMock.mock.calls[1]![0]).toBe('https://8.8.8.8/home');
 	});
 
 	it('checks every hop: a redirect into a private network is refused', async () => {
-		const fetchMock = vi.fn().mockResolvedValueOnce(redirect('https://10.0.0.1/admin'));
-		vi.stubGlobal('fetch', fetchMock);
+		fetchMock.mockResolvedValueOnce(redirect(301, 'https://10.0.0.1/admin'));
 		await expect(fetchGuarded('https://8.8.8.8/', { maxRedirects: 3 })).rejects.toBeInstanceOf(
 			SsrfBlockedError
 		);
@@ -206,7 +240,7 @@ describe('fetchGuarded with maxRedirects', () => {
 	});
 
 	it('refuses the redirect after the last allowed hop', async () => {
-		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(redirect('https://8.8.4.4/')));
+		fetchMock.mockResolvedValue(redirect(301, 'https://8.8.4.4/'));
 		await expect(fetchGuarded('https://8.8.8.8/', { maxRedirects: 2 })).rejects.toBeInstanceOf(
 			RedirectRefusedError
 		);

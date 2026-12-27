@@ -13,6 +13,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import type * as Undici from 'undici';
 import { convexTest } from 'convex-test';
 import { getFunctionName } from 'convex/server';
 import * as openpgp from 'openpgp';
@@ -39,6 +40,12 @@ vi.mock('../../lib/sessionOrganization', async () => {
 vi.mock('node:dns/promises', () => {
 	const lookup = async () => [{ address: '93.184.216.34', family: 4 }];
 	return { default: { lookup }, lookup };
+});
+
+// The guard fetches through undici; this sends it to the stubbed global `fetch`.
+vi.mock('undici', async (importOriginal) => {
+	const { undiciWithGlobalFetch } = await import('../../__tests__/helpers/undiciGlobalFetch');
+	return undiciWithGlobalFetch(await importOriginal<typeof Undici>());
 });
 
 const ADMIN = { subject: 'admin', issuer: 'test', tokenIdentifier: 'test|admin' };

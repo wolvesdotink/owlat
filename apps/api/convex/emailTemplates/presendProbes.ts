@@ -169,11 +169,15 @@ interface Answered {
 /** HEAD first; GET when HEAD failed or answered anything but 2xx. */
 async function headThenGet(url: string, stop: AbortSignal): Promise<Answered | Failure> {
 	const head = await follow(url, 'HEAD', stop);
-	if (head instanceof Response && head.ok) return { response: head, method: 'HEAD' };
-	if (head instanceof Response) await head.body?.cancel().catch(() => undefined);
-	else if (head.failure === 'blocked' || head.failure === 'skipped') return head;
+	if ('failure' in head) {
+		if (head.failure === 'blocked' || head.failure === 'skipped') return head;
+	} else if (head.ok) {
+		return { response: head, method: 'HEAD' };
+	} else {
+		await head.body?.cancel().catch(() => undefined);
+	}
 	const get = await follow(url, 'GET', stop);
-	return get instanceof Response ? { response: get, method: 'GET' } : get;
+	return 'failure' in get ? get : { response: get, method: 'GET' };
 }
 
 async function probeLink(url: string, stop: AbortSignal): Promise<LinkProbe> {
@@ -220,7 +224,7 @@ async function probeImage(url: string, stop: AbortSignal): Promise<ImageProbe> {
 		// A HEAD answer has no body to count: fetch the image itself, and judge it
 		// by that answer, since it is the one being measured.
 		const get = await follow(url, 'GET', stop);
-		if (!(get instanceof Response)) return { url, status: get.failure };
+		if ('failure' in get) return { url, status: get.failure };
 		response = get;
 	}
 	const status = statusOf(response.status);

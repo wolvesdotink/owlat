@@ -89,6 +89,7 @@
 		"posthog-node": "^6.13.2",
 		"resend": "^6.50.1",
 		"sanitize-html": "^2.19.0",
+		"undici": "^8.14.1",
 		"unpdf": "^3.1.0",
 		"zod": "^4.6.7"
 	},

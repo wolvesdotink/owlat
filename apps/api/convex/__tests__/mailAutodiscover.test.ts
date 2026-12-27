@@ -8,6 +8,7 @@
  */
 
 import type * as DnsModule from 'dns';
+import type * as Undici from 'undici';
 import { convexTest } from 'convex-test';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import schema from '../schema';
@@ -26,6 +27,12 @@ vi.mock('dns', async (importOriginal) => {
 	const actual = await importOriginal<typeof DnsModule>();
 	const promises = { ...actual.promises, lookup: dnsMocks.lookup };
 	return { ...actual, promises, default: { ...actual, promises } };
+});
+
+// The guard fetches through undici; this sends it to the stubbed global `fetch`.
+vi.mock('undici', async (importOriginal) => {
+	const { undiciWithGlobalFetch } = await import('./helpers/undiciGlobalFetch');
+	return undiciWithGlobalFetch(await importOriginal<typeof Undici>());
 });
 
 vi.mock('../lib/sessionOrganization', async () => {

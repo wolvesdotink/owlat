@@ -19,7 +19,7 @@
 import { promises as dns, lookup as dnsLookup } from 'dns';
 import { isIP } from 'net';
 import type { LookupAddress, LookupAllOptions } from 'dns';
-import { Agent, type Dispatcher } from 'undici';
+import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 import { readStreamPrefix } from '@owlat/shared/cappedStream';
 
 // The literal-IP classification lives in the runtime-agnostic lib/ipBlocklist so
@@ -175,12 +175,12 @@ export function ssrfLookup(
 
 /**
  * An `undici` dispatcher whose socket-level DNS lookup runs every resolved
- * address through {@link ssrfLookup}. Pass as `fetch`'s `dispatcher` (an
- * undici-specific option, valid in the Node action runtime) so the connect-time
- * check binds to the exact addresses the socket will use. Use this for fetch
- * sites that need their own response handling (e.g. webhook delivery captures
- * non-2xx status/body) and so can't go through {@link fetchGuarded}; they must
- * still call {@link validatePublicUrl} for the up-front check.
+ * address through {@link ssrfLookup}. Pass as the `dispatcher` of undici's own
+ * `fetch` so the connect-time check binds to the exact addresses the socket
+ * will use. Use this for fetch sites that need their own response handling (e.g.
+ * webhook delivery captures non-2xx status/body) and so can't go through
+ * {@link fetchGuarded}; they must still call {@link validatePublicUrl} for the
+ * up-front check.
  */
 function guardedDispatcher(): Agent {
 	return new Agent({
@@ -192,23 +192,26 @@ function guardedDispatcher(): Agent {
 }
 
 /**
- * `fetch` bound to {@link guardedDispatcher}, so the socket-level DNS lookup
- * is re-validated against the SSRF blocklist at CONNECT time. This closes the
- * DNS-rebinding TOCTOU window that an up-front {@link validatePublicUrl} check
- * leaves open when the runtime resolves the host a second time. Callers that
- * need redirect refusal or the up-front URL check use {@link fetchGuarded}.
+ * undici's `fetch` bound to {@link guardedDispatcher}, so the socket-level DNS
+ * lookup is re-validated against the SSRF blocklist at CONNECT time. This closes
+ * the DNS-rebinding TOCTOU window that an up-front {@link validatePublicUrl}
+ * check leaves open when the runtime resolves the host a second time. Callers
+ * that need redirect refusal or the up-front URL check use {@link fetchGuarded}.
+ *
+ * `fetch` and `Agent` must come from the same undici. The global `fetch` runs on
+ * the undici built into Node, whose version the Convex backend image decides,
+ * and it rejects an `Agent` of another major with `UND_ERR_INVALID_ARG` before
+ * it connects. The `Response` is therefore undici's class, not the global one:
+ * callers read it by shape, never with `instanceof Response`.
  */
 export function fetchWithGuardedDispatcher(
 	input: string | URL,
 	init: RequestInit = {}
 ): Promise<Response> {
-	// `dispatcher` is an undici-specific fetch option, absent from the DOM
-	// RequestInit lib types but honoured by the Node action runtime's fetch.
-	const guardedInit: RequestInit & { dispatcher: Dispatcher } = {
-		...init,
-		dispatcher: guardedDispatcher(),
-	};
-	return fetch(input, guardedInit);
+	// The DOM and undici types describe the same fetch contract but are declared
+	// apart, so they need a cast in both directions.
+	const guardedInit = { ...init, dispatcher: guardedDispatcher() } as UndiciRequestInit;
+	return undiciFetch(input, guardedInit) as unknown as Promise<Response>;
 }
 
 /** Thrown by {@link readCappedBytes} when a response body exceeds the cap. */
