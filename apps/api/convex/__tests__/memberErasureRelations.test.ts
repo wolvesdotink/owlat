@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import schema from '../schema';
 import { tables as betterAuthTables } from '../betterAuth/schema';
 import {
 	DESCENDANT_RELATIONS,
@@ -11,6 +10,7 @@ import {
 	tablesErasureDeletesFrom,
 } from '../auth/erasure/relations';
 import { THREAD_BRIEF_TABLES } from '../lib/tableGroups';
+import { referencesTo, schemaFields } from './helpers/schemaFields';
 
 /**
  * Schema coverage gate for the member erasure relation registry
@@ -22,73 +22,22 @@ import { THREAD_BRIEF_TABLES } from '../lib/tableGroups';
  * survived a "completed" erasure).
  */
 
-interface ValidatorJson {
-	kind: string;
-	tableName?: string;
-	fields?: Record<string, ValidatorJson>;
-	element?: ValidatorJson;
-	members?: ValidatorJson[];
-	value?: ValidatorJson;
-}
-
-type Match = (validator: ValidatorJson, leaf: string) => boolean;
-
-function collect(
-	validator: ValidatorJson | undefined,
-	match: Match,
-	path: string,
-	leaf: string,
-	out: Set<string>
-): void {
-	if (!validator) return;
-	switch (validator.kind) {
-		case 'object':
-			for (const [key, field] of Object.entries(validator.fields ?? {})) {
-				collect(field, match, path ? `${path}.${key}` : key, key, out);
-			}
-			return;
-		case 'array':
-			collect(validator.element, match, `${path}[]`, leaf, out);
-			return;
-		case 'union':
-			for (const member of validator.members ?? []) collect(member, match, path, leaf, out);
-			return;
-		case 'record':
-			collect(validator.value, match, `${path}{}`, leaf, out);
-			return;
-		default:
-			if (match(validator, leaf)) out.add(path);
-	}
-}
-
-/** `table.field` for every schema field `match` accepts. */
-function schemaFields(match: Match): string[] {
-	const refs: string[] = [];
-	const tables = (schema as unknown as { tables: Record<string, { validator: ValidatorJson }> })
-		.tables;
-	for (const [table, definition] of Object.entries(tables)) {
-		const fields = new Set<string>();
-		collect(definition.validator, match, '', '', fields);
-		for (const field of fields) refs.push(`${table}.${field}`);
-	}
-	return refs.sort();
-}
-
-const referencesTo = (target: string) =>
-	schemaFields((validator) => validator.kind === 'id' && validator.tableName === target);
-
 const erasureSource = [
 	'addressBookPhases',
+	'aliasPhases',
 	'capturedFilePhases',
 	'identityPhases',
 	'mailboxPhases',
 	'memberPhases',
+	'phaseKit',
 	'phases',
 	'threadBriefPhases',
 ]
 	.map((file) => readFileSync(join(__dirname, '..', 'auth', 'erasure', `${file}.ts`), 'utf8'))
 	// The arrival tables' mailbox readers, spread into the `mailboxRecords` phase.
 	.concat(readFileSync(join(__dirname, '..', 'mail', 'arrival', 'mailboxRows.ts'), 'utf8'))
+	// The mailbox's jobs and records, shared with the purge of a connected mailbox.
+	.concat(readFileSync(join(__dirname, '..', 'mail', 'mailboxRecordRows.ts'), 'utf8'))
 	.join('\n');
 
 /**

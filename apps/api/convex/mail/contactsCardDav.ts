@@ -28,6 +28,7 @@ import {
 import { throwForbidden, throwInvalidInput, throwNotFound } from '../_utils/errors';
 import { postboxMutation, postboxQuery } from './_helpers';
 import { requireMailboxAccess } from './permissions';
+import { endCardDavAccount, isMailboxEnded } from './contactsCardDavTeardown';
 import { detachSyncedRow, writeAddressBookEntry } from './contactsMerge';
 
 /** How often the recurring sync reads a connected book. */
@@ -243,13 +244,14 @@ export const _insertAccount = internalMutation({
  * Claim the account for one sync run and return it, sealed password included
  * (internal only). Null while another run's claim is live: that run already
  * reads the book, and two runs interleaving their commits could bring back a
- * card the other removed. A claim lapses after `CARDDAV_SYNC_CLAIM_MS`.
+ * card the other removed. A claim lapses after `CARDDAV_SYNC_CLAIM_MS`. Null
+ * too for an account whose mailbox has ended: its password is not used again.
  */
 export const _claimSync = internalMutation({
 	args: { accountId: v.id('mailCardDavAccounts'), runToken: v.string() },
 	handler: async (ctx, args): Promise<Doc<'mailCardDavAccounts'> | null> => {
 		const account = await ctx.db.get(args.accountId);
-		if (!account) return null;
+		if (!account || isMailboxEnded(await ctx.db.get(account.mailboxId))) return null;
 		const now = Date.now();
 		if (account.syncRunToken && (account.syncRunExpiresAt ?? 0) > now) return null;
 		const claim = { syncRunToken: args.runToken, syncRunExpiresAt: now + CARDDAV_SYNC_CLAIM_MS };
@@ -258,12 +260,17 @@ export const _claimSync = internalMutation({
 	},
 });
 
-/** Whether `runToken` still holds the account; false once it is gone or claimed by another run. */
-function isHeldBy(
-	account: Doc<'mailCardDavAccounts'> | null,
-	runToken: string
-): account is Doc<'mailCardDavAccounts'> {
-	return account !== null && account.syncRunToken === runToken;
+/**
+ * The account while `runToken` holds it; null once it is gone, its mailbox has
+ * ended, or another run claimed it.
+ */
+async function loadHeldAccount(
+	ctx: MutationCtx,
+	args: { accountId: Id<'mailCardDavAccounts'>; runToken: string }
+): Promise<Doc<'mailCardDavAccounts'> | null> {
+	const account = await ctx.db.get(args.accountId);
+	if (!account || account.syncRunToken !== args.runToken) return null;
+	return isMailboxEnded(await ctx.db.get(account.mailboxId)) ? null : account;
 }
 
 /** One page of the cards the book already holds, with the etag each was written at. */
@@ -299,7 +306,8 @@ const syncedEntryValidator = v.object({
  * cards the server no longer has. Idempotent, so a sync that fails between
  * pages leaves a book the next sync finishes. Pictures the rows do not take
  * are deleted here, as are all of them when the run no longer holds the
- * account (disconnected, or claimed by a later run after this one's lapsed).
+ * account (disconnected, claimed by a later run after this one's lapsed, or
+ * its mailbox has ended).
  */
 export const _applyChanges = internalMutation({
 	args: {
@@ -312,8 +320,8 @@ export const _applyChanges = internalMutation({
 	},
 	handler: async (ctx, args) => {
 		const unusedPhotos: Array<Id<'_storage'>> = [];
-		const account = await ctx.db.get(args.accountId);
-		if (!isHeldBy(account, args.runToken)) {
+		const account = await loadHeldAccount(ctx, args);
+		if (!account) {
 			for (const card of args.changed) {
 				for (const { photoStorageId } of card.entries) {
 					if (photoStorageId) unusedPhotos.push(photoStorageId);
@@ -373,9 +381,9 @@ export const _finishSync = internalMutation({
 		),
 	},
 	handler: async (ctx, args) => {
-		const account = await ctx.db.get(args.accountId);
 		// A run that lost its claim leaves the state to the run that holds it.
-		if (!isHeldBy(account, args.runToken)) return;
+		const account = await loadHeldAccount(ctx, args);
+		if (!account) return;
 		const now = Date.now();
 		const release = { syncRunToken: undefined, syncRunExpiresAt: undefined };
 		if (args.outcome.ok) {
@@ -404,6 +412,9 @@ export const _finishSync = internalMutation({
  * The recurring pick-up (crons.ts): hand every account whose next sync is due
  * to the sync, and move its next sync an interval on first, so a sync that
  * fails or never finishes is tried again an interval later, not every tick.
+ * An account whose mailbox has ended is deleted instead: with its address book
+ * when the mailbox is gone, and without it when the mailbox is only hidden,
+ * since connecting the address again brings that one back.
  */
 export const _scheduleDueSyncs = internalMutation({
 	args: {},
@@ -415,6 +426,17 @@ export const _scheduleDueSyncs = internalMutation({
 			.take(DUE_SYNCS_PER_TICK);
 		for (const account of due) {
 			await ctx.db.patch(account._id, { nextSyncAt: now + CARDDAV_SYNC_INTERVAL_MS });
+			const mailbox = await ctx.db.get(account.mailboxId);
+			if (!mailbox) {
+				await ctx.scheduler.runAfter(0, internal.mail.contactsCardDavTeardown._eraseOrphanedBook, {
+					mailboxId: account.mailboxId,
+				});
+				continue;
+			}
+			if (isMailboxEnded(mailbox)) {
+				await endCardDavAccount(ctx, mailbox._id);
+				continue;
+			}
 			await ctx.scheduler.runAfter(0, internal.mail.contactsCardDavActions._sync, {
 				accountId: account._id,
 			});

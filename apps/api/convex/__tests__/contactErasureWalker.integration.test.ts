@@ -8,8 +8,7 @@ import { createTestContact } from './factories';
 import { newHarness } from './testModules';
 import { danglingContactReferences } from './helpers/contactErasure';
 import { selectExpiredSoftDeletedContacts } from '../contacts/erasure/retention';
-import { ERASURE_ROWS_PER_TRANSACTION } from '../contacts/erasure/walker';
-import { ERASURE_READ_CHUNK } from '../contacts/erasure/budget';
+import { ERASURE_READ_CHUNK, ERASURE_ROWS_PER_TRANSACTION } from '../contacts/erasure/budget';
 import { bumpAutomationStats, summarizeAutomationStats } from '../automations/statShards';
 
 /**

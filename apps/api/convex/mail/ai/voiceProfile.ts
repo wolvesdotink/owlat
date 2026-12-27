@@ -120,6 +120,8 @@ export const saveProfile = internalMutation({
 		sentCount: v.number(),
 	},
 	handler: async (ctx, args) => {
+		// The mailbox can be deleted for good while its style is derived.
+		if (!(await ctx.db.get(args.mailboxId))) return null;
 		const now = Date.now();
 		const row = await findRow(ctx, args.mailboxId);
 		const patch = {

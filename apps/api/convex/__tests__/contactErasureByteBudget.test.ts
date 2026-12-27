@@ -5,13 +5,14 @@ import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { createTestContact } from './factories';
 import { newHarness } from './testModules';
-import { ErasureBudget, estimateDocumentBytes } from '../contacts/erasure/budget';
-import { drainEach } from '../contacts/erasure/phaseKit';
-import { advanceErasure, type ErasurePosition } from '../contacts/erasure/phases';
 import {
 	ERASURE_BYTES_PER_TRANSACTION,
 	ERASURE_ROWS_PER_TRANSACTION,
-} from '../contacts/erasure/walker';
+	ErasureBudget,
+	estimateDocumentBytes,
+} from '../contacts/erasure/budget';
+import { drainEach } from '../contacts/erasure/phaseKit';
+import { advanceErasure, type ErasurePosition } from '../contacts/erasure/phases';
 
 /**
  * The contact-erasure byte budget: every transaction's reads are bounded

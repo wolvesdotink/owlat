@@ -19,11 +19,11 @@ import {
 import { isPersonalMailbox } from '../../mail/permissions';
 import { deleteMemberInstanceRows } from '../memberInstanceRows';
 import { memberMcpClientRanges } from '../../mcp/erasure';
-import { deleteRanges } from './mailboxPhases';
 import {
 	DELETED_ACCOUNT_ID,
 	deleteAskSession,
 	deleteBlobAndReceipt,
+	deleteRanges,
 	type MemberPhaseOutcome,
 	type MemberPhaseRunner,
 } from './phaseKit';

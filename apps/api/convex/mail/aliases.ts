@@ -12,6 +12,8 @@ import { v } from 'convex/values';
 import { publicQuery } from '../lib/authedFunctions';
 import { postboxMutation } from './_helpers';
 import { internal } from '../_generated/api';
+import type { Doc } from '../_generated/dataModel';
+import type { MutationCtx } from '../_generated/server';
 import { requireMailboxAccess } from './permissions';
 import { findAddressClaim } from './mailbox/addressResolution';
 import {
@@ -103,18 +105,23 @@ export const remove = postboxMutation({
 		// Removing an alias changes MTA routing / the send-as set — owner-grade.
 		const owned = await requireMailboxAccess(ctx, row.targetMailboxId, 'owner');
 		if (!owned.ok) throwForbidden('Alias not accessible');
-		await ctx.db.delete(args.aliasId);
-		await ctx.scheduler.runAfter(0, internal.mail.aliasesActions.removeAliasFromCache, {
-			alias: row.alias,
-		});
-
-		// Sealed Mail (E6): revoke the alias's E2EE key on deletion — stop publishing
-		// it for sealing while retaining the row decrypt-only so historical sealed
-		// mail still opens. Flag-gated the same way the `create` counterpart mints.
-		if (await isFeatureEnabled(ctx, 'sealedMail')) {
-			await ctx.scheduler.runAfter(0, internal.e2ee.lifecycle.deactivateAddressKeys, {
-				address: row.alias,
-			});
-		}
+		await deleteAliasRow(ctx, row);
 	},
 });
+
+/** Delete an alias, take it out of the MTA's cache and stop publishing its key. */
+export async function deleteAliasRow(ctx: MutationCtx, row: Doc<'mailAliases'>): Promise<void> {
+	await ctx.db.delete(row._id);
+	await ctx.scheduler.runAfter(0, internal.mail.aliasesActions.removeAliasFromCache, {
+		alias: row.alias,
+	});
+
+	// Sealed Mail: revoke the alias's E2EE key on deletion — stop publishing
+	// it for sealing while retaining the row decrypt-only so historical sealed
+	// mail still opens. Flag-gated the same way the `create` counterpart mints.
+	if (await isFeatureEnabled(ctx, 'sealedMail')) {
+		await ctx.scheduler.runAfter(0, internal.e2ee.lifecycle.deactivateAddressKeys, {
+			address: row.alias,
+		});
+	}
+}

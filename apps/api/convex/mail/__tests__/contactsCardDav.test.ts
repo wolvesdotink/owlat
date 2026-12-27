@@ -544,6 +544,114 @@ describe('CardDAV address-book sync', () => {
 		expect((await accountOf(t, mailboxId))!.syncToken).toBe(`tok-${server.version}`);
 	});
 
+	it('writes nothing for a mailbox that is gone, whether the sync runs already or is due', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, mailboxId);
+		putCard('linus', ['FN:Linus', 'EMAIL:linus@example.org']);
+		const held = holdNextMultiget();
+		const running = sync(t, mailboxId);
+		await held.reached;
+		await t.run(async (ctx) => await ctx.db.delete(mailboxId));
+
+		held.release();
+		await running;
+		expect([...(await contactsOf(t, mailboxId)).keys()]).toEqual(['ada@example.com']);
+
+		// Past the stalled run's claim, a scheduled sync asks the server nothing.
+		vi.setSystemTime(Date.now() + 60 * 60 * 1000);
+		const requestsBefore = server.requests.length;
+		await sync(t, mailboxId);
+		expect(server.requests.length).toBe(requestsBefore);
+	});
+
+	it('deletes the account and the address book of a mailbox that is gone instead of syncing', async () => {
+		const t = convexTest(schema, modules);
+		const gone = await seedMailbox(t, { userId: 'owner-user' });
+		const live = await seedMailbox(t, { userId: 'owner-user', address: 'live@example.com' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, gone);
+		await connect(t, live);
+		const photoId = await t.run(async (ctx) => {
+			const photoStorageId = await ctx.storage.store(new Blob(['photo']));
+			// More rows than one step deletes, not all of them from the book.
+			for (let i = 0; i < 450; i++) {
+				await ctx.db.insert('mailContacts', {
+					mailboxId: gone,
+					email: `person-${i}@example.com`,
+					useCount: 1,
+					lastUsedAt: 1,
+					...(i === 0 ? { photoStorageId } : {}),
+					createdAt: 1,
+				});
+			}
+			await ctx.db.delete(gone);
+			return photoStorageId;
+		});
+		vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+		server.requests.length = 0;
+
+		await t.mutation(internal.mail.contactsCardDav._scheduleDueSyncs, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await accountOf(t, gone)).toBeNull();
+		expect((await contactsOf(t, gone)).size).toBe(0);
+		expect(await t.run(async (ctx) => await ctx.db.system.get(photoId))).toBeNull();
+		expect(await accountOf(t, live)).toMatchObject({ status: 'ok' });
+		expect([...(await contactsOf(t, live)).keys()]).toEqual(['ada@example.com']);
+		// Only the live mailbox's book was asked for its changes.
+		expect(server.requests.map((request) => request.method)).toEqual(['REPORT']);
+	});
+
+	it('ends the account of a hidden mailbox, keeps its contacts and leaves a suspended one alone', async () => {
+		const t = convexTest(schema, modules);
+		const hidden = await seedMailbox(t, { userId: 'owner-user' });
+		const suspended = await seedMailbox(t, {
+			userId: 'owner-user',
+			address: 'on-hold@example.com',
+		});
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, hidden);
+		await connect(t, suspended);
+		await t.run(async (ctx) => {
+			// As it was left by a disconnect that did not end the account.
+			await ctx.db.patch(hidden, { status: 'deleted' });
+			await ctx.db.patch(suspended, { status: 'suspended' });
+		});
+
+		// A sync that was already scheduled asks the server nothing.
+		server.requests.length = 0;
+		await sync(t, hidden);
+		expect(server.requests).toEqual([]);
+
+		vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
+		await t.mutation(internal.mail.contactsCardDav._scheduleDueSyncs, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect(await accountOf(t, hidden)).toBeNull();
+		const kept = await contactsOf(t, hidden);
+		expect([...kept.keys()]).toEqual(['ada@example.com']);
+		expect(kept.get('ada@example.com')?.cardDavSource).toBeUndefined();
+		expect(await accountOf(t, suspended)).toMatchObject({ status: 'ok' });
+	});
+
+	it('writes nothing when the mailbox is disconnected while a sync runs', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });
+		putCard('ada', ['FN:Ada', 'EMAIL:ada@example.com']);
+		await connect(t, mailboxId);
+		putCard('linus', ['FN:Linus', 'EMAIL:linus@example.org']);
+		const held = holdNextMultiget();
+		const running = sync(t, mailboxId);
+		await held.reached;
+		await t.run(async (ctx) => await ctx.db.patch(mailboxId, { status: 'deleted' }));
+
+		held.release();
+		await running;
+		expect([...(await contactsOf(t, mailboxId)).keys()]).toEqual(['ada@example.com']);
+	});
+
 	it('takes a large removal out in bounded transactions', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t, { userId: 'owner-user' });

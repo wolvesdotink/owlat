@@ -393,6 +393,8 @@ export const recordEdit = internalMutation({
 	},
 	handler: async (ctx, args): Promise<null> => {
 		try {
+			// The mailbox can be deleted for good before this runs.
+			if (!(await ctx.db.get(args.mailboxId))) return null;
 			const now = Date.now();
 			const distance = normalizedEditDistance(args.baselineText, args.sentText);
 			const kinds = classifyEdits(args.baselineText, args.sentText);

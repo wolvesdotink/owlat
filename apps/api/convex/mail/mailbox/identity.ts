@@ -39,6 +39,7 @@ import { SYSTEM_FOLDER_NAMES, readSession } from './shared';
 import { SYSTEM_FOLDER_ROLES } from '../../lib/validators/mail';
 import { findAddressClaim } from './addressResolution';
 import { stopExternalAccountSync } from '../external/accountTeardown';
+import { endCardDavAccount } from '../contactsCardDavTeardown';
 import { readMailboxUsage, withMailboxUsage } from '../mailboxUsage';
 import { startEmptyMailboxCounters } from '../messageCounters';
 import { startEmptyLabelMembership } from '../labelMessageIndex';
@@ -402,6 +403,9 @@ export const remove = postboxMutation({
 		for (const grant of pendingGrants) {
 			await ctx.db.delete(grant._id);
 		}
+		// Hosted or connected: a removed mailbox does not go on reading an address
+		// book from another server with a password nobody can take back.
+		await endCardDavAccount(ctx, args.mailboxId);
 		if (mailbox) {
 			// An external-backed mailbox (personal BYO or a shared team inbox) has a
 			// live sync account. The shared teardown marks it `disconnected` (so

@@ -13,7 +13,9 @@ import {
  * Cascade: the rows a sync inserted point back here through
  * `mailContacts.cardDavSource.accountId`. Disconnecting deletes this row and
  * then those rows (mail/contactsCardDav.ts); rows the sync only merged into
- * keep their data and lose the link.
+ * keep their data and lose the link. When the mailbox itself is disconnected or
+ * removed, this row goes and every row of the book stays, without the link
+ * (mail/contactsCardDavTeardown.ts).
  *
  * Spread into `mailTables` from schema/mail.ts.
  */

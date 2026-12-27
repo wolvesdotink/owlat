@@ -14,8 +14,10 @@ import { describe, it, expect, vi } from 'vitest';
 import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
+import type { MutationCtx } from '../_generated/server';
 import { SYNC_STAMP_REFRESH_MS, takeLiveSeedAccounts } from '../mail/external/accountShared';
 import { stopExternalAccountSync } from '../mail/external/accountTeardown';
+import { savedReplyUploadKey } from '../mail/savedReplyAttachments';
 import { MAIL_ARRIVAL_TABLES } from '../lib/tableGroups';
 import { seedArrivalRows } from '../mail/arrival/__tests__/arrival.testlib';
 
@@ -65,7 +67,7 @@ const allModules = import.meta.glob('../**/*.*s');
 const modules = Object.fromEntries(
 	Object.entries(allModules).filter(
 		([path]) =>
-			!path.includes('sesActions') &&
+			!path.includes('/sesActions') &&
 			!path.includes('agentSecurity') &&
 			!path.includes('agentContext') &&
 			!path.includes('agentClassifier') &&
@@ -726,6 +728,514 @@ describe('what a purge takes with the mailbox: share links', () => {
 			receipt: await ctx.db.query('storageUploads').first(),
 		}));
 		expect(left).toEqual({ mailbox: null, share: null, receipt: null });
+	});
+});
+
+/** A CardDAV account and two address-book rows of `mailboxId`, one with a picture. */
+async function insertAddressBook(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+	return await t.run(async (ctx) => {
+		const now = Date.now();
+		const accountId = await ctx.db.insert('mailCardDavAccounts', {
+			mailboxId,
+			serverUrl: 'https://dav.example.com',
+			addressBookUrl: 'https://dav.example.com/books/me/',
+			username: 'me',
+			secretCiphertext: 'c2VhbGVk',
+			secretIv: 'aXY=',
+			secretAuthTag: 'dGFn',
+			secretEnvelopeVersion: 1,
+			status: 'ok',
+			nextSyncAt: now,
+			createdAt: now,
+			updatedAt: now,
+		});
+		const photoStorageId = await ctx.storage.store(new Blob(['photo']));
+		const contact = { mailboxId, useCount: 1, lastUsedAt: now, createdAt: now };
+		await ctx.db.insert('mailContacts', { ...contact, email: 'ada@example.com', photoStorageId });
+		const lostPhotoId = await ctx.storage.store(new Blob(['lost']));
+		await ctx.db.insert('mailContacts', {
+			...contact,
+			email: 'grace@example.com',
+			photoStorageId: lostPhotoId,
+		});
+		await ctx.storage.delete(lostPhotoId);
+		return { accountId, photoStorageId };
+	});
+}
+
+describe('what a disconnected mailbox forgets', () => {
+	/** The CardDAV accounts left, and the contacts of `mailboxId`: how many are linked, how many have their picture. */
+	async function bookState(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+		return await t.run(async (ctx) => {
+			const rows = await ctx.db
+				.query('mailContacts')
+				.withIndex('by_mailbox_and_email', (q) => q.eq('mailboxId', mailboxId))
+				.collect();
+			const blobs = await Promise.all(
+				rows.map((row) => (row.photoStorageId ? ctx.storage.get(row.photoStorageId) : null))
+			);
+			return {
+				accounts: (await ctx.db.query('mailCardDavAccounts').collect()).map((row) => row._id),
+				contacts: rows.map((row) => row.email),
+				linked: rows.filter((row) => row.cardDavSource).length,
+				pictures: blobs.filter((blob) => blob !== null).length,
+			};
+		});
+	}
+
+	/** An address book whose contacts the account's sync inserted. */
+	async function insertSyncedBook(t: TestConvex<typeof schema>, mailboxId: Id<'mailboxes'>) {
+		const book = await insertAddressBook(t, mailboxId);
+		await t.run(async (ctx) => {
+			for (const row of await ctx.db
+				.query('mailContacts')
+				.withIndex('by_mailbox_and_email', (q) => q.eq('mailboxId', mailboxId))
+				.collect()) {
+				await ctx.db.patch(row._id, {
+					useCount: 0,
+					cardDavSource: {
+						accountId: book.accountId,
+						href: `/books/me/${row.email}.vcf`,
+						etag: 'e1',
+						isRowCreatedBySync: true,
+					},
+				});
+			}
+		});
+		return book;
+	}
+
+	const CONTACTS = ['ada@example.com', 'grace@example.com'];
+
+	async function settle(t: TestConvex<typeof schema>, act: () => Promise<unknown>) {
+		vi.useFakeTimers();
+		try {
+			await act();
+			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
+		} finally {
+			vi.useRealTimers();
+		}
+	}
+
+	it('the member’s disconnect ends the CardDAV account and keeps the contacts', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		await insertSyncedBook(t, mailboxId);
+		const other = await insertSyncedBook(t, bystander.mailboxId);
+
+		await settle(t, () => t.mutation(api.mail.external.accounts.disconnect, {}));
+
+		expect(await bookState(t, mailboxId)).toEqual({
+			accounts: [other.accountId],
+			contacts: CONTACTS,
+			linked: 0,
+			pictures: 1,
+		});
+		expect((await bookState(t, bystander.mailboxId)).linked).toBe(2);
+	});
+
+	it('an admin’s removal does so too, for a connected and a hosted mailbox', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const connected = await connectWithMail(t);
+		await t.run(async (ctx) => await ctx.db.patch(connected.mailboxId, { scope: 'shared' }));
+		const hosted = await bystanderMailbox(t);
+		for (const { mailboxId } of [connected, hosted]) {
+			await insertSyncedBook(t, mailboxId);
+			await settle(t, () => t.mutation(api.mail.mailbox.identity.remove, { mailboxId }));
+			expect(await bookState(t, mailboxId)).toEqual({
+				accounts: [],
+				contacts: CONTACTS,
+				linked: 0,
+				pictures: 1,
+			});
+		}
+	});
+
+	it('a completed move, whose mailbox stays readable, keeps the CardDAV account', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, externalAccountId } = await connectWithMail(t);
+		const book = await insertSyncedBook(t, mailboxId);
+		await t.run(async (ctx) => {
+			const account = (await ctx.db.get(externalAccountId))!;
+			await stopExternalAccountSync(ctx, account, { now: Date.now(), reason: 'move' });
+		});
+		expect(await bookState(t, mailboxId)).toEqual({
+			accounts: [book.accountId],
+			contacts: CONTACTS,
+			linked: 2,
+			pictures: 1,
+		});
+	});
+});
+
+describe('what a purge takes with the mailbox: address book', () => {
+	it('deletes the CardDAV account before anything else, then the contacts and their pictures', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, messageId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		const own = await insertAddressBook(t, mailboxId);
+		const other = await insertAddressBook(t, bystander.mailboxId);
+
+		vi.useFakeTimers();
+		try {
+			await t.mutation(api.mail.external.accounts.purge, {});
+			const atOnce = await t.run(async (ctx) => ({
+				account: await ctx.db.get(own.accountId),
+				isMailLeft: (await ctx.db.get(messageId)) !== null,
+			}));
+			expect(atOnce).toEqual({ account: null, isMailLeft: true });
+			await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1));
+		} finally {
+			vi.useRealTimers();
+		}
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			accounts: (await ctx.db.query('mailCardDavAccounts').collect()).map((row) => row._id),
+			contactsOf: (await ctx.db.query('mailContacts').collect()).map((row) => row.mailboxId),
+			photo: await ctx.db.system.get(own.photoStorageId),
+			isOtherPhotoLeft: (await ctx.db.system.get(other.photoStorageId)) !== null,
+		}));
+		expect(left).toEqual({
+			mailbox: null,
+			accounts: [other.accountId],
+			contactsOf: [bystander.mailboxId, bystander.mailboxId],
+			photo: null,
+			isOtherPhotoLeft: true,
+		});
+	});
+});
+
+/** A stored file with the bound receipt that lets its owner delete it. */
+async function storeOwnedFile(ctx: MutationCtx, resourceKey: string) {
+	const storageId = await ctx.storage.store(new Blob([resourceKey]));
+	const now = Date.now();
+	await ctx.db.insert('storageUploads', {
+		userId: 'user-A',
+		organizationId: 'org-1',
+		storageId,
+		status: 'bound',
+		resourceKey,
+		expiresAt: now + 60_000,
+	});
+	return storageId;
+}
+
+describe('what a purge takes with the mailbox: its records', () => {
+	it('deletes a saved reply of the mailbox, not one of a member or the organization', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const seeded = await t.run(async (ctx) => {
+			const now = Date.now();
+			const reply = {
+				mailboxId,
+				name: 'Thanks',
+				shortcut: 'thanks',
+				bodyHtml: '<p>Thanks</p>',
+				createdAt: now,
+				updatedAt: now,
+			};
+			const withFile = async (row: typeof reply & { scope?: 'personal' | 'shared' }) => {
+				const id = await ctx.db.insert('mailSnippets', row);
+				return { id, file: await storeOwnedFile(ctx, savedReplyUploadKey(id)) };
+			};
+			return {
+				own: await withFile(reply),
+				personal: await withFile({ ...reply, scope: 'personal' }),
+				shared: await withFile({ ...reply, scope: 'shared' }),
+			};
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => {
+			const state = async ({ id, file }: typeof seeded.own) => ({
+				row: (await ctx.db.get(id)) !== null,
+				file: (await ctx.db.system.get(file)) !== null,
+			});
+			return {
+				own: await state(seeded.own),
+				personal: await state(seeded.personal),
+				shared: await state(seeded.shared),
+			};
+		});
+		expect(left).toEqual({
+			own: { row: false, file: false },
+			personal: { row: true, file: true },
+			shared: { row: true, file: true },
+		});
+	});
+
+	it('deletes the imported archives, also one whose file is already gone', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const files = await t.run(async (ctx) => {
+			const now = Date.now();
+			const ids: Id<'_storage'>[] = [];
+			for (const name of ['lost', 'held']) {
+				const storageId = await storeOwnedFile(ctx, name);
+				await ctx.db.insert('mailArchiveImports', {
+					mailboxId,
+					userId: 'user-A',
+					filename: `${name}.zip`,
+					status: 'completed',
+					storageId,
+					format: 'mbox',
+					totalBytes: 4,
+					cursorBytes: 4,
+					messagesImported: 0,
+					messagesSkipped: 0,
+					labelsCreated: 0,
+					startedAt: now,
+					updatedAt: now,
+				});
+				ids.push(storageId);
+			}
+			await ctx.storage.delete(ids[0]!);
+			return ids;
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			job: await ctx.db.query('mailArchiveImports').first(),
+			receipt: await ctx.db.query('storageUploads').first(),
+			file: await ctx.db.system.get(files[1]!),
+		}));
+		expect(left).toEqual({ mailbox: null, job: null, receipt: null, file: null });
+	});
+
+	it('stops routing an alias, and leaves another mailbox its own', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		await t.run(async (ctx) => {
+			for (const [alias, targetMailboxId] of [
+				['sales@example.com', mailboxId],
+				['press@example.com', bystander.mailboxId],
+			] as const) {
+				await ctx.db.insert('mailAliases', {
+					alias,
+					targetMailboxId,
+					organizationId: 'org-1',
+					createdAt: Date.now(),
+				});
+			}
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) =>
+			(await ctx.db.query('mailAliases').collect()).map((row) => row.alias)
+		);
+		expect(left).toEqual(['press@example.com']);
+		const evictions = await t.run(async (ctx) =>
+			(await ctx.db.system.query('_scheduled_functions').collect())
+				.filter((job) => job.name.includes('removeAliasFromCache'))
+				.map((job) => job.args)
+		);
+		expect(evictions).toEqual([[{ alias: 'sales@example.com' }]]);
+	});
+
+	it('deletes more records than one step holds, in bounded steps', async () => {
+		const t = convexTest({ schema, modules, transactionLimits: { documentsWritten: 1000 } });
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		for (let page = 0; page < 3; page++) {
+			await t.run(async (ctx) => {
+				for (let i = 0; i < 500; i++) {
+					await ctx.db.insert('mailVacationLog', {
+						mailboxId,
+						senderEmail: `sender-${page}-${i}@example.com`,
+						repliedAt: Date.now(),
+					});
+				}
+			});
+		}
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			mailbox: await ctx.db.get(mailboxId),
+			log: await ctx.db.query('mailVacationLog').first(),
+		}));
+		expect(left).toEqual({ mailbox: null, log: null });
+	});
+
+	it('deletes the captured files, and keeps the bytes a file of the workspace shares', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const bystander = await bystanderMailbox(t);
+		const seeded = await t.run(async (ctx) => {
+			const now = Date.now();
+			const insertFile = async (
+				storageId: Id<'_storage'>,
+				source: { sourceMailboxId: Id<'mailboxes'> } | { uploadedBy: string }
+			) => {
+				const isCapture = 'sourceMailboxId' in source;
+				return await ctx.db.insert('semanticFiles', {
+					// A title a person typed does not keep a capture nobody can open.
+					title: 'My contract',
+					filename: 'contract.pdf',
+					mimeType: 'application/pdf',
+					fileSize: 8,
+					storageId,
+					extractedText: 'The parties agree',
+					sourceType: isCapture ? 'email_attachment' : 'upload',
+					...(isCapture ? { captureSource: 'mailbox' as const } : {}),
+					...source,
+					version: 1,
+					embedding: [],
+					createdAt: now,
+					updatedAt: now,
+				});
+			};
+			const store = async () => await ctx.storage.store(new Blob(['contract']));
+			const [own, shared, held, copy, other] = [
+				await store(),
+				await store(),
+				await store(),
+				await store(),
+				await store(),
+			];
+			await ctx.db.insert('storageUploads', {
+				userId: 'user-B',
+				organizationId: 'org-1',
+				status: 'bound',
+				storageId: held,
+				resourceKey: 'mailDrafts:another-draft',
+			});
+			return {
+				blobs: { own, shared, held, copy, other },
+				captured: [
+					await insertFile(own, { sourceMailboxId: mailboxId }),
+					await insertFile(shared, { sourceMailboxId: mailboxId }),
+					await insertFile(held, { sourceMailboxId: mailboxId }),
+				],
+				kept: [
+					await insertFile(shared, { uploadedBy: 'user-A' }),
+					await insertFile(copy, { uploadedBy: 'user-A' }),
+					await insertFile(other, { sourceMailboxId: bystander.mailboxId }),
+				],
+			};
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => {
+			const blobs: Record<string, boolean> = {};
+			for (const [name, id] of Object.entries(seeded.blobs)) {
+				blobs[name] = (await ctx.db.system.get(id)) !== null;
+			}
+			return { files: (await ctx.db.query('semanticFiles').collect()).map((f) => f._id), blobs };
+		});
+		expect(left).toEqual({
+			files: seeded.kept,
+			blobs: { own: false, shared: true, held: true, copy: true, other: true },
+		});
+	});
+
+	it('frees the bytes two captured files of the mailbox share', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const storageId = await t.run(async (ctx) => {
+			const id = await ctx.storage.store(new Blob(['contract']));
+			for (let i = 0; i < 2; i++) {
+				await ctx.db.insert('semanticFiles', {
+					filename: 'contract.pdf',
+					mimeType: 'application/pdf',
+					fileSize: 8,
+					storageId: id,
+					sourceType: 'email_attachment',
+					captureSource: 'mailbox',
+					sourceMailboxId: mailboxId,
+					version: 1,
+					embedding: [],
+					createdAt: 1,
+					updatedAt: 1,
+				});
+			}
+			return id;
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			file: await ctx.db.query('semanticFiles').first(),
+			blob: await ctx.db.system.get(storageId),
+		}));
+		expect(left).toEqual({ file: null, blob: null });
+	});
+});
+
+describe('background work that ends after the purge', () => {
+	it('writes nothing for a mailbox that is gone', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId, messageId } = await connectWithMail(t);
+		const threadId = await t.run(async (ctx) => (await ctx.db.get(messageId))!.threadId);
+		await drainPurge(t);
+
+		await t.mutation(internal.mail.ai.voiceProfile.saveProfile, {
+			mailboxId,
+			profile: {
+				greetings: ['Hi'],
+				signOffs: ['Best'],
+				formality: 2,
+				brevity: 2,
+				languages: ['en'],
+				isEmojiUser: false,
+				examplePhrasings: [],
+			},
+			sampleCount: 3,
+			sentCount: 3,
+		});
+		await t.mutation(internal.mail.ai.editLearning.recordEdit, {
+			mailboxId,
+			contactAddress: 'friend@example.com',
+			baselineText: 'Hello,\n\nThank you very much for the detailed message.\n\nBest regards',
+			sentText: 'Привет, большое спасибо за подробное письмо!',
+		});
+		await t.mutation(internal.mail.commitments.applyCommitment, {
+			mailboxId,
+			threadId,
+			messageId,
+			direction: 'inbound',
+			description: 'Send the contract',
+			counterparty: 'friend@example.com',
+			source: 'llm',
+		});
+		await t.mutation(internal.mail.dailyBrief.buildForMailbox, { mailboxId });
+
+		const left = await t.run(async (ctx) => ({
+			voice: await ctx.db.query('mailVoiceProfiles').collect(),
+			style: await ctx.db.query('mailContactStyleOverrides').collect(),
+			commitments: await ctx.db.query('mailCommitments').collect(),
+			briefs: await ctx.db.query('mailDailyBriefs').collect(),
+		}));
+		expect(left).toEqual({ voice: [], style: [], commitments: [], briefs: [] });
 	});
 });
 

@@ -164,10 +164,10 @@ export const disconnect = externalMailMutation({
 
 /**
  * Hard delete: disconnect AND cascade-delete all synced data (messages + their
- * storage blobs, folders, threads, drafts, labels, app passwords, memberships,
- * sync cursors, migration records, the account and mailbox rows). Runs in
- * self-scheduling chunks so a large mailbox does not exceed a single mutation's
- * limits. The cascade itself is `accountTeardown._purgeChunk`.
+ * storage blobs, folders, threads, drafts, labels, the mailbox's own records and
+ * address book, sync cursors, migration records, the account and mailbox rows).
+ * Runs in self-scheduling chunks so a large mailbox does not exceed a single
+ * mutation's limits. The cascade itself is `accountTeardown._purgeChunk`.
  */
 // authz: self — purges only the caller's own external account (resolved by userId).
 export const purge = externalMailMutation({

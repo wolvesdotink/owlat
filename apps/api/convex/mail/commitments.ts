@@ -160,6 +160,8 @@ export const applyCommitment = internalMutation({
 		'source',
 	]),
 	handler: async (ctx, args) => {
+		// The message can be deleted for good while the model reads it.
+		if (!(await ctx.db.get(args.messageId))) return;
 		const existing = await ctx.db
 			.query('mailCommitments')
 			.withIndex('by_message', (q) =>

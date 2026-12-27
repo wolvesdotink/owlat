@@ -29,11 +29,11 @@ import { internalMutation, readActiveWorkspaceDeletion } from '../../lib/writeFe
 import { internal } from '../../_generated/api';
 import type { Doc, Id } from '../../_generated/dataModel';
 import { logError } from '../../lib/runtimeLog';
-import { ErasureBudget } from '../../contacts/erasure/budget';
 import {
 	ERASURE_BYTES_PER_TRANSACTION,
 	ERASURE_ROWS_PER_TRANSACTION,
-} from '../../contacts/erasure/walker';
+	ErasureBudget,
+} from '../../contacts/erasure/budget';
 import { isTransactionLimitError } from '../../lib/convexLimitErrors';
 import { advanceMemberErasure, FIRST_MEMBER_ERASURE_PHASE, remainingMemberData } from './phases';
 import { scheduleDrive } from './schedule';
