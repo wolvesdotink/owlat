@@ -29,6 +29,7 @@ import type { MutationCtx } from '../../_generated/server';
 import { internalMutation } from '../../lib/writeFence';
 import { internal } from '../../_generated/api';
 import { removeMessageAttachments } from '../attachmentIndex';
+import { releaseShareBytes } from '../attachmentShares';
 import { deleteMessageRowAndBlobs } from '../messagePurge';
 import { deleteArrivalMailboxPage } from '../arrival/mailboxRows';
 import { deleteMailboxUsage } from '../mailboxUsage';
@@ -36,6 +37,7 @@ import { deleteFolderCounters, deleteMailboxCounters } from '../messageCounters'
 import { deleteLabelMembershipState } from '../labelMessageIndex';
 import { dropFolderMembership } from '../folderMembership';
 import { isFeatureEnabled } from '../../lib/featureFlags';
+import { logError } from '../../lib/runtimeLog';
 import { cancelActiveMigrationForAccount } from './accountShared';
 import { deleteStoredAccessToken } from './accessTokenStore';
 import { listMailboxesOnAddress } from '../mailbox/addressResolution';
@@ -43,7 +45,11 @@ import type { Doc } from '../../_generated/dataModel';
 import { deleteMailThreadCatchUps } from '../legacySummaryRows';
 import { deleteBackfill } from '../interpret/backfill';
 import { purgeThreadBrief } from '../interpret/purgeRun';
-import { deleteResourceUploads, mailThreadUploadKey } from '../../storage/uploads';
+import {
+	deleteOwnedUpload,
+	deleteResourceUploads,
+	mailThreadUploadKey,
+} from '../../storage/uploads';
 import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
 
 /** Messages deleted per purge step; the step re-schedules itself while more remain. */
@@ -174,9 +180,10 @@ export async function prepareAccountPurge(
 }
 
 /**
- * One purge step: delete up to PURGE_CHUNK messages (and their storage blobs),
- * re-scheduling itself while messages remain. Once messages are drained, delete
- * the remaining per-mailbox rows and the account/mailbox themselves.
+ * One purge step: end up to PURGE_CHUNK share links, or delete up to PURGE_CHUNK
+ * messages (each with their storage blobs), re-scheduling itself while either
+ * remain. Once both are drained, delete the remaining per-mailbox rows and the
+ * account/mailbox themselves.
  *
  * The last step also clears what would otherwise outlive the mailbox: the app
  * passwords that authenticate a mail client INTO it (a credential for a mailbox
@@ -189,6 +196,22 @@ export const _purgeChunk = internalMutation({
 		mailboxId: v.id('mailboxes'),
 	},
 	handler: async (ctx, args) => {
+		// Share links go first: anyone who holds one can fetch the file, and the
+		// rest of a large mailbox takes many steps. They get steps of their own,
+		// so that a page of links never adds to a page of messages.
+		const shares = await ctx.db
+			.query('mailAttachmentShares')
+			.withIndex('by_mailbox_user', (q) => q.eq('mailboxId', args.mailboxId))
+			.take(PURGE_CHUNK);
+		for (const share of shares) {
+			await releaseShareBytes(ctx, share, {});
+			await ctx.db.delete(share._id);
+		}
+		if (shares.length > 0) {
+			await ctx.scheduler.runAfter(0, internal.mail.external.accountTeardown._purgeChunk, args);
+			return;
+		}
+
 		const messages = await ctx.db
 			.query('mailMessages')
 			.withIndex('by_mailbox_and_received', (q) => q.eq('mailboxId', args.mailboxId))
@@ -262,6 +285,18 @@ export const _purgeChunk = internalMutation({
 			.withIndex('by_mailbox', (q) => q.eq('mailboxId', args.mailboxId))
 			.paginate({ ...DRAFT_PAGE, cursor: null });
 		for (const d of drafts.page) {
+			// Only files this draft owns: a saved reply's stay with the reply. Not
+			// `deleteDraftRow`, which counts the draft as discarded and so writes
+			// new rows for the mailbox.
+			for (const file of d.attachments) {
+				try {
+					await deleteOwnedUpload(ctx, file.storageId, `mailDrafts:${d._id}`);
+				} catch (err) {
+					// Storage refuses to delete a file that is already gone. Throwing
+					// here would stop the whole purge for good.
+					logError('[mail purge] draft file delete failed', { draftId: d._id, err });
+				}
+			}
 			// Ask sessions quote the mail and hold the owner's answers and draft stream.
 			await deleteAskSessionsForDraft(ctx, d._id);
 			await ctx.db.delete(d._id);
