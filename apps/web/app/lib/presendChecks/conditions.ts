@@ -1,5 +1,8 @@
-/** What the email shows only to some: values nobody has, and an email that can be empty. */
-import type { BlockCondition } from '@owlat/shared';
+/**
+ * What the email shows only to some or once per entry of a list: values and
+ * lists nobody has, entry tokens nothing fills, and an email that can be empty.
+ */
+import type { BlockCondition, EditorBlock } from '@owlat/shared';
 import { CONTACT_CONDITION_VARIABLES, evaluateBlockCondition } from '@owlat/shared/sendRegions';
 import type { PresendInput } from './input';
 import type { PresendCheck, PresendItem } from './types';
@@ -36,28 +39,60 @@ const COMPARES: ReadonlySet<BlockCondition['operator']> = new Set([
 	'contains',
 ]);
 
-/** `null` for an email that shows every Block to everyone. */
-export function conditionsCheck({ blocks, transactional }: PresendInput): PresendCheck | null {
-	const conditional = blocks.flatMap(({ id, content }) =>
-		content.condition ? [{ id, condition: content.condition }] : []
-	);
-	if (conditional.length === 0) return null;
-
+const conditionReason = (
+	{ variable, operator, value }: BlockCondition,
+	isCampaign: boolean
+): string | null => {
 	// A transactional email gets its values from each request, which may send more
 	// than the email declares.
-	const reasonFor = ({ variable, operator, value }: BlockCondition): string | null => {
-		if (!transactional && !CONTACT_CONDITION_VARIABLES.includes(variable))
-			return `${KEY}.reasons.conditionUnknown`;
-		return COMPARES.has(operator) && !value ? `${KEY}.reasons.conditionUnfinished` : null;
-	};
-	const items: PresendItem[] = conditional.flatMap(({ id, condition }) => {
-		const reason = reasonFor(condition);
-		return reason ? [{ label: condition.variable, reason, blockId: id }] : [];
+	if (isCampaign && !CONTACT_CONDITION_VARIABLES.includes(variable)) return 'conditionUnknown';
+	return COMPARES.has(operator) && !value ? 'conditionUnfinished' : null;
+};
+
+/**
+ * `{{item.name}}` and `{{$index}}`, which only the repeat of their own Block
+ * fills. Without `|` and `'`: `{{photo|'https://…'}}` is a variable.
+ */
+const ENTRY_TOKEN = /\{\{(?:[^{}|'"\\.]+\.[^{}|'"\\]+|\$index)\}\}/g;
+
+const strayEntryTokens = (content: EditorBlock['content']): string[] => {
+	const alias = content.repeat?.itemAlias;
+	const tokens = [...JSON.stringify(content).matchAll(ENTRY_TOKEN)]
+		.map(([token]) => token)
+		.filter((token) => !alias || !(token === '{{$index}}' || token.startsWith(`{{${alias}.`)));
+	return [...new Set(tokens)];
+};
+
+/** `null` for an email that shows every Block to everyone, once. */
+export function conditionsCheck({ blocks, transactional }: PresendInput): PresendCheck | null {
+	const decided = blocks.filter(({ content }) => content.condition || content.repeat);
+	const items: PresendItem[] = blocks.flatMap(({ id, content }) => {
+		const { condition, repeat } = content;
+		const reason = condition && conditionReason(condition, !transactional);
+		return [
+			...(reason
+				? [{ label: condition.variable, reason: `${KEY}.reasons.${reason}`, blockId: id }]
+				: []),
+			...(repeat && !transactional
+				? [{ label: repeat.variable, reason: `${KEY}.reasons.repeatWithoutList`, blockId: id }]
+				: []),
+			...strayEntryTokens(content).map((label) => ({
+				label,
+				reason: `${KEY}.reasons.entryOutsideRepeat`,
+				blockId: id,
+			})),
+		];
 	});
+	if (decided.length === 0 && items.length === 0) return null;
+
+	// A list can be empty whatever the conditions say, so a repeated Block never
+	// keeps the email from being empty.
 	const canBeEmpty =
-		conditional.length === blocks.length &&
+		decided.length === blocks.length &&
 		canMeetNone(
-			conditional.map(({ condition }) => condition),
+			decided.flatMap(({ content }) =>
+				content.condition && !content.repeat ? [content.condition] : []
+			),
 			!transactional
 		);
 	return {
@@ -68,7 +103,7 @@ export function conditionsCheck({ blocks, transactional }: PresendInput): Presen
 			? `${KEY}.conditions.canBeEmpty`
 			: items.length > 0
 				? { key: `${KEY}.conditions.found`, params: { count: items.length } }
-				: { key: `${KEY}.conditions.pass`, params: { count: conditional.length } },
+				: { key: `${KEY}.conditions.pass`, params: { count: decided.length } },
 		items,
 	};
 }

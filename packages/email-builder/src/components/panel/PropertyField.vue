@@ -5,7 +5,6 @@ import { blockEmphasis } from '@owlat/email-renderer';
 import { BRAND_FONTS, type BrandFont } from '@owlat/shared/brandKit';
 import type { PropertyField as PropertyFieldType } from '../../schema/types';
 import type {
-	BlockRepeat,
 	EditorBlock,
 	Variable,
 	EmailTheme,
@@ -28,6 +27,7 @@ import AltTextField from './fields/AltTextField.vue';
 import ColumnWidthsField from './fields/ColumnWidthsField.vue';
 import HiddenColumnsField from './fields/HiddenColumnsField.vue';
 import ConditionField from './fields/ConditionField.vue';
+import RepeatField from './fields/RepeatField.vue';
 import ColumnColorField from './fields/ColumnColorField.vue';
 
 // Complex editors
@@ -39,7 +39,6 @@ import GradientEditor from './GradientEditor.vue';
 // Shared UI
 import FieldLabel from '../ui/FieldLabel.vue';
 
-import { normalizeRepeat, DEFAULT_ITEM_ALIAS } from '../../utils/blockRepeat';
 import { pickedPicture, typedPicture } from '../../utils/imageStorage';
 import { isHeadingBlock } from '../../utils/blocks';
 import { withColumnOrder } from '../../utils/tableColumns';
@@ -87,32 +86,6 @@ function updateArray(value: unknown[], order?: number[]) {
 		return;
 	}
 	emit('update', value);
-}
-
-// Repeat editor -------------------------------------------------------------
-const repeat = computed(() => (props.value as Partial<BlockRepeat> | undefined) ?? {});
-
-// Literal placeholder example shown in the help text, e.g. `{{item.key}}`.
-// Built here in script rather than inline in the template: an interpolation
-// like `{{ '{{' + alias + '.key}}' }}` makes the SFC compiler mis-read the
-// inner `}}` as the end of the interpolation and fails the build.
-const itemRefExample = computed(() => `{{${repeat.value.itemAlias || DEFAULT_ITEM_ALIAS}.key}}`);
-
-function updateRepeat(patch: Partial<BlockRepeat>) {
-	// Always write a COMPLETE repeat so the renderer can build `{{itemAlias.key}}`
-	// placeholders. Without a non-empty itemAlias the loop emits un-substituted content.
-	emit('update', normalizeRepeat(repeat.value, patch));
-}
-
-function updateRepeatMaxItems(raw: string) {
-	const trimmed = raw.trim();
-	if (trimmed === '') {
-		// Clear the cap → unlimited (up to the renderer's safety ceiling).
-		updateRepeat({ maxItems: undefined });
-		return;
-	}
-	const parsed = Number.parseInt(trimmed, 10);
-	if (Number.isFinite(parsed)) updateRepeat({ maxItems: parsed });
 }
 
 /** The column style a `columnStyles.<property>` key names. */
@@ -170,7 +143,7 @@ const compatibilityHint = computed(() => {
 		<!-- Label: always shown except for fields that carry their own (toggle, column lists) -->
 		<FieldLabel
 			v-if="
-				!['toggle', 'columnWidths', 'hiddenColumns', 'columnColor', 'condition'].includes(
+				!['toggle', 'columnWidths', 'hiddenColumns', 'columnColor', 'condition', 'repeat'].includes(
 					field.type
 				)
 			"
@@ -373,44 +346,11 @@ const compatibilityHint = computed(() => {
 			@update="(value) => emit('update', value)"
 		/>
 
-		<!-- Repeat: clone this block once per item in an array variable -->
-		<div v-else-if="field.type === 'repeat'" class="flex flex-col gap-2">
-			<div class="flex flex-col gap-[5px]">
-				<FieldLabel>{{ t('builder.panel.repeat.arrayVariable') }}</FieldLabel>
-				<TextField
-					:label="t('builder.panel.repeat.variable')"
-					:value="repeat.variable ?? ''"
-					:placeholder="t('builder.panel.repeat.variablePlaceholder')"
-					@update="(v) => updateRepeat({ variable: v })"
-				/>
-			</div>
-			<div class="flex flex-col gap-[5px]">
-				<FieldLabel>{{ t('builder.panel.repeat.itemAlias') }}</FieldLabel>
-				<TextField
-					:label="t('builder.panel.repeat.itemAlias')"
-					:value="repeat.itemAlias ?? ''"
-					:placeholder="DEFAULT_ITEM_ALIAS"
-					@update="(v) => updateRepeat({ itemAlias: v })"
-				/>
-				<p class="text-2xs leading-[1.4] text-text-tertiary m-0">
-					{{ t('builder.panel.repeat.referenceBefore') }}
-					<code>{{ itemRefExample }}</code>{{ t('builder.panel.repeat.referenceAfter') }}
-				</p>
-			</div>
-			<div class="flex flex-col gap-[5px]">
-				<FieldLabel>{{ t('builder.panel.repeat.maxItems') }}</FieldLabel>
-				<input
-					type="number"
-					:aria-label="t('builder.panel.repeat.maxItems')"
-					min="1"
-					step="1"
-					class="w-full py-2 px-2.5 text-caption pointer-coarse:text-base border border-border-strong rounded-lg bg-bg-surface text-text-primary outline-none eb-input-ring placeholder:text-text-tertiary appearance-number-plain"
-					:value="repeat.maxItems ?? ''"
-					:placeholder="t('builder.panel.repeat.unlimited')"
-					@input="(e) => updateRepeatMaxItems((e.target as HTMLInputElement).value)"
-				/>
-			</div>
-		</div>
+		<RepeatField
+			v-else-if="field.type === 'repeat'"
+			:block="block"
+			@update="(val) => emit('update', val)"
+		/>
 
 		<!-- Help text -->
 		<p v-if="field.helpText" class="basis-full text-2xs leading-[1.4] text-text-tertiary m-0">

@@ -101,6 +101,14 @@ export const conditionGroup: PropertyGroup = {
 	fields: [{ key: 'condition', label: 'Show Only If', type: 'condition' }],
 };
 
+/** Offered like the condition, where a send can hold a list. */
+export const repeatGroup: PropertyGroup = {
+	label: 'Repeat For Each',
+	icon: 'Items',
+	collapsed: true,
+	fields: [{ key: 'repeat', label: 'Repeat For Each', type: 'repeat' }],
+};
+
 // ---------------------------------------------------------------------------
 // Helper to compose shared groups for common block patterns
 // ---------------------------------------------------------------------------

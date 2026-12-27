@@ -6,7 +6,7 @@ import {
 	renderFooterSection,
 	renderViewInBrowserSection,
 } from '@owlat/email-renderer/send-section';
-import type { EditorBlock, VariableType } from '../../types';
+import type { EditorBlock, Variable, VariableType } from '../../types';
 
 /**
  * Behavioural tests for `usePreview` — the composable that drives the editor's
@@ -154,14 +154,14 @@ describe('usePreview', () => {
 		expect(preview.generatedHtml.value).toContain('Welcome back, Alex');
 		expect(preview.generatedHtml.value).not.toContain('Tell us your name');
 		expect(preview.plainText.value).toBe('Welcome back, Alex');
-		expect(preview.leftOutBlocks.value).toBe(1);
+		expect(preview.leftOutBlocks.value).toEqual({ byCondition: 1, byList: 0 });
 
 		preview.showsEveryBlock.value = true;
 		await nextTick();
 		expect(preview.generatedHtml.value).toContain('Tell us your name');
 		expect(preview.plainText.value).toBe('Welcome back, Alex\n\nTell us your name');
 		// Still counted, so there is a way back to what is sent.
-		expect(preview.leftOutBlocks.value).toBe(1);
+		expect(preview.leftOutBlocks.value).toEqual({ byCondition: 1, byList: 0 });
 
 		preview.showsEveryBlock.value = false;
 		renderOptions.value = { variableValues: { firstName: 'Kim' } };
@@ -173,6 +173,32 @@ describe('usePreview', () => {
 		preview.togglePreviewMode();
 		preview.togglePreviewMode();
 		expect(preview.generatedHtml.value).not.toContain('Tell us your name');
+	});
+
+	it('says that a repeated block is missing without entries, and can show it once', async () => {
+		const repeated = textBlock('lines', 'One line');
+		repeated.content.repeat = { variable: 'lines', itemAlias: 'line' };
+		const lines = ref<Variable>({ key: 'lines', label: 'Lines', type: 'array' });
+		const preview = usePreview({
+			canvasBlocks: ref<EditorBlock[]>([textBlock('a', 'Your order'), repeated]),
+			theme: computed(() => defaultTheme),
+			variableType: computed<VariableType>(() => 'data'),
+			showMandatoryUnsubscribeFooter: computed(() => false),
+			variables: computed(() => [lines.value]),
+		});
+		preview.togglePreviewMode();
+		expect(preview.generatedHtml.value).not.toContain('One line');
+		expect(preview.leftOutBlocks.value).toEqual({ byCondition: 0, byList: 1 });
+
+		preview.showsEveryBlock.value = true;
+		await nextTick();
+		expect(preview.generatedHtml.value.match(/One line/g)).toHaveLength(1);
+
+		preview.showsEveryBlock.value = false;
+		lines.value = { ...lines.value, previewValue: '[{"n":1},{"n":2}]' };
+		await nextTick();
+		expect(preview.generatedHtml.value.match(/One line/g)).toHaveLength(2);
+		expect(preview.leftOutBlocks.value).toEqual({ byCondition: 0, byList: 0 });
 	});
 
 	it("shows the branch a condition's example selects and a repeat's example rows", async () => {

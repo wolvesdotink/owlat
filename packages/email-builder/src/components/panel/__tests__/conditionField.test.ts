@@ -101,6 +101,27 @@ describe('the condition of a Block', () => {
 		expect(field.findComponent(TextField).exists()).toBe(true);
 	});
 
+	it('keeps the text field open while a stored name is edited', async () => {
+		const { field } = panel({ variable: 'firstNam', operator: 'exists' }, { allowsOther: true });
+		for (const name of ['firstName', 'firstName2', '', 'orderNumber']) {
+			field.getComponent(TextField).vm.$emit('update', name);
+			await nextTick();
+			expect(field.getComponent(TextField).props('value')).toBe(name);
+		}
+	});
+
+	it('goes back to the list when a typed name is removed', async () => {
+		const { field, select } = panel(undefined, { allowsOther: true });
+		const options = select(0).props('options') as { value: string }[];
+		select(0).vm.$emit('update', options.at(-1)!.value);
+		await nextTick();
+		field.getComponent(TextField).vm.$emit('update', 'orderNumber');
+		await nextTick();
+		await field.get('button.text-brand').trigger('click');
+		expect(field.findComponent(TextField).exists()).toBe(false);
+		expect(select(0).get('button').text()).toBe('Always shown');
+	});
+
 	it('asks for a variable first in an email without any', () => {
 		const { field } = panel(undefined, { variables: [] });
 		expect(field.text()).toContain('Create a variable first');

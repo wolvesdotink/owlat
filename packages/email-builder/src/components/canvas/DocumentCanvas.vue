@@ -21,7 +21,13 @@ import CanvasEmptyState from './CanvasEmptyState.vue';
 import { useDraggable } from 'vue-draggable-plus';
 import { LinkIcon } from '@coolicons/vue';
 import { blockAccessibleLabel } from '../../utils/blockLabel';
-import { conditionOf, describeCondition } from '../../utils/blockCondition';
+import {
+	CONDITION_CONTEXT_KEY,
+	conditionOf,
+	describeCondition,
+	type ProvidedConditionContext,
+} from '../../utils/blockCondition';
+import { repeatOf } from '../../utils/blockRepeat';
 import { getBlock } from '../../registry';
 import { routeCanvasPaste } from '../../utils/canvasPaste';
 import { isEditableTarget, nextListboxIndex } from '../../utils/canvasListboxNav';
@@ -70,14 +76,25 @@ const emit = defineEmits<{
 	(e: 'paste-rich-content', html: string): void;
 }>();
 
+const sendLogic = inject<ProvidedConditionContext | undefined>(CONDITION_CONTEXT_KEY, undefined);
+
 /** The Block's condition as a sentence; empty when everyone sees the Block. */
 function conditionText(block: EditorBlock): string {
 	const condition = conditionOf(block);
 	return condition ? describeCondition(condition, props.variables ?? [], t) : '';
 }
 
+/** That the Block repeats, and for what; empty when it does not. */
+function repeatText(block: EditorBlock): string {
+	const repeat = repeatOf(block);
+	if (!repeat) return '';
+	if (sendLogic && !sendLogic.value.sendsLists) return t('builder.repeat.badgeLeftOut');
+	const list = props.variables?.find(({ key }) => key === repeat.variable)?.label;
+	return t('builder.repeat.badge', { list: list ?? repeat.variable });
+}
+
 function blockName(block: EditorBlock): string {
-	return [blockAccessibleLabel(block, { t, label }), conditionText(block)]
+	return [blockAccessibleLabel(block, { t, label }), conditionText(block), repeatText(block)]
 		.filter(Boolean)
 		.join('. ');
 }
@@ -368,7 +385,11 @@ function handleInlineEditorMounted(blockId: string, comp: InlineEditorComponentR
 
 							<RemoteBlockMark v-if="remoteMarks?.[block.id]" :mark="remoteMarks[block.id]!" />
 
-							<BlockConditionBadge v-if="conditionOf(block)" :text="conditionText(block)" />
+							<BlockConditionBadge
+								v-if="conditionOf(block) || repeatOf(block)"
+								:condition="conditionText(block)"
+								:repeat="repeatText(block)"
+							/>
 
 							<!-- Block type label -->
 							<div

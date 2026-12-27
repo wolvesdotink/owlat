@@ -50,13 +50,17 @@ export function normalizeCondition(
 	return next;
 }
 
-/** What the editor knows about conditions in the email it holds. */
+/** What the editor knows about conditions and repeats in the email it holds. */
 export interface ConditionContext {
 	/** The variables a condition can ask about. */
 	variables: readonly Variable[];
 	/** Whether a name outside `variables` can be right: a saved block goes into any email. */
 	allowsOther: boolean;
-	/** Whether a send decides the condition of this Block. */
+	/** The lists a repeat can go through. */
+	lists: readonly Variable[];
+	/** Whether any send of this email can hold a list. */
+	sendsLists: boolean;
+	/** Whether a send reads the condition and the repeat of this Block. */
 	isHonoured: (blockId: string) => boolean;
 }
 
