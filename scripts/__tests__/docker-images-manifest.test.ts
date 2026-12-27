@@ -122,6 +122,11 @@ describe('_server-build.yml reads the manifest', () => {
 		expect(lists).toEqual([]);
 	});
 
+	it('keeps the provenance out of the bake report, which reaches a step as one variable', () => {
+		const bakeStep = workflow.slice(workflow.indexOf('id: bake'), workflow.indexOf('METADATA:'));
+		expect(bakeStep).toContain('BUILDX_METADATA_PROVENANCE: disabled');
+	});
+
 	it('labels each image with its manifest title and description in bake and metadata steps', () => {
 		expect(workflow).toContain('org.opencontainers.image.title=${{ matrix.image.title }}');
 		expect(workflow).toContain(
