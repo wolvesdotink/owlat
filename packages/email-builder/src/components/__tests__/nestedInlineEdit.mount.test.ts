@@ -17,6 +17,7 @@ import { createBlock, createDefaultColumnItemContent } from '../../utils/blocks'
 import { locateBlock } from '../../utils/blockTree';
 import { parseStoredBlocks } from '../../utils/storedBlocks';
 import { defaultTheme } from '../../defaults';
+import { shownText } from '../../__tests__/flatTree';
 import { HISTORY_DEBOUNCE_MS } from '../../constants';
 import type { BlockType, EditorBlock, SlashCommand, TextBlockContent } from '../../types';
 
@@ -166,6 +167,23 @@ describe('EmailBuilder inline editing of nested text Blocks', () => {
 		const reloaded = parseStoredBlocks(JSON.stringify(draft));
 		expect(reloaded).toEqual(JSON.parse(JSON.stringify(draft)));
 		expect(htmlOf(reloaded, id)).toBe('<p>Edited inline</p>');
+	});
+
+	it('opening the preview saves the text being typed and closes the editor', async () => {
+		const w = await mountBuilder(nestedDocument());
+		await doubleClick(w, 'deep');
+		typeInto(inlineEditorIn(w, 'deep').element as HTMLElement, '<p>Just typed</p>');
+
+		const header = w.findComponent({ name: 'EditorHeader' });
+		header.vm.$emit('toggle-preview');
+		await settle();
+		expect(htmlOf(lastDraft(w), 'deep')).toBe('<p>Just typed</p>');
+		expect(w.findComponent({ name: 'PreviewPanel' }).props('html')).toContain('Just typed');
+
+		header.vm.$emit('toggle-preview');
+		await settle();
+		expect(openEditor(w).exists()).toBe(false);
+		expect(shownText(itemEl(w, 'deep').element)).toContain('Just typed');
 	});
 
 	it('commits the nested edit as one undo step', async () => {

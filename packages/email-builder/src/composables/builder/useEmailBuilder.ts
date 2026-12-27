@@ -410,6 +410,15 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		assetBaseUrl: computed(() => props.config?.assetBaseUrl),
 	});
 
+	/**
+	 * Show the preview, or the canvas again. The preview takes the canvas away,
+	 * and an open inline editor with it, so its text is saved first.
+	 */
+	function togglePreviewMode() {
+		if (preview.previewMode.value === 'edit') exitInlineEdit();
+		preview.togglePreviewMode();
+	}
+
 	// Sidebar, insert points, placeholder, inline editor and paste insertions
 	const insertCommands = useBuilderInsertCommands({
 		canvasBlocks,
@@ -459,6 +468,7 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 		clearSelection,
 		showShortcutsDialog,
 		...preview,
+		togglePreviewMode,
 		...insertCommands,
 	};
 }
