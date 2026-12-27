@@ -26,7 +26,10 @@ export type ExclusionScope =
 	| { readonly kind: 'team_inbox' }
 	| { readonly kind: 'mailbox'; readonly mailboxId: Id<'mailboxes'> };
 
-/** Whether `scope`'s mail is excluded from hosted decision providers. */
+/**
+ * Whether `scope`'s mail is excluded from hosted decision providers. A mailbox
+ * that is gone counts as excluded: its owner's choice can't be read any more.
+ */
 export async function isExcludedFromHostedDecisions(
 	ctx: { db: QueryCtx['db'] },
 	scope: ExclusionScope
@@ -35,7 +38,8 @@ export async function isExcludedFromHostedDecisions(
 		const config = await ctx.db.query('agentConfig').first(); // bounded: singleton
 		return config?.isExcludedFromHostedDecisions === true;
 	}
-	return (await ctx.db.get(scope.mailboxId))?.isExcludedFromHostedDecisions === true;
+	const mailbox = await ctx.db.get(scope.mailboxId);
+	return mailbox === null || mailbox.isExcludedFromHostedDecisions === true;
 }
 
 /**
@@ -53,9 +57,9 @@ export const setHostedDecisionExclusion = adminMutation({
 	returns: v.null(),
 	handler: async (ctx, args, session) => {
 		const now = Date.now();
+		if (args.target.kind === 'mailbox') await getOrThrow(ctx, args.target.mailboxId, 'Mailbox');
 		if ((await isExcludedFromHostedDecisions(ctx, args.target)) === args.isExcluded) return null;
 		if (args.target.kind === 'mailbox') {
-			await getOrThrow(ctx, args.target.mailboxId, 'Mailbox');
 			await ctx.db.patch(args.target.mailboxId, {
 				isExcludedFromHostedDecisions: args.isExcluded,
 				updatedAt: now,

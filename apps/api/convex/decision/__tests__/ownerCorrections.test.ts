@@ -17,6 +17,7 @@ import {
 	seedMailbox,
 	seedMessage,
 } from '../../mail/__tests__/helpers.testlib';
+import { isExcludedFromHostedDecisions } from '../exclusion';
 import { senderDigest } from '../senderMemory';
 import { deleteMessageRowAndBlobs } from '../../mail/messagePurge';
 
@@ -239,6 +240,23 @@ describe('purging a Postbox message', () => {
 });
 
 describe('excluding a mailbox from hosted decisions', () => {
+	it('counts a mailbox that is gone as excluded, and refuses to set it', async () => {
+		const t = convexTest(schema, modules);
+		const mailboxId = await seedMailbox(t, { address: 'me@example.com' });
+		const scope = { kind: 'mailbox' as const, mailboxId };
+		expect(await t.run((ctx) => isExcludedFromHostedDecisions(ctx, scope))).toBe(false);
+
+		await t.run((ctx) => ctx.db.delete(mailboxId));
+
+		expect(await t.run((ctx) => isExcludedFromHostedDecisions(ctx, scope))).toBe(true);
+		await expect(
+			t.mutation(api.decision.exclusion.setHostedDecisionExclusion, {
+				target: scope,
+				isExcluded: true,
+			})
+		).rejects.toThrow(/not found/i);
+	});
+
 	it('sets the Team Inbox and a mailbox apart, audited, and writes nothing when unchanged', async () => {
 		const t = convexTest(schema, modules);
 		const mailboxId = await seedMailbox(t, { address: 'me@example.com' });
