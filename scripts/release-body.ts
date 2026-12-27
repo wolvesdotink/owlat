@@ -78,7 +78,7 @@ export function buildReleaseBody(opts: {
 
 ## Updating
 
-**Self-hosted server:** open **Settings → System & updates** and click **Update now**, or run \`owlat upgrade --version ${version}\`. The [update guide](${UPDATE_DOCS_URL}) covers both, the manual steps, and how to recover from a failed update.
+**Self-hosted server:** open **Settings → System & updates** and click **Update now**, or run \`owlat upgrade --version ${version}\`. On 0.6.17 to 0.6.30 the button does not work, so use the command. The [update guide](${UPDATE_DOCS_URL}) covers both, the manual steps, and how to recover from a failed update.
 
 **Desktop app:** existing installs update themselves. New installs: download the installer for your OS from the assets below (macOS \`.dmg\`, Windows \`.msi\`/\`.exe\`, Linux \`.AppImage\`/\`.deb\`).
 
