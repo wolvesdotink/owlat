@@ -8,6 +8,9 @@
  * prose lead-in, the **Upgrading.** note, then Added / Changed / Fixed). The
  * in-app update card renders that half and links to the docs for the rest, so
  * everything after the `## Updating` heading is for the GitHub page only.
+ * Installs of older releases render the body too: HTML and headings of level 1
+ * or 2 may only appear after `## Updating`, or their card shows them as text or
+ * drops the changes that follow.
  *
  * A release candidate (`X.Y.Z-rc.N`) uses the section of the version it is a
  * candidate for: it is cut from the commit the stable release will be tagged
@@ -46,6 +49,15 @@ export function changelogSection(changelog: string, version: string): string | n
 	return body || null;
 }
 
+/**
+ * Whether the section opens with prose that says what the release brings.
+ * GitHub's feed cards show only the first few lines of a release, so a section
+ * that opens with the Upgrading note or a change list shows no news there.
+ */
+export function hasLeadIn(section: string): boolean {
+	return !/^(\*\*Upgrading\b|#|[-*+]\s|>|```)/i.test(section.trimStart());
+}
+
 /** The previous release in CHANGELOG.md order (newest first), for the compare link. */
 export function previousVersion(changelog: string, version: string): string | null {
 	const versions = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+[^\]]*)\]/gm)].map((m) => m[1]);
@@ -69,6 +81,8 @@ export function buildReleaseBody(opts: {
 	const tag = `v${version}`;
 	const compose = `docker-compose-${version}.yml`;
 	const download = `https://github.com/${repo}/releases/download/${tag}`;
+	// The names Tauri gives the bundles _desktop-build.yml uploads.
+	const desktop = `${download}/Owlat_${version}`;
 	const previous = previousVersion(changelog, notesVersion);
 	const lead = candidate
 		? `> [!NOTE]\n> Release candidate for ${candidate}. Installs, the in-app update and desktop apps on the stable channel do not move to it on their own; install it explicitly to test it.\n\n`
@@ -80,7 +94,14 @@ export function buildReleaseBody(opts: {
 
 **Self-hosted server:** open **Settings → System & updates** and click **Update now**, or run \`owlat upgrade --version ${version}\`. On 0.6.17 to 0.6.30 the button does not work, so use the command. The [update guide](${UPDATE_DOCS_URL}) covers both, the manual steps, and how to recover from a failed update.
 
-**Desktop app:** existing installs update themselves. New installs: download the installer for your OS from the assets below (macOS \`.dmg\`, Windows \`.msi\`/\`.exe\`, Linux \`.AppImage\`/\`.deb\`).
+**Desktop app:** existing installs update themselves. For a new install, download it for your system:
+
+| macOS | Windows | Linux |
+| --- | --- | --- |
+| [Universal \`.dmg\`](${desktop}_universal.dmg) | [Installer \`.exe\`](${desktop}_x64-setup.exe) or [\`.msi\`](${desktop}_x64_en-US.msi) | [\`.AppImage\`](${desktop}_amd64.AppImage) or [\`.deb\`](${desktop}_amd64.deb) |
+
+<details>
+<summary>Manual upgrade, signature checks and image list</summary>
 
 ### Manual upgrade
 
@@ -105,6 +126,8 @@ gh attestation verify docker-compose.yml --repo ${repo}
 \`\`\`
 
 **Images:** ${images.map((i) => `\`${i}\``).join(', ')} — all \`ghcr.io/${owner}/<name>:${version}\`
+
+</details>
 ${previous ? `\n**Full changelog:** https://github.com/${repo}/compare/v${previous}...${tag}\n` : ''}`;
 }
 

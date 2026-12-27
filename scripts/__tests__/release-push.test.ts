@@ -32,6 +32,7 @@ function setup(
 		mergedTree?: string;
 		required?: string[];
 		existingTag?: string;
+		notes?: string;
 		evidence?: () => Promise<{ run?: Run; reason?: string }>;
 	} = {}
 ) {
@@ -39,6 +40,7 @@ function setup(
 	const answers: Record<string, string> = {
 		[`branch --list ${BRANCH}`]: options.uncut ? '' : BRANCH,
 		[`rev-parse refs/heads/${BRANCH}^{commit}`]: 'release-sha',
+		'show release-sha:CHANGELOG.md': `## [1.2.3] - 2026-10-04\n\n${options.notes ?? 'Campaigns can be paused.'}\n`,
 		'rev-parse origin/main': 'main-sha',
 		'merge-base main-sha release-sha': options.mainMoved ? 'older-sha' : 'main-sha',
 		'rev-parse release-sha^{tree}': 'tree',
@@ -149,6 +151,14 @@ describe('pushCandidate', () => {
 		const { deps, acted } = setup([], { uncut: true });
 		await expect(pushCandidate(TAG, deps)).rejects.toThrow('cut the candidate first');
 		expect(acted()).toEqual([]);
+	});
+
+	it('refuses notes that do not open with what is new', async () => {
+		for (const notes of ['**Upgrading.** No migration.', '### Fixed\n\n- **A bug.** Gone.']) {
+			const { deps, acted } = setup([], { notes });
+			await expect(pushCandidate(TAG, deps)).rejects.toThrow('has to open with');
+			expect(acted()).toEqual([]);
+		}
 	});
 
 	it('stops when a required check failed', async () => {

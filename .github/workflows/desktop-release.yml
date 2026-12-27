@@ -63,7 +63,7 @@ jobs:
       - id: create
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
-          name: 'Owlat Desktop ${{ github.ref_name }}'
+          name: 'Owlat desktop ${{ needs.resolve.outputs.version }}'
           tag_name: ${{ github.ref_name }}
           draft: true # published by `publish` once the core succeeds
           prerelease: ${{ contains(needs.resolve.outputs.version, '-') }}
