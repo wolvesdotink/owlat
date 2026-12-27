@@ -11,6 +11,7 @@
 import { v } from 'convex/values';
 import { decodeJsonText } from '@owlat/worker-protocol/decodeJson';
 import { pickHtmlTranslation } from '../lib/emailJson';
+import { matchLanguage, translatedLanguages } from '../lib/templateLanguageContent';
 import { ownValue, repeatVariablesIn } from '@owlat/shared/sendRegions';
 import {
 	personalizedBodyExceeds,
@@ -92,6 +93,9 @@ export function validateDataVariables(
  * Resolve which language the send should use. Fallback chain:
  *   request → contact → template default → 'en'
  *
+ * The first of these that is set is matched against the template's languages
+ * ({@link matchLanguage}), and the template's own spelling is returned.
+ *
  * The resolved language is then used to pick `htmlContent` + `subject`
  * from `htmlTranslations[lang]` (via {@link selectContent}). If the
  * picked language has no translation, the template's default
@@ -105,8 +109,7 @@ export function resolveLanguage(
 ): string {
 	const fallback = templateDefaultLanguage ?? 'en';
 	const candidate = requestLanguage ?? contactLanguage ?? fallback;
-	if (candidate === fallback) return fallback;
-	return availableLanguages.includes(candidate) ? candidate : fallback;
+	return matchLanguage(candidate, [fallback, ...availableLanguages]) ?? fallback;
 }
 
 /**
@@ -179,7 +182,7 @@ export function selectSendContent(
 		requestLanguage,
 		contactLanguage,
 		template.defaultLanguage,
-		template.supportedLanguages ?? [defaultLanguage]
+		translatedLanguages(template)
 	);
 	const content = selectContent(
 		language,
