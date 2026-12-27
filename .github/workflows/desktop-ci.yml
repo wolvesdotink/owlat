@@ -31,6 +31,15 @@ on:
       # Root dependency/catalog changes alter what the desktop build resolves.
       - 'bun.lock'
       - 'package.json'
+  # Main owns the shared Rust test/package caches so PR runs restore read-only
+  # without dumping ~3 GB per PR into the 10 GB repository cache quota.
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop/src-tauri/Cargo.toml'
+      - 'apps/desktop/src-tauri/Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/desktop-ci.yml'
 
 concurrency:
   group: desktop-ci-${{ github.ref }}
@@ -56,11 +65,20 @@ jobs:
 
       # Linux system deps required by Tauri's webview + tray. perl/make (needed
       # by the vendored OpenSSL/libssh2 build for `ssh2`) are preinstalled.
+      # Skip translation/DEP-11/CNF indexes and recommended packages so slow
+      # mirrors do not stretch apt-get across minutes.
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+          set -euo pipefail
+          update() {
+            sudo apt-get update -o Acquire::Languages=none \
+              -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+              -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+          }
+          update || { sleep 5 && update; } || { sleep 10 && update; }
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libssl-dev
 
       # The vendored OpenSSL/libssh2 build for `ssh2` needs an assembler (NASM)
@@ -70,7 +88,10 @@ jobs:
         if: runner.os == 'Windows'
         uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
 
+      # The TS bridge lint/typecheck/tests are OS-independent; run them on the
+      # Linux leg so Windows and macOS skip a 40-90s bun install.
       - uses: ./.github/actions/setup-bun
+        if: runner.os == 'Linux'
 
       - name: Read pinned Rust toolchain
         id: rust
@@ -85,10 +106,12 @@ jobs:
 
       # rust-cache keys only on OS family and CPU arch; the runner label keeps a
       # new runner image from restoring crates built against the previous one.
+      # Only main saves caches so PR builds do not evict the 10 GB repo quota.
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri
           key: ${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `tauri::generate_context!()` embeds the frontend dist at compile time, so
       # the path must exist. A placeholder is enough for a Rust-only gate: the
@@ -103,12 +126,15 @@ jobs:
           echo '<!doctype html><title>ci</title>' > apps/web/.output/public/index.html
 
       - name: Lint desktop TS bridge
+        if: runner.os == 'Linux'
         run: bun run --cwd apps/desktop lint
 
       - name: Typecheck desktop TS bridge
+        if: runner.os == 'Linux'
         run: bun run --cwd apps/desktop typecheck
 
       - name: Test desktop TS bridge
+        if: runner.os == 'Linux'
         run: bun run --cwd apps/desktop test
 
       - name: Rust formatting
@@ -152,11 +178,23 @@ jobs:
 
       # Tauri's build dependencies, a virtual display for the launches, and
       # dbus-run-session: the single-instance plugin needs a session bus.
-      - name: Install Linux dependencies
+      # Run in the background while bun, node, Rust, and caches set up; waited
+      # on right before the Tauri build.
+      - name: Start installing Linux dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
-            librsvg2-dev patchelf libssl-dev xvfb dbus
+          (
+            set +e
+            update() {
+              sudo apt-get update -o Acquire::Languages=none \
+                -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+                -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+            }
+            { update || { sleep 5 && update; } || { sleep 10 && update; }; } &&
+              sudo apt-get install -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev libappindicator3-dev \
+                librsvg2-dev patchelf libssl-dev xvfb dbus
+            echo "$?" > "$RUNNER_TEMP/apt-status"
+          ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - uses: ./.github/actions/setup-bun
 
@@ -177,11 +215,20 @@ jobs:
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # The web bundle imports some workspace libraries as built dist/ entries
       # (same step as the desktop-spa job in test.yml and the release build).
       - name: Build workspace libraries for the web bundle
         run: bunx turbo build --filter='@owlat/web^...'
+
+      - name: Finish installing Linux dependencies
+        timeout-minutes: 5
+        run: |
+          for _ in $(seq 280); do test -s "$RUNNER_TEMP/apt-status" && break; sleep 1; done
+          cat "$RUNNER_TEMP/apt.log"
+          test -s "$RUNNER_TEMP/apt-status" || { echo "::error::apt did not finish in 280s"; exit 1; }
+          exit "$(cat "$RUNNER_TEMP/apt-status")"
 
       - name: Build the web server and the N / N+1 fixture AppImages
         env:
