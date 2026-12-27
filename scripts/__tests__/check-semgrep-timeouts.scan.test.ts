@@ -15,6 +15,7 @@ import {
 	fixpointTimeout,
 	report,
 	scan,
+	scanParallel,
 } from './semgrepTimeouts.testlib';
 
 afterAll(cleanup);
@@ -103,7 +104,7 @@ describe('check-semgrep-timeouts --scan', () => {
 		expect(result.stdout).toContain('::error title=Semgrep report unusable::');
 	});
 
-	it('is wired into the SAST job as a single-job scan', async () => {
+	it('is wired into the SAST job as parallel single-job partitions', async () => {
 		const workflow = await readFile(
 			join(REPOSITORY_ROOT, '.github/workflows/security.yml'),
 			'utf8'
@@ -114,7 +115,7 @@ describe('check-semgrep-timeouts --scan', () => {
 		expect(step.split('\n').map((line) => line.trim())).toEqual([
 			'- name: Semgrep scan',
 			'run: >-',
-			'bash scripts/check-semgrep-timeouts.sh --scan "$RUNNER_TEMP" --',
+			'bash scripts/check-semgrep-timeouts.sh --scan-parallel "$RUNNER_TEMP" --',
 			'semgrep scan --error',
 			'--jobs 1',
 			'--config p/javascript',
@@ -125,5 +126,72 @@ describe('check-semgrep-timeouts --scan', () => {
 			'--config p/secrets',
 			'--config .semgrep.yml',
 		]);
+	});
+});
+
+describe('check-semgrep-timeouts --scan-parallel', () => {
+	it('runs all three disjoint partitions and passes when all are clean', async () => {
+		const result = await scanParallel({
+			api: [{ report: CLEAN }],
+			web: [{ report: CLEAN }],
+			rest: [{ report: CLEAN }],
+		});
+		expect(result.code).toBe(0);
+		expect(result.invocations.api).toEqual([
+			['scan', '--error', 'apps/api/convex', '--time', '--json-output', '<dir>/semgrep-api.json'],
+		]);
+		expect(result.invocations.web).toEqual([
+			['scan', '--error', 'apps/web/app', '--time', '--json-output', '<dir>/semgrep-web.json'],
+		]);
+		expect(result.invocations.rest).toEqual([
+			[
+				'scan',
+				'--error',
+				'--exclude',
+				'apps/api/convex',
+				'--exclude',
+				'apps/web/app',
+				'.',
+				'--time',
+				'--json-output',
+				'<dir>/semgrep-rest.json',
+			],
+		]);
+	});
+
+	it('re-runs only the timed-out partition once and passes when the re-run is clean', async () => {
+		const result = await scanParallel({
+			api: [{ report: TIMED_OUT }, { report: CLEAN }],
+			web: [{ report: CLEAN }],
+			rest: [{ report: CLEAN }],
+		});
+		expect(result.code).toBe(0);
+		expect(result.invocations.api).toHaveLength(2);
+		expect(result.invocations.web).toHaveLength(1);
+		expect(result.invocations.rest).toHaveLength(1);
+		expect(result.stdout).toContain('Re-running once');
+	});
+
+	it('fails at once on findings in any partition without re-running', async () => {
+		const result = await scanParallel({
+			api: [{ report: TIMED_OUT }],
+			web: [{ report: CLEAN, exitCode: 1 }],
+			rest: [{ report: CLEAN }],
+		});
+		expect(result.code).toBe(1);
+		expect(result.invocations.api).toHaveLength(1);
+		expect(result.invocations.web).toHaveLength(1);
+		expect(result.invocations.rest).toHaveLength(1);
+		expect(result.stdout).toContain('Not re-running');
+	});
+
+	it('fails closed when a clean partition wrote no usable report', async () => {
+		const result = await scanParallel({
+			api: [{ report: CLEAN }],
+			web: [{ report: null }],
+			rest: [{ report: CLEAN }],
+		});
+		expect(result.code).toBe(2);
+		expect(result.invocations.web).toHaveLength(1);
 	});
 });
