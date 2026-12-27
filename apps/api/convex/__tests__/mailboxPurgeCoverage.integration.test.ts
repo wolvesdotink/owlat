@@ -25,8 +25,6 @@ const KEPT: Record<string, string> = {
 	'mcpClientActivity.mailboxId': 'The log of a member’s own AI clients; it goes with them.',
 	'mcpClients.mailboxIds[]': 'A member’s AI client; the id opens nothing any more.',
 	'mcpPendingActions.mailboxId': 'A write a member’s AI client asked for; it expires.',
-	'semanticFiles.sourceMailboxId':
-		'A captured file a person may have renamed, which the row does not record. Nobody can open it without the mailbox (lib/semanticFileAccess.ts).',
 	'threadPurgeJobs.mailboxId':
 		'Ids of a brief being deleted, no content; the job deletes its row when it is done.',
 	'todayStates.hiddenMailboxIds[]': 'A member’s own Today state; the id matches nothing any more.',

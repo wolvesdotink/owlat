@@ -15,7 +15,6 @@ import schema from '../schema';
 import { api, internal } from '../_generated/api';
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
-import { semanticFileReadGate } from '../lib/semanticFileAccess';
 import { SYNC_STAMP_REFRESH_MS, takeLiveSeedAccounts } from '../mail/external/accountShared';
 import { stopExternalAccountSync } from '../mail/external/accountTeardown';
 import { savedReplyUploadKey } from '../mail/savedReplyAttachments';
@@ -1080,43 +1079,113 @@ describe('what a purge takes with the mailbox: its records', () => {
 		expect(left).toEqual({ mailbox: null, log: null });
 	});
 
-	it('keeps a captured file, which nobody can open without the mailbox', async () => {
+	it('deletes the captured files, and keeps the bytes a file of the workspace shares', async () => {
 		const t = convexTest(schema, modules);
 		await enableExternal(t);
 		setSession('user-A', 'owner');
 		const { mailboxId } = await connectWithMail(t);
-		const fileId = await t.run(async (ctx) => {
+		const bystander = await bystanderMailbox(t);
+		const seeded = await t.run(async (ctx) => {
 			const now = Date.now();
-			return await ctx.db.insert('semanticFiles', {
-				title: 'Contract',
-				filename: 'contract.pdf',
-				mimeType: 'application/pdf',
-				fileSize: 8,
-				storageId: await ctx.storage.store(new Blob(['contract'])),
-				sourceType: 'email_attachment',
-				sourceMailboxId: mailboxId,
-				captureSource: 'mailbox',
-				version: 1,
-				embedding: [],
-				createdAt: now,
-				updatedAt: now,
+			const insertFile = async (
+				storageId: Id<'_storage'>,
+				source: { sourceMailboxId: Id<'mailboxes'> } | { uploadedBy: string }
+			) => {
+				const isCapture = 'sourceMailboxId' in source;
+				return await ctx.db.insert('semanticFiles', {
+					// A title a person typed does not keep a capture nobody can open.
+					title: 'My contract',
+					filename: 'contract.pdf',
+					mimeType: 'application/pdf',
+					fileSize: 8,
+					storageId,
+					extractedText: 'The parties agree',
+					sourceType: isCapture ? 'email_attachment' : 'upload',
+					...(isCapture ? { captureSource: 'mailbox' as const } : {}),
+					...source,
+					version: 1,
+					embedding: [],
+					createdAt: now,
+					updatedAt: now,
+				});
+			};
+			const store = async () => await ctx.storage.store(new Blob(['contract']));
+			const [own, shared, held, copy, other] = [
+				await store(),
+				await store(),
+				await store(),
+				await store(),
+				await store(),
+			];
+			await ctx.db.insert('storageUploads', {
+				userId: 'user-B',
+				organizationId: 'org-1',
+				status: 'bound',
+				storageId: held,
+				resourceKey: 'mailDrafts:another-draft',
 			});
+			return {
+				blobs: { own, shared, held, copy, other },
+				captured: [
+					await insertFile(own, { sourceMailboxId: mailboxId }),
+					await insertFile(shared, { sourceMailboxId: mailboxId }),
+					await insertFile(held, { sourceMailboxId: mailboxId }),
+				],
+				kept: [
+					await insertFile(shared, { uploadedBy: 'user-A' }),
+					await insertFile(copy, { uploadedBy: 'user-A' }),
+					await insertFile(other, { sourceMailboxId: bystander.mailboxId }),
+				],
+			};
 		});
 
 		await drainPurge(t);
 
-		for (const userId of ['user-A', 'user-B']) {
-			setSession(userId, 'owner');
-			const isReadable = await t.run(async (ctx) => {
-				const gate = semanticFileReadGate(ctx, {
-					userId,
-					role: 'owner',
-					activeOrganizationId: 'org-1',
+		const left = await t.run(async (ctx) => {
+			const blobs: Record<string, boolean> = {};
+			for (const [name, id] of Object.entries(seeded.blobs)) {
+				blobs[name] = (await ctx.db.system.get(id)) !== null;
+			}
+			return { files: (await ctx.db.query('semanticFiles').collect()).map((f) => f._id), blobs };
+		});
+		expect(left).toEqual({
+			files: seeded.kept,
+			blobs: { own: false, shared: true, held: true, copy: true, other: true },
+		});
+	});
+
+	it('frees the bytes two captured files of the mailbox share', async () => {
+		const t = convexTest(schema, modules);
+		await enableExternal(t);
+		setSession('user-A', 'owner');
+		const { mailboxId } = await connectWithMail(t);
+		const storageId = await t.run(async (ctx) => {
+			const id = await ctx.storage.store(new Blob(['contract']));
+			for (let i = 0; i < 2; i++) {
+				await ctx.db.insert('semanticFiles', {
+					filename: 'contract.pdf',
+					mimeType: 'application/pdf',
+					fileSize: 8,
+					storageId: id,
+					sourceType: 'email_attachment',
+					captureSource: 'mailbox',
+					sourceMailboxId: mailboxId,
+					version: 1,
+					embedding: [],
+					createdAt: 1,
+					updatedAt: 1,
 				});
-				return await gate((await ctx.db.get(fileId))!);
-			});
-			expect(isReadable).toBe(false);
-		}
+			}
+			return id;
+		});
+
+		await drainPurge(t);
+
+		const left = await t.run(async (ctx) => ({
+			file: await ctx.db.query('semanticFiles').first(),
+			blob: await ctx.db.system.get(storageId),
+		}));
+		expect(left).toEqual({ file: null, blob: null });
 	});
 });
 

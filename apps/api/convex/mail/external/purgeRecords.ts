@@ -4,12 +4,10 @@
  * `auth/erasure/`), so a mailbox deleted for good and a member erased for good
  * lose the same records.
  *
- * Two kinds of row that name the mailbox stay, because they can be more than
- * the mailbox's own:
- *  - a saved reply with a `scope` belongs to a member or the organization;
- *  - an attachment captured into Files (`semanticFiles`) may carry a person's
- *    own title, and the row does not tell it from a generated one. Without the
- *    mailbox nobody can open it (`lib/semanticFileAccess.ts`).
+ * A saved reply with a `scope` names the mailbox and stays: it belongs to a
+ * member or the organization. An attachment captured into Files goes, whatever
+ * a person wrote on it, because nobody can open it without the mailbox
+ * (`lib/semanticFileAccess.ts`).
  *
  * Isolate-safe helpers, no Convex functions; `accountTeardown._purgeChunk`
  * runs them.
@@ -18,6 +16,7 @@
 import type { Id } from '../../_generated/dataModel';
 import type { MutationCtx } from '../../_generated/server';
 import { eraseAddressBook } from '../../auth/erasure/addressBookPhases';
+import { eraseCapturedFiles } from '../../auth/erasure/capturedFilePhases';
 import {
 	deleteRanges,
 	eraseArchiveImports,
@@ -78,6 +77,7 @@ export async function purgeMailboxRecords(
 		(await deleteRanges(phase, mailboxJobRanges(ctx, mailboxId))) &&
 		(await purgeAliases(phase, mailboxId)) &&
 		(await eraseAddressBook(phase, mailboxId)) &&
+		(await eraseCapturedFiles(phase, mailboxId)) &&
 		(await purgeOwnSavedReplies(phase, mailboxId)) &&
 		(await deleteRanges(phase, mailboxRecordRanges(ctx, mailboxId)));
 	return isEmpty && phase.budget.rows === 0;
