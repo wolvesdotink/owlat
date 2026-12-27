@@ -14,8 +14,8 @@ services:
     build:
       context: .
       dockerfile: convex-backend.Dockerfile
-    # Built on every start: the build is one cached FROM line, it follows a pin
-    # bump in the Dockerfile, and it skips a doomed registry pull (no `dev` tag
+    # Built on every start: the build is cached, it follows a pin bump
+    # in the Dockerfile, and it skips a doomed registry pull (no `dev` tag
     # is ever published).
     pull_policy: build
     # The backend listens on the same port numbers inside the container as on
@@ -54,6 +54,9 @@ services:
       start_period: 120s
     security_opt:
       - no-new-privileges:true
+    # The backend shuts down on SIGINT only. It ignores Docker's default SIGTERM,
+    # so without this every stop waits out the grace period and ends in a kill.
+    stop_signal: SIGINT
     stop_grace_period: 45s
 
   # For the MTA and the IMAP server when a developer runs them by hand next to

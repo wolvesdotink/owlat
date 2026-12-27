@@ -72,6 +72,8 @@ export interface SnapshotMount {
 	source: string;
 	/** File name under `data/`. */
 	payload: string;
+	/** An entry of its top folder the copy leaves out (`CONVEX_SCRATCH`). */
+	skip?: string;
 	bytes?: number;
 	sha256?: string;
 }
@@ -102,6 +104,14 @@ export interface Snapshot {
  * every install, so a snapshot without one of them is refused, never taken.
  */
 export const STATEFUL_SERVICES: ReadonlySet<string> = new Set(['convex', 'redis']);
+
+/**
+ * Where the Convex backend keeps its data, and the folder in there it uses as
+ * scratch space: it creates the folder again on every start and reads nothing
+ * back from it, so a copy without it is complete.
+ */
+const CONVEX_DATA_DIR = '/convex/data';
+const CONVEX_SCRATCH = 'tmp';
 
 /** The files a rollback puts back; `.env` holds every deployment secret. */
 export const SNAPSHOT_FILES = ['docker-compose.yml', 'docker-compose.override.yml', '.env'];
@@ -287,7 +297,7 @@ interface StatefulContainer {
 	id: string;
 	running: boolean;
 	service: string;
-	mounts: Array<{ kind: 'volume' | 'bind'; source: string }>;
+	mounts: Array<Pick<SnapshotMount, 'kind' | 'source' | 'skip'>>;
 }
 
 /** What a rollout needs to know of a container, read off the container itself. */
@@ -390,7 +400,8 @@ export async function statefulContainers(
 						'copy: a source may hold only letters, digits and _ . / @ -',
 				};
 			}
-			mounts.push({ kind, source });
+			const isConvexData = container.service === 'convex' && mount.destination === CONVEX_DATA_DIR;
+			mounts.push({ kind, source, ...(isConvexData && { skip: CONVEX_SCRATCH }) });
 		}
 		containers.push({ ...container, mounts });
 	}

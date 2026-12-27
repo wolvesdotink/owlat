@@ -36,6 +36,8 @@ services:
     build:
       context: ../../docker
       dockerfile: convex-backend.Dockerfile
+    # The only signal the backend shuts down on.
+    stop_signal: SIGINT
     environment:
       # The backend derives the admin key from it (run.ts generates one per run).
       INSTANCE_SECRET: ${KILL_INSTANCE_SECRET:-}

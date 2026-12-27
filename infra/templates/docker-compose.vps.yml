@@ -79,6 +79,9 @@ services:
     networks:
       - default
       - code-worker
+    # The backend shuts down on SIGINT only. It ignores Docker's default SIGTERM,
+    # so without this every stop waits out the grace period and ends in a kill.
+    stop_signal: SIGINT
     stop_grace_period: 45s
     restart: unless-stopped
 

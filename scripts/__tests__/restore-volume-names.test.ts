@@ -155,6 +155,40 @@ describe('backup.sh → restore.sh with an explicitly named volume', () => {
 		}
 	);
 
+	it("leaves out the scratch folder of Convex's volume, whatever its name, and no other folder", async () => {
+		const source = await makeHost();
+		await writeFile(join(source.dir, '.env'), `COMPOSE_PROJECT_NAME=${PROJECT}\n`);
+		await writeFile(join(source.dir, 'docker-compose.override.yml'), EXPLICIT_OVERRIDE);
+		const convex = await source.composeVolume(`${PROJECT}_database`, 'convex-data', PROJECT);
+		// Another service's volume under the name Convex's has by default.
+		const redis = await source.composeVolume(`${PROJECT}_convex-data`, 'redis-data', PROJECT);
+		for (const folder of [
+			join(convex, 'tmp', '.tmpOld'),
+			join(convex, 'storage', 'tmp'),
+			join(redis, 'tmp'),
+		]) {
+			await mkdir(folder, { recursive: true });
+			await writeFile(join(folder, 'file'), 'x');
+		}
+		const backups = join(source.root, 'backups');
+		const result = await source.script(BACKUP, [backups]);
+		expect(result.code, result.out).toBe(0);
+		const archive = (await readdir(backups)).find((name) => name.endsWith('.tar.gz')) ?? '';
+		await run('tar', ['-xzf', join(backups, archive), '-C', source.root]);
+		const files = async (payload: string) =>
+			(await run('tar', ['-tf', join(source.root, payload, 'volume.tar')])).stdout
+				.split('\n')
+				.filter((entry) => entry !== '')
+				.sort();
+		expect(await files('database')).toEqual([
+			'./',
+			'./storage/',
+			'./storage/tmp/',
+			'./storage/tmp/file',
+		]);
+		expect(await files('convex-data')).toEqual(['./', './tmp/', './tmp/file']);
+	});
+
 	it('refuses to back up two volumes that would share a payload name', async () => {
 		const source = await makeHost();
 		await writeFile(join(source.dir, '.env'), 'SOURCE=1\n');

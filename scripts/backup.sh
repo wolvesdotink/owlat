@@ -127,9 +127,11 @@ else
 fi
 
 # ── Dump each volume ──────────────────────────────────────────────────────────
+# $3 is an entry of the volume's top folder to leave out ("" for none).
 dump_volume() {
 	local volume="$1"
 	local dest="$2"
+	local skip="$3"
 
 	info "Dumping volume $volume…"
 	mkdir -p "$dest"
@@ -137,7 +139,7 @@ dump_volume() {
 		-v "$volume":/src:ro \
 		-v "$dest":/dst \
 		busybox:latest \
-		sh -c 'cd "$1" && tar -cf "$2/volume.tar" .' sh /src /dst
+		sh -c 'cd "$1" && tar ${3:+--exclude="./$3"} -cf "$2/volume.tar" .' sh /src /dst "$skip"
 	ok   "  → $(du -sh "$dest/volume.tar" | cut -f1)"
 }
 
@@ -157,8 +159,14 @@ captured_list=""
 : > "$STAGING/VOLUMES.txt"
 for volume in "${selected_volumes[@]}"; do
 	suffix="${volume#"${PROJECT}"_}"
-	dump_volume "$volume" "$STAGING/$suffix"
-	printf '%s %s %s\n' "$suffix" "$(compose_key "$volume")" "$volume" >> "$STAGING/VOLUMES.txt"
+	key=$(compose_key "$volume")
+	# Convex's scratch folder: the backend creates it again on every start and
+	# reads nothing back from it. The payload name decides only for a volume
+	# without a compose key: another service's volume can carry any name.
+	skip=""
+	if [[ "$key" == convex-data || "$key $suffix" == "- convex-data" ]]; then skip=tmp; fi
+	dump_volume "$volume" "$STAGING/$suffix" "$skip"
+	printf '%s %s %s\n' "$suffix" "$key" "$volume" >> "$STAGING/VOLUMES.txt"
 	captured_list="${captured_list}  ${suffix}/volume.tar
 "
 done

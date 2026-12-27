@@ -59,9 +59,23 @@ async function measure(
 ): Promise<number | { error: string }> {
 	if (mounts.length === 0) return 0;
 	const binds = mounts.map((mount, i) => `${mount.source}:/m${i}:ro`);
+	// Entry by entry, because busybox `du` cannot leave one out.
+	const skipped = mounts.flatMap(({ skip }, i) => (skip ? ['!', '-path', `/m${i}/${skip}`] : []));
 	const du = await exec(
 		'docker',
-		helperRun(plumbing, binds, 'du', ['-sk', ...mounts.map((_, i) => `/m${i}`)]),
+		helperRun(plumbing, binds, 'find', [
+			...mounts.map((_, i) => `/m${i}`),
+			'-mindepth',
+			'1',
+			'-maxdepth',
+			'1',
+			...skipped,
+			'-exec',
+			'du',
+			'-sk',
+			'{}',
+			'+',
+		]),
 		OWLAT_DIR
 	);
 	if (!du.ok) return { error: `cannot measure the data to copy: ${oneLine(du.stderr)}` };
@@ -314,7 +328,14 @@ async function copyMounts(
 				plumbing,
 				[`${mount.source}:/source:ro`, `${plumbing.hostSnapshotDir}:/snapshot`],
 				'tar',
-				['-cf', `/snapshot/data/${mount.payload}`, '-C', '/source', '.']
+				[
+					...(mount.skip ? [`--exclude=./${mount.skip}`] : []),
+					'-cf',
+					`/snapshot/data/${mount.payload}`,
+					'-C',
+					'/source',
+					'.',
+				]
 			),
 			OWLAT_DIR,
 			{ signal, timeoutMs: COPY_TIMEOUT_MS }
