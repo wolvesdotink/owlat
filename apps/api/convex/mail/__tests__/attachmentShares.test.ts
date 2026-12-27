@@ -191,8 +191,11 @@ describe('creating a share from a draft attachment', () => {
 });
 
 describe('serving a token', () => {
-	async function seedLiveShare(t: TestConvex<typeof schema>) {
-		const mailboxId = await seedMailbox(t);
+	async function seedLiveShare(
+		t: TestConvex<typeof schema>,
+		seed: Parameters<typeof seedMailbox>[1] = {}
+	) {
+		const mailboxId = await seedMailbox(t, seed);
 		const { draftId, storageId } = await seedDraftWithAttachment(t, mailboxId);
 		const created = await createShare(t, draftId, storageId);
 		return { mailboxId, storageId, shareId: created.shareId };
@@ -290,6 +293,46 @@ describe('serving a token', () => {
 		expect(
 			await t.mutation(internal.mail.attachmentShares.consumeShareToken, { token: TOKEN })
 		).not.toBeNull();
+	});
+
+	it.each(['personal', 'shared'] as const)(
+		'pauses a link of a %s mailbox while the mailbox is not active, and serves again after',
+		async (scope) => {
+			const t = convexTest(schema, modules);
+			const { mailboxId, shareId } = await seedLiveShare(t, { scope });
+			const probe = async () => ({
+				servable: await t.query(internal.mail.attachmentShares.isServableShareToken, {
+					token: TOKEN,
+				}),
+				served:
+					(await t.mutation(internal.mail.attachmentShares.consumeShareToken, {
+						token: TOKEN,
+					})) !== null,
+			});
+			const setStatus = (status: 'active' | 'suspended' | 'deleted') =>
+				t.run(async (ctx) => await ctx.db.patch(mailboxId, { status }));
+
+			for (const status of ['deleted', 'suspended'] as const) {
+				await setStatus(status);
+				expect(await probe()).toEqual({ servable: false, served: false });
+			}
+			const paused = await shareRow(t, shareId);
+			expect(paused?.downloadCount).toBe(0);
+			expect(paused?.lastAccessedAt).toBeUndefined();
+
+			await setStatus('active');
+			expect(await probe()).toEqual({ servable: true, served: true });
+		}
+	);
+
+	it('refuses a link whose mailbox row is gone', async () => {
+		const t = convexTest(schema, modules);
+		const { mailboxId } = await seedLiveShare(t);
+		await t.run(async (ctx) => await ctx.db.delete(mailboxId));
+
+		expect(
+			await t.mutation(internal.mail.attachmentShares.consumeShareToken, { token: TOKEN })
+		).toBeNull();
 	});
 
 	it('does not count a refused request', async () => {

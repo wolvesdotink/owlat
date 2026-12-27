@@ -48,7 +48,7 @@ import { throwForbidden, throwInvalidInput } from '../_utils/errors';
 import { getOptional } from '../lib/env';
 import { logError } from '../lib/runtimeLog';
 import { withoutAttachment } from './draftExpectedAttachments';
-import { personalMailEnabled, requireMailboxAccess } from './permissions';
+import { isMailboxActive, personalMailEnabled, requireMailboxAccess } from './permissions';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import { humanEdit } from './draftProvenance';
@@ -354,6 +354,11 @@ async function loadServableShare(ctx: QueryCtx, token: string, now: number) {
 	if (!row || !row.storageId) return null;
 	if (row.scope !== 'anyone') return null;
 	if (attachmentShareState(row, now) !== 'live') return null;
+	// A link pauses with its mailbox: the owner cannot reach the list to revoke it
+	// while the mailbox is disconnected. The row stays as it is, so reconnecting
+	// brings back every link that has not lapsed meanwhile.
+	const mailbox = await ctx.db.get(row.mailboxId);
+	if (!mailbox || !isMailboxActive(mailbox)) return null;
 	return row;
 }
 
@@ -374,9 +379,10 @@ export const isServableShareToken = internalQuery({
  * that forgets to count is a management list that quietly lies.
  *
  * Every refusal collapses to the same `null`: an expired link, a revoked link,
- * a mailbox-scoped link, any link while personal mail is turned off and a token
- * that never existed are indistinguishable from outside, so the route cannot
- * be used to probe which tokens are real.
+ * a mailbox-scoped link, a link whose mailbox is not active, any link while
+ * personal mail is turned off and a token that never existed are
+ * indistinguishable from outside, so the route cannot be used to probe which
+ * tokens are real.
  */
 export const consumeShareToken = internalMutation({
 	args: { token: v.string() },
