@@ -87,6 +87,10 @@ DATA_REWRITE_ALLOWLIST='[
 	{"to": "0.6.28", "doc": "campaign/emailTemplateId", "field": "htmlContent",
 	 "migration": "emailBlocks/rendererRefresh.ts"},
 	{"to": "0.6.28", "doc": "draft/emailTemplateId", "field": "htmlContent",
+	 "migration": "emailBlocks/rendererRefresh.ts"},
+	{"to": "0.6.30", "doc": "campaign/emailTemplateId", "field": "htmlContent",
+	 "migration": "emailBlocks/rendererRefresh.ts"},
+	{"to": "0.6.30", "doc": "draft/emailTemplateId", "field": "htmlContent",
 	 "migration": "emailBlocks/rendererRefresh.ts"}
 ]'
 
