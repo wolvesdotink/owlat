@@ -1,6 +1,6 @@
 {
-	"release": "v0.6.30",
-	"commit": "7ad0c6f3bbd6a0ed238954f8b63bc0bc02b5fc2c",
+	"release": "v0.6.31",
+	"commit": "1e2014ef151f26e3863840178ca1fc5bf3ed2f78",
 	"tables": {
 		"accessRequests": {"type": "object", "value": {
 			"authUserId": {"fieldType":{"type":"string"},"optional":false},
