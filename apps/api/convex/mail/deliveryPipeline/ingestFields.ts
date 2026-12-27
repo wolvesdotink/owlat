@@ -93,6 +93,8 @@ export const mailboxDeliveryFields = {
 	virusVerdict: v.optional(virusVerdictValidator),
 	// The file-type gate refused one of the attachments.
 	isAttachmentRefused: v.optional(v.boolean()),
+	// Judged by the ingest action for a body stored as a blob (`mail/senderTrust.ts`).
+	hasLongBodyPhishing: v.optional(v.boolean()),
 	spfResult: v.optional(v.string()),
 	dkimResult: v.optional(v.string()),
 	dmarcResult: v.optional(v.string()),

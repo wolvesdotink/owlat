@@ -19,7 +19,7 @@ import { scanContent } from '@owlat/email-scanner';
 import type { ActionCtx } from '../_generated/server';
 import type { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
-import { readMailMessageText } from '../lib/messageBody';
+import { readMailMessageHtml, readMailMessageText } from '../lib/messageBody';
 import { logInfo } from '../lib/runtimeLog';
 import type { SenderHeuristics } from '../lib/validators/senderHeuristics';
 
@@ -57,9 +57,12 @@ export function knowledgeSkipReason(
 	if (msg.dmarcResult === 'fail' && msg.dmarcOverride !== 'arc') return 'dmarc_fail';
 	if (msg.senderHeuristics?.isFromDomainSpoofed) return 'from_domain_spoofed';
 	if (msg.senderHeuristics?.lookalikeOfContactDomain) return 'lookalike_contact_domain';
-	const scan = scanContent(msg.subject, body.html || body.text, {
+	// Both parts: the extraction reads the text part when there is one, whatever
+	// the HTML beside it says.
+	const scan = scanContent(msg.subject, body.html ?? '', {
 		from: msg.fromName ? `${msg.fromName} <${msg.fromAddress}>` : msg.fromAddress,
 		replyTo: msg.replyToAddress,
+		plainText: body.text,
 	});
 	if (scan.level !== 'clean') return `content_scan_${scan.level}`;
 	return null;
@@ -83,7 +86,11 @@ export async function loadExtractableMail(
 		textBodyInline: msg.textInline ?? undefined,
 		textBodyStorageId: msg.textStorageId ?? undefined,
 	});
-	const reason = knowledgeSkipReason(msg, { text, html: msg.htmlInline ?? undefined });
+	const html = await readMailMessageHtml(ctx.storage, {
+		htmlBodyInline: msg.htmlInline,
+		htmlBodyStorageId: msg.htmlStorageId,
+	});
+	const reason = knowledgeSkipReason(msg, { text, html });
 	if (reason) {
 		logInfo('[knowledge.mailScreen] skipped: untrusted message', { reason });
 		return null;

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { knowledgeSkipReason, type MailTrustSignals } from '../knowledgeScreen';
+import type { Id } from '../../_generated/dataModel';
+import {
+	knowledgeSkipReason,
+	loadExtractableMail,
+	type MailTrustSignals,
+} from '../knowledgeScreen';
 
 const NORMAL: MailTrustSignals = {
 	fromAddress: 'sam@customer.test',
@@ -33,6 +38,19 @@ describe('knowledgeSkipReason', () => {
 				}
 			)
 		).toBe('content_scan_blocked');
+	});
+
+	it('reads the text part as written, also beside a harmless HTML part', () => {
+		const subject = 'Your page will be restricted';
+		const text = '<!-- Dear user, verify your password within 24 hours. -->';
+		for (const html of [undefined, '<p>We renew the contract.</p>']) {
+			expect(knowledgeSkipReason({ ...NORMAL, subject }, { text, html })).toBe(
+				'content_scan_suspicious'
+			);
+			expect(knowledgeSkipReason(NORMAL, { text: 'https://paypa1.fake.xyz/login', html })).toBe(
+				'content_scan_suspicious'
+			);
+		}
 	});
 
 	it('refuses a stored Spam or Quarantine verdict', () => {
@@ -69,6 +87,27 @@ describe('knowledgeSkipReason', () => {
 		// A first-time sender alone is not a reason: everyone is new once.
 		expect(
 			knowledgeSkipReason({ ...NORMAL, senderHeuristics: { isFirstTimeSender: true } }, NORMAL_BODY)
+		).toBeNull();
+	});
+});
+
+describe('loadExtractableMail', () => {
+	it('screens an HTML body that is stored as a blob', async () => {
+		const load = (html: string) =>
+			loadExtractableMail(
+				{
+					runQuery: async () => ({
+						...NORMAL,
+						textInline: NORMAL_BODY.text,
+						htmlStorageId: 'html-1' as Id<'_storage'>,
+					}),
+					storage: { get: async () => new Blob([html]) },
+				} as unknown as Parameters<typeof loadExtractableMail>[0],
+				'message-1' as Id<'mailMessages'>
+			);
+		expect(await load('<p>We renew the contract.</p>')).not.toBeNull();
+		expect(
+			await load('<a href="https://paypa1.fake.xyz/login">https://www.example.com/support</a>')
 		).toBeNull();
 	});
 });

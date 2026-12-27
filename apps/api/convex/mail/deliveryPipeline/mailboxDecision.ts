@@ -78,8 +78,8 @@ export function filterDelivery(
 	const fromAddress = extractEmail(args.from);
 	const { spamScore, spamVerdict } = resolveSpamVerdict({
 		subject: args.subject,
-		bodyHtmlInline: args.htmlBodyInline,
-		bodyTextInline: args.textBodyInline,
+		bodyHtml: args.htmlBodyInline,
+		bodyText: args.textBodyInline,
 		from: args.from,
 		replyTo: args.replyTo,
 		spamScore: args.spamScore,
@@ -219,6 +219,7 @@ export function deliveredMessageInput(
 		spamVerdict: routing.spamVerdict,
 		virusVerdict: args.virusVerdict,
 		isAttachmentRefused: args.isAttachmentRefused,
+		hasLongBodyPhishing: args.hasLongBodyPhishing,
 		spfResult: args.spfResult,
 		dkimResult: args.dkimResult,
 		dmarcResult: args.dmarcResult,

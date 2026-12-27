@@ -7,15 +7,23 @@
  */
 
 /**
- * Longest HTML body, in UTF-16 code units, that `scanContent` and
- * `checkUrlReputation` read; anything past it is dropped before scanning. A
- * Convex document holds under 1 MB, so stored campaign and template HTML is
- * always shorter than this and is scanned whole.
+ * How much of a body, in UTF-16 code units, `scanContent` and
+ * `checkUrlReputation` read. A Convex document holds under 1 MB, so stored
+ * campaign and template HTML is always shorter than this and is scanned whole.
  */
 export const MAX_CONTENT_SCAN_CHARS = 1_000_000;
 
-export const capContentScanInput = (html: string): string =>
-	html.length > MAX_CONTENT_SCAN_CHARS ? html.slice(0, MAX_CONTENT_SCAN_CHARS) : html;
+/**
+ * The parts of a body that are scanned: all of it, or its first and its last
+ * half of the limit, so that padding on one side hides nothing. Scan each part
+ * on its own. Joined, a comment or `<style>` left open in the first part would
+ * swallow the start of the second.
+ */
+export function contentScanParts(body: string): string[] {
+	if (body.length <= MAX_CONTENT_SCAN_CHARS) return [body];
+	const half = MAX_CONTENT_SCAN_CHARS / 2;
+	return [body.slice(0, half), body.slice(-half)];
+}
 
 const isTagSpace = (c: string | undefined): boolean =>
 	c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f';

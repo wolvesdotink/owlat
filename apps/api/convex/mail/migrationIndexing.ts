@@ -95,6 +95,7 @@ export const getMessageForExtraction = internalQuery({
 			textInline: text,
 			textStorageId: m.textBodyStorageId,
 			htmlInline: html,
+			htmlStorageId: m.htmlBodyStorageId,
 		};
 	},
 });

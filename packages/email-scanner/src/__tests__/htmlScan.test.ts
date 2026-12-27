@@ -5,7 +5,7 @@ import { HOSTILE_UNITS } from './hostileRegexInputs.js';
 import { extractUrls } from '../content/phishingUrls.js';
 import {
 	MAX_CONTENT_SCAN_CHARS,
-	capContentScanInput,
+	contentScanParts,
 	removeSpans,
 	replaceTags,
 	scanAnchors,
@@ -90,10 +90,14 @@ describe('markup helpers', () => {
 		}
 	});
 
-	it('caps the scanned input length', () => {
-		expect(capContentScanInput('a'.repeat(MAX_CONTENT_SCAN_CHARS + 10))).toHaveLength(
-			MAX_CONTENT_SCAN_CHARS
-		);
+	it('scans a body whole up to the limit, and the start and the end of a longer one', () => {
+		const whole = 'a'.repeat(MAX_CONTENT_SCAN_CHARS);
+		expect(contentScanParts(whole)).toEqual([whole]);
+		const [start, end, ...rest] = contentScanParts(`<b>${whole}</b>`);
+		expect(rest).toEqual([]);
+		expect(start?.startsWith('<b>')).toBe(true);
+		expect(end?.endsWith('</b>')).toBe(true);
+		expect((start + (end ?? '')).length).toBe(MAX_CONTENT_SCAN_CHARS);
 	});
 });
 
@@ -155,7 +159,8 @@ describe('content scan helpers run in linear time on adversarial input', () => {
 				for (const spy of spies) spy.mockRestore();
 			}
 			expect(seen).toHaveLength(2 * rules.length);
-			expect(Math.max(...seen)).toBeLessThanOrEqual(MAX_CONTENT_SCAN_CHARS);
+			// One more character separates the two parts of a longer body.
+			expect(Math.max(...seen)).toBeLessThanOrEqual(MAX_CONTENT_SCAN_CHARS + 1);
 		}
 	);
 });

@@ -11,7 +11,7 @@ import { v, type ObjectType } from 'convex/values';
 import { htmlToPlainText } from '@owlat/shared/html';
 import { internalAction } from '../_generated/server';
 import { internal } from '../_generated/api';
-import { readMailMessageText } from '../lib/messageBody';
+import { readMailMessageHtml, readMailMessageText } from '../lib/messageBody';
 import { openInboundMessageBody } from '../lib/messageBodyInbound';
 import { resolveLanguageModel, resolveIndexEmbedder } from '../lib/llmProvider';
 import { logError, logInfo } from '../lib/runtimeLog';
@@ -361,7 +361,13 @@ export const extractFromMailMessage = internalAction({
 			// Don't feed prompt-injection payloads into the extraction LLM. The
 			// imported mailbox is the highest-risk source — untrusted third-party mail
 			// the live agent security_scan never saw.
-			const risk = injectionRisk(textContent, msg.htmlInline ?? undefined);
+			const risk = injectionRisk(
+				textContent,
+				await readMailMessageHtml(ctx.storage, {
+					htmlBodyInline: msg.htmlInline,
+					htmlBodyStorageId: msg.htmlStorageId,
+				})
+			);
 			if (risk) {
 				logInfo('[knowledge.extractMail] skipped: injection risk in imported mail', { risk });
 				return;

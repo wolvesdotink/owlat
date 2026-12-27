@@ -55,6 +55,7 @@ export type {
 // ============ CONTENT SCANNING ============
 export {
 	scanContent,
+	MAX_CONTENT_SCAN_CHARS,
 	hasPhishingSigns,
 	levelForScore,
 	scanSpamKeywords,

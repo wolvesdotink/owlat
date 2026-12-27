@@ -27,6 +27,7 @@ import {
 	detectDoubleExtension,
 	hasPhishingSigns,
 	isExecutableExtension,
+	MAX_CONTENT_SCAN_CHARS,
 } from '@owlat/email-scanner';
 import { isFreemailDomain } from '@owlat/shared/freemailDomains';
 import type { Doc, Id } from '../_generated/dataModel';
@@ -57,6 +58,7 @@ export type TrustEvidence = Pick<
 	| 'envelopeFromDomain'
 	| 'dkimSigningDomain'
 	| 'isAttachmentRefused'
+	| 'hasLongBodyPhishing'
 > & { attachments: ReadonlyArray<{ filename: string }> };
 
 /**
@@ -120,11 +122,29 @@ function readBody(html: string) {
 }
 
 /**
+ * Whether a body tries to pass for someone else. The reader shows the text part
+ * only without an HTML part. A body longer than the content scan reads counts as
+ * phishing: nobody has seen all of it.
+ */
+export function hasPhishingContent(
+	fromAddress: string,
+	body: { html?: string; text?: string }
+): boolean {
+	const shown = body.html || body.text || '';
+	if (shown.length > MAX_CONTENT_SCAN_CHARS) return true;
+	const fromDomain = emailDomain(fromAddress);
+	return hasPhishingSigns(readBody(body.html || escapeHtmlWithBreaks(shown)), {
+		from: fromAddress,
+		// Everyone at a shared mailbox domain could put a page there.
+		ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
+	});
+}
+
+/**
  * What keeps a message in Spam against a trust rule, or null when nothing does.
  *
- * The reader shows the text part only without an HTML part. A body too large to be
- * stored inline is not scanned at delivery either, so no phishing verdict
- * exists for it and there is nothing here to win over the rule.
+ * `body` holds the inline parts. A body stored as a blob was judged at ingest
+ * (`hasLongBodyPhishing`); a row older than that check shows nothing here.
  */
 export function trustHold(
 	message: TrustEvidence,
@@ -132,15 +152,7 @@ export function trustHold(
 ): TrustHold | null {
 	const hold = envelopeHold(message);
 	if (hold) return hold;
-	const fromDomain = emailDomain(message.fromAddress);
-	const isPhishing = hasPhishingSigns(
-		readBody(body.html || escapeHtmlWithBreaks(body.text ?? '')),
-		{
-			from: message.fromAddress,
-			// Everyone at a shared mailbox domain could put a page there.
-			ownDomain: isFreemailDomain(fromDomain) ? undefined : fromDomain,
-		}
-	);
+	const isPhishing = message.hasLongBodyPhishing ?? hasPhishingContent(message.fromAddress, body);
 	return isPhishing ? 'phishing' : null;
 }
 
@@ -151,7 +163,8 @@ export async function storedTrustHold(
 ): Promise<TrustHold | null> {
 	const hold = envelopeHold(message);
 	if (hold) return hold;
-	return trustHold(message, await openStoredInlineBody(db, message));
+	const isJudged = message.hasLongBodyPhishing !== undefined;
+	return trustHold(message, isJudged ? {} : await openStoredInlineBody(db, message));
 }
 
 /** An enabled filter that keeps the sender it names out of Spam. */
