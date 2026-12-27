@@ -412,11 +412,19 @@ export function useEmailBuilder(props: EmailBuilderProps, emit: EmailBuilderEmit
 
 	/**
 	 * Show the preview, or the canvas again. The preview takes the canvas away,
-	 * and an open inline editor with it, so its text is saved first.
+	 * and an open inline editor with it, so its text is saved first. The preview
+	 * waits for that change to settle: opened in the same tick it would render
+	 * twice, and the second render would hide what the edit changed.
 	 */
 	function togglePreviewMode() {
-		if (preview.previewMode.value === 'edit') exitInlineEdit();
-		preview.togglePreviewMode();
+		if (preview.previewMode.value !== 'edit' || !inlineEditBlockId.value) {
+			preview.togglePreviewMode();
+			return;
+		}
+		exitInlineEdit();
+		void nextTick(() => {
+			if (preview.previewMode.value === 'edit') preview.togglePreviewMode();
+		});
 	}
 
 	// Sidebar, insert points, placeholder, inline editor and paste insertions

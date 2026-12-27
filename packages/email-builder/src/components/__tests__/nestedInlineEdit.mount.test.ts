@@ -171,14 +171,21 @@ describe('EmailBuilder inline editing of nested text Blocks', () => {
 
 	it('opening the preview saves the text being typed and closes the editor', async () => {
 		const w = await mountBuilder(nestedDocument());
+		const header = w.findComponent({ name: 'EditorHeader' });
+		// A first look at the preview, which the next one is compared with.
+		header.vm.$emit('toggle-preview');
+		await settle();
+		header.vm.$emit('toggle-preview');
+		await settle();
 		await doubleClick(w, 'deep');
 		typeInto(inlineEditorIn(w, 'deep').element as HTMLElement, '<p>Just typed</p>');
 
-		const header = w.findComponent({ name: 'EditorHeader' });
 		header.vm.$emit('toggle-preview');
 		await settle();
 		expect(htmlOf(lastDraft(w), 'deep')).toBe('<p>Just typed</p>');
-		expect(w.findComponent({ name: 'PreviewPanel' }).props('html')).toContain('Just typed');
+		const panel = w.findComponent({ name: 'PreviewPanel' });
+		expect(panel.props('html')).toContain('Just typed');
+		expect(panel.props('diffAvailable')).toBe(true);
 
 		header.vm.$emit('toggle-preview');
 		await settle();
