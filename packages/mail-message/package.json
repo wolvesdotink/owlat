@@ -96,7 +96,7 @@
 		"@types/node": "catalog:",
 		"@types/nodemailer": "^8.0.2",
 		"@vitest/coverage-v8": "catalog:",
-		"mailauth": "^8.2.2",
+		"mailauth": "^8.2.3",
 		"mailparser": "3.9.39",
 		"nodemailer": "^10.6.10",
 		"typescript": "catalog:",

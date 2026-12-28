@@ -25,7 +25,7 @@
 		"vue": "catalog:vue"
 	},
 	"devDependencies": {
-		"@nuxt/content": "^3.17.0",
+		"@nuxt/content": "^3.17.1",
 		"@nuxt/fonts": "catalog:vue",
 		"@nuxtjs/color-mode": "catalog:vue",
 		"@nuxtjs/i18n": "^10.8.0",

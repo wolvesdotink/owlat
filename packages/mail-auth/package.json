@@ -32,7 +32,7 @@
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
 		"ioredis-mock": "^9.0.0",
-		"mailauth": "^8.2.2",
+		"mailauth": "^8.2.3",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	}
