@@ -147,7 +147,7 @@
 		"release:push": "bun scripts/release-push.ts"
 	},
 	"dependencies": {
-		"entities": "^8.1.0",
+		"entities": "^9.0.0",
 		"nuxt": "4.7.1",
 		"vite": "8.4.5"
 	},
