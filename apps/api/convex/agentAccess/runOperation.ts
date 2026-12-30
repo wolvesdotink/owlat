@@ -44,9 +44,12 @@ async function callFunction(
 	}
 }
 
+const shownText = (operation: AdminOperation, text: string) =>
+	String(redact(text, { hidesUrls: operation.hidesUrls }));
+
 function failure(operation: AdminOperation, error: unknown): string {
 	const known = extractOperationError(error);
-	if (known) return `${known.category}: ${known.message}`;
+	if (known) return shownText(operation, `${known.category}: ${known.message}`);
 	// The text of an unexpected error is for the server log, not for a key holder.
 	logError('[agent access] operation failed', { operation: operation.name, error: String(error) });
 	return operation.access === 'write'
@@ -84,7 +87,7 @@ export async function runAdminOperation(
 		const token = await mintCallerToken(ctx, caller);
 		if (operation.target.type === 'web') {
 			const outcome = await callWebOperation(operation.target.path, checked.args, token);
-			if (!outcome.ok) return outcome;
+			if (!outcome.ok) return { ok: false, message: shownText(operation, outcome.message) };
 			answer = outcome.result;
 		} else {
 			answer = await callFunction(operation.target, checked.args, token);

@@ -149,15 +149,19 @@ describe('bulk add receipt and undo', () => {
 		});
 	});
 
-	it('receipts pending-DOI memberships too', async () => {
+	it('receipts pending-DOI memberships too, and never mails a link to an address the caller names', async () => {
 		const t = convexTest(schema, modules);
 		const { topicId, contacts } = await seed(t, { requireDoubleOptIn: true });
 		const { added } = await t.mutation(api.topics.bulk.addContacts, {
 			topicId,
 			contactIds: [contacts[0]!],
-			siteUrl: 'https://owlat.example',
+			siteUrl: 'https://evil.example',
 		});
 		expect(added).toHaveLength(1);
+		const scheduled = await t.run(async (ctx) =>
+			ctx.db.system.query('_scheduled_functions').collect()
+		);
+		expect(JSON.stringify(scheduled)).not.toContain('evil.example');
 		await t.mutation(api.topics.bulk.undoAddContacts, { topicId, added });
 		expect(await membersOf(t, topicId)).toHaveLength(0);
 		expect(await cachedCount(t, topicId)).toBe(0);

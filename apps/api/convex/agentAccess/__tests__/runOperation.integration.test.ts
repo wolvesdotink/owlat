@@ -246,17 +246,18 @@ describe('secrets', () => {
 	});
 });
 
+const csrfAnswer = () =>
+	new Response(JSON.stringify({ token: 'csrf-1' }), {
+		headers: { 'set-cookie': '__Host-csrf=c1; Path=/; HttpOnly' },
+	});
+
 describe('operations of the web server', () => {
 	it('sends the call with the token of the creator and a CSRF pair', async () => {
 		const { t, organizationId } = await setup();
 		vi.stubEnv('SITE_URL', 'https://owlat.example');
 		const fetchMock = vi
 			.fn<typeof fetch>()
-			.mockResolvedValueOnce(
-				new Response(JSON.stringify({ token: 'csrf-1' }), {
-					headers: { 'set-cookie': '__Host-csrf=c1; Path=/; HttpOnly' },
-				})
-			)
+			.mockResolvedValueOnce(csrfAnswer())
 			.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, live: true })));
 		vi.stubGlobal('fetch', fetchMock);
 
@@ -274,6 +275,22 @@ describe('operations of the web server', () => {
 			Cookie: '__Host-csrf=c1',
 			'csrf-token': 'csrf-1',
 		});
+	});
+
+	it('takes a secret out of an error too', async () => {
+		const { t } = await setup();
+		vi.stubEnv('SITE_URL', 'https://owlat.example');
+		const secret = `whsec_${'a'.repeat(24)}`;
+		const refusal = new Response(JSON.stringify({ message: `Bad value ${secret}` }), {
+			status: 400,
+		});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn<typeof fetch>().mockResolvedValueOnce(csrfAnswer()).mockResolvedValueOnce(refusal)
+		);
+		const key = await keyOf(t, ['workspace:write']);
+		const refused = await change(t, key, 'workspace.create_push_keys');
+		expect(refused.content[0]?.text).toBe('Bad value [hidden]');
 	});
 
 	it('says so when the web server cannot be reached', async () => {

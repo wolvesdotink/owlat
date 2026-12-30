@@ -113,7 +113,6 @@ export const AI_CATALOG: AreaCatalog = {
 	'mail/handlingRules:remove': { summary: 'Delete a handling rule.' },
 	'mail/handlingRulesCompile:compile': {
 		summary: 'Turn an instruction into a handling rule to review.',
-		isReadOnly: true,
 	},
 	'plugins/draftStrategySelections:listCatalog': {
 		summary: 'List the ways a reply can be drafted.',

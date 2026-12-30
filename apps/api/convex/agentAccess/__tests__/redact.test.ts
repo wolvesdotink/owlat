@@ -43,6 +43,17 @@ describe('redact', () => {
 		expect(shown('-----BEGIN RSA PRIVATE KEY-----\ncut off')).toBe(HIDDEN);
 	});
 
+	it('hides the secret of a connected app, part of a key and a link to a stored file', () => {
+		expect(
+			shown({
+				note: `cah_${'a-_b'.repeat(8)}`,
+				keyHint: 'x9f2',
+				secretAccessKey: 'abc',
+				url: 'https://api.example.com/api/storage/7c9e6679-7425-40de-944b-e07fc1f90ae7',
+			})
+		).toEqual({ note: HIDDEN, keyHint: HIDDEN, secretAccessKey: HIDDEN, url: HIDDEN });
+	});
+
 	it('shows only the origin of web addresses where asked to', () => {
 		const value = { url: 'https://hooks.example.com/T0/s3cr3t', home: 'https://example.com' };
 		expect(redact(value, { hidesUrls: true })).toEqual({

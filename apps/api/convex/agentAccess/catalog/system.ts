@@ -8,7 +8,6 @@ export const SYSTEM_CATALOG: AreaCatalog = {
 	},
 	'maintenance/releaseCheck:checkForUpdates': {
 		summary: 'Check whether a newer version of Owlat exists.',
-		isReadOnly: true,
 	},
 	'maintenance/updates:getLatestRelease': {
 		summary: 'Read the installed and the latest known version.',

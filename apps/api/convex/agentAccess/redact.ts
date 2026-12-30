@@ -8,11 +8,14 @@
 export const HIDDEN = '[hidden]';
 
 const SECRET_NAME =
-	/(?:secret|password|passphrase|token|credentials?|signature|keyhash|keypreview|keyprefix|(?:api|private|signing|encryption)_?key(?:armored)?)$/i;
+	/(?:secret|password|passphrase|token|credentials?|signature|key_?(?:hash|preview|prefix|hint)|(?:api|private|signing|encryption|secret|access)_?key(?:armored)?)$/i;
 
 /** The formats Owlat mints secrets in, and PEM or PGP private keys, wherever they stand. */
 const SECRET_VALUE =
-	/\b(?:lm_live_|whsec_|omcp_|bk_)[A-Za-z0-9]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----[\s\S]*?(?:-----END [A-Z ]*-----|$)/g;
+	/\b(?:lm_live_|whsec_|omcp_|bk_|cah_)[\w-]{8,}|-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-----[\s\S]*?(?:-----END [A-Z ]*-----|$)/g;
+
+/** A link to a stored file. Whoever holds it can download the file without signing in. */
+const STORAGE_LINK = /\bhttps?:\/\/[^\s"'<>]+\/api\/storage\/[^\s"'<>]+/g;
 
 const WEB_ADDRESS = /\bhttps?:\/\/[^\s"'<>]+/g;
 
@@ -40,7 +43,7 @@ export interface RedactOptions {
 export function redact(value: unknown, options: RedactOptions, isSecret = false): unknown {
 	if (typeof value === 'string') {
 		if (isSecret) return value === '' ? value : HIDDEN;
-		const text = value.replace(SECRET_VALUE, HIDDEN);
+		const text = value.replace(SECRET_VALUE, HIDDEN).replace(STORAGE_LINK, HIDDEN);
 		return options.hidesUrls ? text.replace(WEB_ADDRESS, originOf) : text;
 	}
 	if (typeof value === 'bigint') return value.toString();

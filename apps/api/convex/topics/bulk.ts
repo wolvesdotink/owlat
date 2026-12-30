@@ -26,7 +26,8 @@ export const addContacts = authedMutation({
 		contactIds: v.array(v.id('contacts')),
 		// Optional: skip DOI for this batch (admin-authoritative).
 		skipDoi: v.optional(v.boolean()),
-		// Optional: site URL for confirmation emails.
+		// Ignored: the confirmation link carries a token, so its host never comes
+		// from the caller. Older clients may still send it.
 		siteUrl: v.optional(v.string()),
 	},
 	handler: async (ctx, args, session): Promise<{ added: AddedMembership[] }> => {
@@ -37,7 +38,6 @@ export const addContacts = authedMutation({
 			contactIds: args.contactIds,
 			source: 'admin',
 			...(args.skipDoi === true ? { skipDoi: true } : {}),
-			...(args.siteUrl ? { siteUrl: args.siteUrl } : {}),
 		});
 
 		// `subscribeMany` returns one outcome per contact id, in argument order.
