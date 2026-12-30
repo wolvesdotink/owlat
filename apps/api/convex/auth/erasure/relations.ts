@@ -165,6 +165,12 @@ export const MEMBER_RELATIONS: readonly MemberRelation[] = [
 		'Links out of a personal mailbox go with their file. A link from a team inbox is the team’s; it lapses at its expiry and the team can revoke it.'
 	),
 	rel('mailAppPasswords', 'userId', 'delete', 'Credentials.'),
+	rel(
+		'apiKeys',
+		'createdByUserId',
+		'retain',
+		'The key belongs to the workspace and its integrations. Admin operations run with the live role of this id, which a removed member does not have.'
+	),
 	rel('mcpClients', 'userId', 'delete', 'Credentials.'),
 	rel('mcpClientActivity', 'userId', 'delete', 'What the member’s AI clients read.'),
 	rel(

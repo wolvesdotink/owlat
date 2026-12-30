@@ -166,6 +166,7 @@ export const create = authedMutation({
 			keyPrefix,
 			scopes: resolvedScopes,
 			hasPublishScopeChoice: true,
+			createdByUserId: session.userId,
 			...(boundPluginId !== undefined ? { pluginId: boundPluginId } : {}),
 			isActive: true,
 			...(expiresAt !== undefined ? { expiresAt } : {}),

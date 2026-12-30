@@ -59,6 +59,10 @@ export const authTables = {
 		// Without it, `templates:write` includes publishing (auth/apiScopes.ts
 		// storedKeyScopes), so older keys keep doing what they were made for.
 		hasPublishScopeChoice: v.optional(v.boolean()),
+		// The person the key acts as when it runs an admin operation
+		// (agentAccess/principal.ts): their live role applies, so the key can never
+		// do more than they can. A key without it cannot run one.
+		createdByUserId: v.optional(v.string()),
 		// Tier-2 binding: when set, this key belongs to a connected app / bundled
 		// plugin. Its effective scopes are gated by that plugin's manifest and the
 		// operator's capability grants, and it can be revoked in one shot by

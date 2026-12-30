@@ -4,12 +4,21 @@ import { ConvexHttpClient } from 'convex/browser';
 import type { H3Event } from 'h3';
 import { buildInternalTokenUrl } from './internalTokenUrl';
 
+/** Part of the session cookie's name with and without the `__Secure-` prefix. */
+const SESSION_COOKIE = 'better-auth.session_token=';
+
+function bearerToken(event: H3Event): string | null {
+	return /^Bearer (\S+)$/i.exec(getHeader(event, 'authorization') ?? '')?.[1] ?? null;
+}
+
 /**
  * Exchange the better-auth session cookie for a Convex JWT and return an
  * authenticated `ConvexHttpClient`. This proves AUTHENTICATION only — the admin
  * PROBE is each gate's own job, so `requirePlatformAdmin` and `requireOrgAdmin`
  * share this preamble and `mapGateError`, and differ only in the authorization
  * query they run.
+ *
+ * A request without a session may carry a Convex JWT as a bearer token instead.
  *
  * Throws 503 when Convex isn't configured, 401 when the request carries no
  * usable session.
@@ -27,6 +36,15 @@ export async function authedConvexClient(event: H3Event): Promise<ConvexHttpClie
 	}
 
 	const cookieHeader = getHeader(event, 'cookie');
+	const bearer = bearerToken(event);
+	// The backend calls for the holder of an API key with a token it signed itself
+	// (`apps/api/convex/agentAccess/webClient.ts`). Convex checks the signature on
+	// the gate's probe. A browser session always wins over the header.
+	if (bearer && !cookieHeader?.includes(SESSION_COOKIE)) {
+		const client = new ConvexHttpClient(convexUrl);
+		client.setAuth(bearer);
+		return client;
+	}
 	if (!cookieHeader) {
 		throw createError({ statusCode: 401, message: 'Not authenticated' });
 	}

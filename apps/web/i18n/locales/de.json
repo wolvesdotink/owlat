@@ -11649,6 +11649,14 @@
 							"accessLabel": "Zugriff",
 							"adjust": "Anpassen",
 							"areas": {
+								"aiSettings": {
+									"description": "Anbieter, Assistent und Budgets",
+									"label": "KI und Wissen"
+								},
+								"audienceSettings": {
+									"description": "Kontakte, Segmente, Formulare und Sperrliste",
+									"label": "Zielgruppen-Verwaltung"
+								},
 								"brandKit": {
 									"description": "Farben, Schriften und Fußzeile",
 									"label": "Markenkit"
@@ -11669,9 +11677,41 @@
 									"description": "Können Automationen auslösen",
 									"label": "Ereignisse"
 								},
+								"integrations": {
+									"description": "Webhooks, Kanäle, Apps und Plugins",
+									"label": "Integrationen"
+								},
+								"mailboxes": {
+									"description": "Adressen, Aliasse und wer Zugriff hat",
+									"label": "Postfächer"
+								},
+								"marketingSettings": {
+									"description": "Kann Automationen einschalten, die senden",
+									"label": "Automationen und Kampagnen"
+								},
 								"media": {
 									"description": "Bilder und Dateien",
 									"label": "Medien"
+								},
+								"reports": {
+									"description": "Ergebnisse, Zustellbarkeit und Aktivität",
+									"label": "Berichte und Audit-Log"
+								},
+								"secrets": {
+									"description": "API-Schlüssel und Passwörter deiner Anbieter",
+									"label": "Geheimnisse"
+								},
+								"sendingSettings": {
+									"description": "Domains, Anbieter, Limits und IPs",
+									"label": "Domains und Zustellung"
+								},
+								"system": {
+									"description": "Backups, Updates und Migrationen",
+									"label": "Wartung"
+								},
+								"teamInbox": {
+									"description": "Gespräche mit deinen Kunden",
+									"label": "Team-Posteingang"
 								},
 								"templates": {
 									"description": "E-Mails und gespeicherte Blöcke",
@@ -11684,11 +11724,16 @@
 								"transactional": {
 									"description": "Senden und Zustellung einsehen",
 									"label": "Transaktions-E-Mails"
+								},
+								"workspaceSettings": {
+									"description": "Funktionen, Branding und allgemeine Einstellungen",
+									"label": "Workspace-Einstellungen"
 								}
 							},
 							"creating": "Wird erstellt...",
 							"groups": {
 								"audience": "Zielgruppe",
+								"configuration": "Konfiguration",
 								"content": "E-Mails und Inhalte",
 								"sending": "Versand"
 							},
@@ -11708,6 +11753,10 @@
 									"description": "Lege genau fest, was der Schlüssel kann.",
 									"label": "Eigene Auswahl"
 								},
+								"manage": {
+									"description": "Ein KI-Agent, der in deinem Namen Einstellungen ändert, Geheimnisse setzt und deine Daten liest. Geheimnisse sieht er nie.",
+									"label": "Owlat verwalten"
+								},
 								"send": {
 									"description": "Bestellbestätigungen, Passwort-Resets und andere Transaktions-E-Mails.",
 									"label": "E-Mails aus deiner App senden"
@@ -11719,6 +11768,7 @@
 								"publish": "Veröffentlichen",
 								"read": "Lesen",
 								"send": "Senden",
+								"set": "Setzen",
 								"write": "Schreiben"
 							}
 						},
@@ -11754,6 +11804,22 @@
 							"title": "API-Schlüssel widerrufen"
 						},
 						"scopes": {
+							"aiSettingsRead": {
+								"description": "KI-Anbieter, Routing, Agenten-Einstellungen, Wissen und Ausgaben lesen.",
+								"label": "KI und Wissen — lesen"
+							},
+							"aiSettingsWrite": {
+								"description": "KI-Anbieter, Routing, Budgets und die Selbstständigkeit des Agenten ändern.",
+								"label": "KI und Wissen — schreiben"
+							},
+							"audienceSettingsRead": {
+								"description": "Kontakte, Eigenschaften, Segmente, Themen, Formulare und die Sperrliste lesen.",
+								"label": "Zielgruppen-Verwaltung — lesen"
+							},
+							"audienceSettingsWrite": {
+								"description": "Kontakte, Eigenschaften, Segmente, Themen, Formulare und die Sperrliste ändern.",
+								"label": "Zielgruppen-Verwaltung — schreiben"
+							},
 							"brandKitRead": {
 								"description": "Das Markenkit lesen: Farben, Schriften, Button-Stil, Fußzeile und Logos.",
 								"label": "Markenkit — lesen"
@@ -11786,6 +11852,30 @@
 								"description": "Ereignisse einspielen, die Automationen auslösen können.",
 								"label": "Ereignisse — schreiben"
 							},
+							"integrationsRead": {
+								"description": "Webhooks, Kanäle, verbundene Apps, Importe und Plugins lesen.",
+								"label": "Integrationen — lesen"
+							},
+							"integrationsWrite": {
+								"description": "Webhooks, Kanäle, verbundene Apps, Importe und Plugins ändern.",
+								"label": "Integrationen — schreiben"
+							},
+							"mailboxesRead": {
+								"description": "Postfächer, Aliasse, ihre Mitglieder und verbundene Konten lesen. Nicht die Mails darin.",
+								"label": "Postfächer — lesen"
+							},
+							"mailboxesWrite": {
+								"description": "Postfächer, Aliasse, ihre Mitglieder und verbundene Konten anlegen und ändern.",
+								"label": "Postfächer — schreiben"
+							},
+							"marketingSettingsRead": {
+								"description": "Automationen, Kampagnen und ihre Tests lesen.",
+								"label": "Automationen und Kampagnen — lesen"
+							},
+							"marketingSettingsWrite": {
+								"description": "Automationen bauen und einschalten, womit sie an Kontakte senden. Kampagnentests einrichten. Kampagnen planen oder senden geht nicht.",
+								"label": "Automationen und Kampagnen — schreiben"
+							},
 							"mediaRead": {
 								"description": "Die Bilder und Dateien der Medienbibliothek auflisten.",
 								"label": "Medien — lesen"
@@ -11794,9 +11884,41 @@
 								"description": "Bilder in die Medienbibliothek hochladen und Dateien löschen, die keine E-Mail verwendet.",
 								"label": "Medien — schreiben"
 							},
+							"reportsRead": {
+								"description": "Auswertungen, Zustellbarkeitsberichte, Sendungen und das Audit-Log lesen.",
+								"label": "Berichte und Audit-Log — lesen"
+							},
+							"secretsWrite": {
+								"description": "Anbieter-Schlüssel, Passwörter und andere Geheimnisse setzen, zusammen mit Schreibzugriff auf ihren Bereich. Kein Schlüssel kann ein Geheimnis lesen.",
+								"label": "Geheimnisse — setzen"
+							},
+							"sendingSettingsRead": {
+								"description": "Domains, DNS-Einträge, Anbieter, Versandlimits und IP-Pools lesen.",
+								"label": "Domains und Zustellung — lesen"
+							},
+							"sendingSettingsWrite": {
+								"description": "Domains hinzufügen und Anbieter, Versandlimits und IP-Pools ändern.",
+								"label": "Domains und Zustellung — schreiben"
+							},
 							"statusRead": {
 								"description": "Sehen, ob diese Instanz senden kann, warum nicht und welche DNS-Einträge jede Absenderdomain noch braucht.",
 								"label": "Status — lesen"
+							},
+							"systemRead": {
+								"description": "Den Stand von Backups, Updates, Workern und Migrationen lesen.",
+								"label": "Wartung — lesen"
+							},
+							"systemWrite": {
+								"description": "Datenmigrationen ausführen, Backups vermerken und die Version der Desktop-App wählen. Ein Update starten geht nicht.",
+								"label": "Wartung — schreiben"
+							},
+							"teamInboxRead": {
+								"description": "Gespräche im Team-Posteingang und Antwortzeit-Ziele lesen.",
+								"label": "Team-Posteingang — lesen"
+							},
+							"teamInboxWrite": {
+								"description": "Gespräche im Team-Posteingang ordnen, Notizen ergänzen und Antwortzeit-Ziele setzen. Antworten senden geht nicht.",
+								"label": "Team-Posteingang — schreiben"
 							},
 							"templatesPublish": {
 								"description": "E-Mails veröffentlichen und zurückziehen und solche ändern oder löschen, die live sind. Ohne diese Berechtigung arbeitet ein Schlüssel nur an Entwürfen.",
@@ -11821,6 +11943,14 @@
 							"transactionalSend": {
 								"description": "Transaktions-E-Mails senden und die Sendungen mit Empfängern und Zustellstatus auflisten.",
 								"label": "Transaktional — senden"
+							},
+							"workspaceSettingsRead": {
+								"description": "Einstellungen, Funktionen, Branding und Mitglieder des Workspace lesen.",
+								"label": "Workspace-Einstellungen — lesen"
+							},
+							"workspaceSettingsWrite": {
+								"description": "Einstellungen, Funktionen und Branding des Workspace ändern. Rollen und Einladungen bleiben bei einem Menschen.",
+								"label": "Workspace-Einstellungen — schreiben"
 							}
 						},
 						"secureNotice": {
@@ -20170,6 +20300,7 @@
 				"failed": "Fehlgeschlagen",
 				"imported": "Importiert",
 				"invited": "Eingeladen",
+				"operationRun": "Änderung per API-Schlüssel",
 				"paused": "Pausiert",
 				"published": "Veröffentlicht",
 				"rebuildCancelled": "Neuaufbau abgebrochen",

@@ -23,7 +23,7 @@
 
 import { parsePluginId, type PluginId, type PluginManifest } from '@owlat/plugin-kit';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { isApiScope, storedKeyScopes, type ApiScope } from '../auth/apiScopes';
+import { isAdminScope, isApiScope, storedKeyScopes, type ApiScope } from '../auth/apiScopes';
 import { getBundledPluginManifest, loadPluginRuntimeFacts } from './authorization';
 
 /**
@@ -35,6 +35,11 @@ export interface PluginBoundKeyContext {
 	readonly manifest: PluginManifest | null;
 	readonly flagEnabled: boolean;
 	readonly grantedCapabilities: Readonly<Record<string, boolean>> | undefined;
+}
+
+/** A scope a plugin-bound key can hold at all. The settings are for a person's own keys. */
+function isPluginGrantableScope(value: string): value is ApiScope {
+	return isApiScope(value) && !isAdminScope(value);
 }
 
 /**
@@ -54,7 +59,7 @@ export function resolvePluginBoundScopes(
 	const effective: ApiScope[] = [];
 	for (const scope of storedScopes) {
 		if (seen.has(scope)) continue;
-		if (isApiScope(scope) && declared.has(scope) && grants?.[scope] === true) {
+		if (isPluginGrantableScope(scope) && declared.has(scope) && grants?.[scope] === true) {
 			seen.add(scope);
 			effective.push(scope);
 		}
@@ -75,7 +80,7 @@ export function allowedPluginBoundScopes(context: PluginBoundKeyContext): ApiSco
 	const allowed: ApiScope[] = [];
 	for (const capability of context.manifest.capabilities) {
 		if (seen.has(capability)) continue;
-		if (isApiScope(capability) && grants?.[capability] === true) {
+		if (isPluginGrantableScope(capability) && grants?.[capability] === true) {
 			seen.add(capability);
 			allowed.push(capability);
 		}
