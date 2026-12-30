@@ -56,7 +56,7 @@ FROM node:26-alpine
 # this image with a newer `convex@latest` has bitten us before — CLI schema-diff
 # behaviour changes between minors. Bump this deliberately via a PR after
 # testing, don't let `latest` float.
-ARG CONVEX_CLI_VERSION=1.50.0
+ARG CONVEX_CLI_VERSION=1.52.0
 RUN npm install -g convex@${CONVEX_CLI_VERSION}
 
 WORKDIR /app

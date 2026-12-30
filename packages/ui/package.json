@@ -14,7 +14,7 @@
 		"test:coverage": "vitest run --coverage"
 	},
 	"dependencies": {
-		"@coolicons/vue": "^5.6.0",
+		"@coolicons/vue": "^5.7.0",
 		"reka-ui": "2.11.0"
 	},
 	"devDependencies": {

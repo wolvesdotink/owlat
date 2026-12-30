@@ -50,6 +50,10 @@ updates:
         versions: ['>3.9.39']
       - dependency-name: '@types/mailparser'
         versions: ['>3.9.0']
+      # htmlparser2 12 needs entities 8. With 9 at the root, the browser loads the
+      # entity tables twice.
+      - dependency-name: entities
+        update-types: [version-update:semver-major]
       # A major is a migration of its own: vue-tsc has to support it first.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
