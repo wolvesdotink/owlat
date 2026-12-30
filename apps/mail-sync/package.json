@@ -18,14 +18,14 @@
 		"test:coverage": "vitest run --coverage --passWithNoTests"
 	},
 	"dependencies": {
-		"@hono/node-server": "^2.1.13",
+		"@hono/node-server": "^2.2.0",
 		"@owlat/mail-message": "workspace:*",
 		"@owlat/shared": "workspace:*",
 		"@owlat/smtp-client": "workspace:*",
 		"@owlat/worker-protocol": "workspace:*",
 		"convex": "catalog:convex",
-		"hono": "^5.0.4",
-		"imapflow": "^2.15.1",
+		"hono": "^5.0.6",
+		"imapflow": "^2.15.2",
 		"pino": "^10.4.0"
 	},
 	"devDependencies": {
