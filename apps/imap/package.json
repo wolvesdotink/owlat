@@ -27,7 +27,7 @@
 	"devDependencies": {
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "catalog:",
-		"imapflow": "^2.15.1",
+		"imapflow": "^2.15.2",
 		"ioredis-mock": "^9.0.0",
 		"tsx": "^4.23.16",
 		"typescript": "catalog:",

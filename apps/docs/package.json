@@ -20,12 +20,12 @@
 		"block-reference": "bun scripts/blockReference.ts"
 	},
 	"dependencies": {
-		"@takumi-rs/core": "^2.23.2",
+		"@takumi-rs/core": "^2.24.2",
 		"nuxt": "catalog:vue",
 		"vue": "catalog:vue"
 	},
 	"devDependencies": {
-		"@nuxt/content": "^3.17.0",
+		"@nuxt/content": "^3.17.1",
 		"@nuxt/fonts": "catalog:vue",
 		"@nuxtjs/color-mode": "catalog:vue",
 		"@nuxtjs/i18n": "^10.8.0",
