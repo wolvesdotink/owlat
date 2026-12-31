@@ -164,7 +164,6 @@ export const INTENTIONALLY_IDENTICAL_KEYS: readonly string[] = [
 	'components.postbox.postboxVoiceProfileCard.emoji',
 	'components.postbox.postboxVoiceProfileCard.outOfFive',
 	'components.postbox.teamInboxMembersPanel.memberOption',
-	'components.preferences.mcpClientActivity.tools.labelThread',
 	'components.preferences.mcpPendingActionCard.bcc',
 	'components.preferences.mcpPendingActionCard.cc',
 	'components.preferences.mcpPendingActionCard.label',

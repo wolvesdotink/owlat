@@ -51,8 +51,16 @@ import {
 	type CreateDraftResult,
 } from './draftRequestNonces';
 
+/** The subject of a reply to `subject`. */
+export function replySubject(subject: string): string {
+	return /^re\s*:\s*/i.test(subject) ? subject : `Re: ${subject}`;
+}
+
 /** Queue bounded, cache-aware discovery whenever a draft's recipients change. */
-async function scheduleRecipientDiscovery(ctx: MutationCtx, addresses: string[]): Promise<void> {
+export async function scheduleRecipientDiscovery(
+	ctx: MutationCtx,
+	addresses: string[]
+): Promise<void> {
 	if (!(await isFeatureEnabled(ctx, 'sealedMail'))) return;
 	const normalized = addresses.map(normalizeEmail).filter((a, i, all) => a && all.indexOf(a) === i);
 	const stale = await loadDiscoveryAddresses(ctx, normalized);
@@ -139,9 +147,7 @@ export const create = postboxMutation({
 				inReplyFrom = original.fromAddress;
 				inReplySubject = original.subject;
 				toAddresses = [original.replyToAddress ?? original.fromAddress];
-				subject = original.subject.match(/^re\s*:\s*/i)
-					? original.subject
-					: `Re: ${original.subject}`;
+				subject = replySubject(original.subject);
 			}
 		}
 

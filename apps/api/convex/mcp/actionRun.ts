@@ -1,136 +1,203 @@
 /**
- * Run one approved MCP action through the Postbox mutation the web app uses
- * for the same thing. Called only by `approve` in `mcp/actions.ts`, inside the
- * owner's session: each mutation below applies its own mailbox gate to that
- * session, so a team inbox member can do here exactly what they can do in the
- * reader, and no more.
+ * Run one MCP write: at once when the owner allowed the client to act without
+ * asking (`runNow`), or once they approved it (`run`). Called only by
+ * `mcp/actions.ts`, which has checked the client's reach.
  *
- * One transaction: a step that throws undoes the steps before it, so an
- * approved draft is never left half written.
+ * Each is one transaction: a step that throws undoes the steps before it, so a
+ * draft is never left half written.
+ *
+ * Sending is the one write that keeps going through the public mutation, in the
+ * session of the owner who approves it: `drafts.send` applies its own mailbox
+ * gate, the sending limit and the attribution to that person.
  */
 
 import { v } from 'convex/values';
-import { api } from '../_generated/api';
+import { api, internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
-import type { QueryCtx } from '../_generated/server';
+import type { MutationCtx } from '../_generated/server';
 import { internalMutation } from '../lib/writeFence';
-import { replyBodyToHtml } from '@owlat/shared/html';
-import { throwInvalidState, throwNotFound } from '../_utils/errors';
-import { isMessageSnoozed } from '../lib/mailSnooze';
-import { approvedSendOf, sendInputs } from './actionReview';
+import { getOrThrow, throwInvalidState, throwNotFound } from '../_utils/errors';
+import {
+	mcpActionValidator,
+	type McpCurrentAction,
+	type McpThreadAction,
+} from '../lib/validators/mcp';
+import { newestThreadMessageCreation } from '../mail/flagWrites';
+import { insertFolder } from '../mail/folders';
+import { insertLabel } from '../mail/labelsTree';
+import { approvedSendOf, canReach, sendInputs } from './actionReview';
+import { createDraft, discardDraft, openDraft, updateDraft } from './draftWrites';
+import { applyThreadChange } from './threadChanges';
+import { currentAction, isThreadAction } from './currentAction';
 
-/** Messages one conversation action reaches; a longer conversation gets its newest. */
-const THREAD_MESSAGES_MAX = 200;
-/** Folders a conversation move leaves alone: what was sent and what is still a draft. */
-const STAYS_PUT = new Set(['sent', 'drafts']);
+/** What a write came to, for the answer to the client and the pending row. */
+export type WriteResult = {
+	draftId?: Id<'mailDrafts'>;
+	folderId?: Id<'mailFolders'>;
+	labelId?: Id<'mailLabels'>;
+	operationId?: Id<'mcpOperations'>;
+	changedThreads?: number;
+	remainingThreadIds?: Id<'mailThreads'>[];
+};
 
-export const run = internalMutation({
-	args: { actionId: v.id('mcpPendingActions') },
-	handler: async (ctx, args): Promise<{ draftId?: Id<'mailDrafts'> }> => {
-		const row = await ctx.db.get(args.actionId);
-		if (!row) throwNotFound('Action');
-		const { action } = row;
-		switch (action.tool) {
-			case 'create_draft': {
-				const created = await ctx.runMutation(api.mail.drafts.create, {
-					mailboxId: row.mailboxId,
-					...(action.inReplyToMessageId ? { inReplyToMessageId: action.inReplyToMessageId } : {}),
-				});
-				await ctx.runMutation(api.mail.drafts.update, {
-					draftId: created.draftId,
-					toAddresses: action.to,
-					ccAddresses: action.cc,
-					// A reply without a subject of its own keeps the "Re:" one.
-					...(action.subject ? { subject: action.subject } : {}),
-					bodyText: action.body,
-					bodyHtml: replyBodyToHtml(action.body),
-				});
-				return { draftId: created.draftId };
-			}
-			case 'send_draft': {
-				const draft = await ctx.db.get(action.draftId);
-				if (!draft || draft.mailboxId !== row.mailboxId) throwNotFound('Draft');
-				if (draft.state !== 'draft') throwInvalidState('That draft is already being sent');
-				// Derived in the transaction whose digest check passed, so these are
-				// the values the owner approved. Dispatch reads them again later.
-				const inputs = await sendInputs(ctx, draft);
-				await ctx.runMutation(api.mail.drafts.send, { draftId: draft._id });
-				await ctx.db.patch(draft._id, { approvedSend: approvedSendOf(inputs) });
-				return {};
-			}
-			case 'archive_thread': {
-				await assertThreadInMailbox(ctx, action.threadId, row.mailboxId);
-				// The inbox copies a person sees, as the reader's Archive takes them.
-				const now = Date.now();
-				const messageIds = await threadMessageIds(
-					ctx,
-					action.threadId,
-					row.mailboxId,
-					(message, role) => role === 'inbox' && !isMessageSnoozed(message, now)
-				);
-				if (messageIds.length > 0) {
-					await ctx.runMutation(api.mail.messageActions.archive, { messageIds });
-				}
-				return {};
-			}
-			case 'move_thread': {
-				await assertThreadInMailbox(ctx, action.threadId, row.mailboxId);
-				const messageIds = await threadMessageIds(
-					ctx,
-					action.threadId,
-					row.mailboxId,
-					(message, role) => message.folderId !== action.folderId && !(role && STAYS_PUT.has(role))
-				);
-				if (messageIds.length > 0) {
-					await ctx.runMutation(api.mail.messageActions.move, {
-						messageIds,
-						targetFolderId: action.folderId,
-					});
-				}
-				return {};
-			}
-			case 'label_thread': {
-				await assertThreadInMailbox(ctx, action.threadId, row.mailboxId);
-				await ctx.runMutation(api.mail.labels.toggleOnThread, {
-					threadId: action.threadId,
-					labelId: action.labelId,
-					add: action.add,
-				});
-				return {};
-			}
-		}
+type WriteArgs<A> = {
+	client: Doc<'mcpClients'>;
+	mailboxId: Id<'mailboxes'>;
+	action: A;
+	ceiling?: number;
+};
+
+async function writeThreads(
+	ctx: MutationCtx,
+	args: WriteArgs<McpThreadAction>
+): Promise<WriteResult> {
+	const { client, mailboxId, action } = args;
+	const result = await applyThreadChange(ctx, {
+		mailboxId,
+		userId: client.userId,
+		action,
+		...(args.ceiling !== undefined ? { ceiling: args.ceiling } : {}),
+	});
+	const operationId =
+		result.changes.length > 0
+			? await ctx.db.insert('mcpOperations', {
+					clientId: client._id,
+					userId: client.userId,
+					mailboxId,
+					tool: action.tool,
+					threadCount: result.changedThreadIds.length,
+					changes: result.changes,
+				})
+			: undefined;
+	return {
+		...(operationId ? { operationId } : {}),
+		changedThreads: result.changedThreadIds.length,
+		remainingThreadIds: result.remainingThreadIds,
+	};
+}
+
+/** Every write but a send, under the client's own checked reach. */
+async function write(ctx: MutationCtx, args: WriteArgs<McpCurrentAction>): Promise<WriteResult> {
+	const { client, mailboxId, action } = args;
+	if (isThreadAction(action)) return writeThreads(ctx, { ...args, action });
+	switch (action.tool) {
+		case 'create_draft':
+			return { draftId: await createDraft(ctx, { mailboxId, clientId: client._id, action }) };
+		case 'update_draft':
+			return { draftId: await updateDraft(ctx, mailboxId, action) };
+		case 'discard_draft':
+			await discardDraft(ctx, mailboxId, action);
+			return {};
+		case 'create_folder':
+			return { folderId: await insertFolder(ctx, { mailboxId, name: action.name }) };
+		case 'create_label':
+			return { labelId: await insertLabel(ctx, { mailboxId, name: action.name }) };
+		default:
+			throwInvalidState('Sending needs an approval.');
+	}
+}
+
+/** Run a write its owner allows without asking. The caller checked that and spent the limit. */
+export const runNow = internalMutation({
+	args: {
+		clientId: v.id('mcpClients'),
+		mailboxId: v.id('mailboxes'),
+		action: mcpActionValidator,
+	},
+	handler: async (ctx, args): Promise<WriteResult> => {
+		const client = await getOrThrow(ctx, args.clientId, 'Client');
+		return write(ctx, {
+			client,
+			mailboxId: args.mailboxId,
+			action: currentAction(args.action),
+		});
 	},
 });
 
-/** The newest messages of a thread in one mailbox that `keep` accepts, by their folder's role. */
-async function threadMessageIds(
-	ctx: QueryCtx,
-	threadId: Id<'mailThreads'>,
-	mailboxId: Id<'mailboxes'>,
-	keep: (message: Doc<'mailMessages'>, role: string | undefined) => boolean
-): Promise<Id<'mailMessages'>[]> {
-	const messages = await ctx.db
-		.query('mailMessages')
-		.withIndex('by_thread_and_received', (q) => q.eq('threadId', threadId))
-		.order('desc')
-		.take(THREAD_MESSAGES_MAX);
-	const roles = new Map<Id<'mailFolders'>, string | undefined>();
-	const kept: Id<'mailMessages'>[] = [];
-	for (const message of messages) {
-		if (message.mailboxId !== mailboxId) continue;
-		if (!roles.has(message.folderId)) {
-			roles.set(message.folderId, (await ctx.db.get(message.folderId))?.role);
+/** Run an approved action, inside the owner's session. */
+export const run = internalMutation({
+	args: { actionId: v.id('mcpPendingActions') },
+	handler: async (ctx, args): Promise<WriteResult> => {
+		const row = await ctx.db.get(args.actionId);
+		if (!row) throwNotFound('Action');
+		const action = currentAction(row.action);
+		if (action.tool === 'send_draft') {
+			await send(ctx, row.mailboxId, action);
+			return {};
 		}
-		if (keep(message, roles.get(message.folderId))) kept.push(message._id);
+		const client = await getOrThrow(ctx, row.clientId, 'Client');
+		const result = await write(ctx, { client, mailboxId: row.mailboxId, action });
+		await scheduleRest(ctx, row._id, result);
+		return result;
+	},
+});
+
+/**
+ * An approval covers the whole conversation: what one transaction cannot reach
+ * runs in the next. Each pass changes at least one message, or it stops.
+ */
+async function scheduleRest(
+	ctx: MutationCtx,
+	actionId: Id<'mcpPendingActions'>,
+	result: WriteResult,
+	ceiling?: number
+): Promise<void> {
+	const threadIds = result.remainingThreadIds ?? [];
+	if (threadIds.length === 0) return;
+	let newest = 0;
+	if (ceiling === undefined) {
+		for (const threadId of threadIds) {
+			newest = Math.max(newest, await newestThreadMessageCreation(ctx, threadId));
+		}
 	}
-	return kept;
+	await ctx.scheduler.runAfter(0, internal.mcp.actionRun.continueApproved, {
+		actionId,
+		threadIds,
+		ceiling: ceiling ?? newest,
+	});
 }
 
-async function assertThreadInMailbox(
-	ctx: QueryCtx,
-	threadId: Id<'mailThreads'>,
-	mailboxId: Id<'mailboxes'>
+/** The rest of an approved action on long conversations; scheduled only by `run`. */
+export const continueApproved = internalMutation({
+	args: {
+		actionId: v.id('mcpPendingActions'),
+		threadIds: v.array(v.id('mailThreads')),
+		ceiling: v.number(),
+	},
+	handler: async (ctx, args): Promise<void> => {
+		const row = await ctx.db.get(args.actionId);
+		if (!row || row.status !== 'approved' || !(await canReach(ctx, row))) return;
+		const action = currentAction(row.action);
+		const client = await ctx.db.get(row.clientId);
+		if (!client || !isThreadAction(action)) return;
+		const result = await writeThreads(ctx, {
+			client,
+			mailboxId: row.mailboxId,
+			action: { ...action, threadIds: args.threadIds },
+			ceiling: args.ceiling,
+		});
+		await scheduleRest(ctx, row._id, result, args.ceiling);
+	},
+});
+
+async function send(
+	ctx: MutationCtx,
+	mailboxId: Id<'mailboxes'>,
+	action: Extract<McpCurrentAction, { tool: 'send_draft' }>
 ): Promise<void> {
-	const thread = await ctx.db.get(threadId);
-	if (!thread || thread.mailboxId !== mailboxId) throwNotFound('Conversation');
+	const draft = await openDraft(ctx, mailboxId, action.draftId);
+	if (action.sendAt !== undefined && action.sendAt <= Date.now()) {
+		throwInvalidState('The time to send it at has passed.');
+	}
+	// Derived in the transaction whose digest check passed, so these are the
+	// values the owner approved. Dispatch reads them again later.
+	const inputs = await sendInputs(ctx, draft);
+	await ctx.runMutation(api.mail.drafts.send, {
+		draftId: draft._id,
+		...(action.sendAt !== undefined ? { scheduledSendAt: action.sendAt } : {}),
+		// The card said that it goes out unencrypted and why, so the approval is the
+		// consent. A changed recipient key is still refused.
+		...(inputs.sealing.isSealed ? {} : { allowUnsealed: true }),
+	});
+	await ctx.db.patch(draft._id, { approvedSend: approvedSendOf(inputs) });
 }

@@ -155,6 +155,57 @@ async function wakeMessage(
 }
 
 /**
+ * Hide messages until `until`: rows, label counters, folders' unread counts and
+ * their threads. Ctx-only: the caller has checked that it may change them.
+ */
+export async function snoozeMessages(
+	ctx: MutationCtx,
+	messages: Doc<'mailMessages'>[],
+	until: number,
+	now: number
+): Promise<void> {
+	const unseen = new Map<Id<'mailFolders'>, number>();
+	for (const m of messages) {
+		await ctx.db.patch(m._id, {
+			snoozedUntil: until,
+			snoozedFromFolderId: m.snoozedFromFolderId ?? m.folderId,
+			updatedAt: now,
+		});
+		await recordMessageCounters(ctx, m, { ...m, snoozedUntil: until });
+		if (!m.flagSeen && !isMessageSnoozed(m, now)) {
+			unseen.set(m.folderId, (unseen.get(m.folderId) ?? 0) - 1);
+		}
+	}
+	await settleSnooze(ctx, messages, unseen);
+}
+
+/** The inverse of {@link snoozeMessages}, for rows that are snoozed. */
+export async function wakeMessages(
+	ctx: MutationCtx,
+	messages: Doc<'mailMessages'>[],
+	now: number
+): Promise<void> {
+	const unseen = new Map<Id<'mailFolders'>, number>();
+	for (const m of messages) {
+		await wakeMessage(ctx, m, now);
+		if (!m.flagSeen) unseen.set(m.folderId, (unseen.get(m.folderId) ?? 0) + 1);
+	}
+	await settleSnooze(ctx, messages, unseen);
+}
+
+/** One write per folder and thread for a batch of snoozes or wake-ups. */
+async function settleSnooze(
+	ctx: MutationCtx,
+	messages: Doc<'mailMessages'>[],
+	unseen: Map<Id<'mailFolders'>, number>
+): Promise<void> {
+	for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
+	for (const threadId of new Set(messages.map((m) => m.threadId))) {
+		await syncThreadLatestSnooze(ctx, threadId);
+	}
+}
+
+/**
  * Snooze a whole CONVERSATION (idea 18) — the scope the `h` shortcut and the
  * snooze dialog now default to.
  *
@@ -185,30 +236,15 @@ export const snoozeThread = postboxMutation({
 			.query('mailMessages')
 			.withIndex('by_thread', (q) => q.eq('threadId', args.threadId))
 			.collect(); // bounded: one thread's messages
-		// A conversation sits in a handful of folders: read each once, and settle
-		// its unread count once.
 		const folders = await batchGet(
 			ctx,
 			messages.map((m) => m.folderId)
 		);
-		const unseen = new Map<Id<'mailFolders'>, number>();
-		let snoozed = 0;
-		for (const m of messages) {
-			const alreadySnoozed = isMessageSnoozed(m, now);
-			if (!alreadySnoozed && folders.get(m.folderId)?.role !== 'inbox') continue;
-			await ctx.db.patch(m._id, {
-				snoozedUntil: args.until,
-				snoozedFromFolderId: m.snoozedFromFolderId ?? m.folderId,
-				updatedAt: now,
-			});
-			await recordMessageCounters(ctx, m, { ...m, snoozedUntil: args.until });
-			if (!m.flagSeen && !alreadySnoozed) {
-				unseen.set(m.folderId, (unseen.get(m.folderId) ?? 0) - 1);
-			}
-			snoozed += 1;
-		}
-		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
-		await syncThreadLatestSnooze(ctx, args.threadId);
+		const deferred = messages.filter(
+			(m) => isMessageSnoozed(m, now) || folders.get(m.folderId)?.role === 'inbox'
+		);
+		await snoozeMessages(ctx, deferred, args.until, now);
+		const snoozed = deferred.length;
 		// Deferring the conversation supersedes any "you came back from snooze"
 		// marker still on it from a previous round trip.
 		if (thread.snoozeReturnedAt !== undefined) {
@@ -273,34 +309,23 @@ export const snoozeMany = postboxMutation({
 		// agree, or a long transaction could reject its own tail.
 		if (args.until <= now) throwInvalidInput('Snooze time must be in the future');
 
-		let snoozed = 0;
-		const threads = new Set<Id<'mailThreads'>>();
-		const unseen = new Map<Id<'mailFolders'>, number>();
+		const messages: Doc<'mailMessages'>[] = [];
 		const access = createMailboxAccessGate(ctx, session);
 		let userId: string | undefined;
-		for (const messageId of args.messageIds) {
+		for (const messageId of new Set(args.messageIds)) {
 			const message = await ctx.db.get(messageId);
 			if (!message) continue;
 			const owned = await access(message.mailboxId);
 			if (!owned.ok) continue;
-			const alreadySnoozed = isMessageSnoozed(message, now);
-			await ctx.db.patch(messageId, {
-				snoozedUntil: args.until,
-				snoozedFromFolderId: message.snoozedFromFolderId ?? message.folderId,
-				updatedAt: now,
-			});
-			await recordMessageCounters(ctx, message, { ...message, snoozedUntil: args.until });
-			if (!message.flagSeen && !alreadySnoozed) {
-				unseen.set(message.folderId, (unseen.get(message.folderId) ?? 0) - 1);
-			}
-			threads.add(message.threadId);
+			messages.push(message);
 			userId = owned.userId;
-			snoozed += 1;
 		}
-		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
-		for (const threadId of threads) await syncThreadLatestSnooze(ctx, threadId);
-		if (userId) await recordMailSnoozed(ctx, threads, { userId, until: args.until });
-		return { snoozed };
+		await snoozeMessages(ctx, messages, args.until, now);
+		if (userId) {
+			const threadIds = messages.map((message) => message.threadId);
+			await recordMailSnoozed(ctx, threadIds, { userId, until: args.until });
+		}
+		return { snoozed: messages.length };
 	},
 });
 
@@ -318,24 +343,15 @@ export const unsnoozeMany = postboxMutation({
 			throwInvalidInput(`At most ${SNOOZE_BATCH_CAP} messages per batch`);
 		}
 		const now = Date.now();
-		let woken = 0;
-		const threads = new Set<Id<'mailThreads'>>();
-		const unseen = new Map<Id<'mailFolders'>, number>();
+		const messages: Doc<'mailMessages'>[] = [];
 		const access = createMailboxAccessGate(ctx, session);
-		for (const messageId of args.messageIds) {
+		for (const messageId of new Set(args.messageIds)) {
 			const message = await ctx.db.get(messageId);
 			if (!message || !(await access(message.mailboxId)).ok) continue;
-			if (message.snoozedUntil == null) continue;
-			await wakeMessage(ctx, message, now);
-			if (!message.flagSeen) {
-				unseen.set(message.folderId, (unseen.get(message.folderId) ?? 0) + 1);
-			}
-			threads.add(message.threadId);
-			woken += 1;
+			if (message.snoozedUntil != null) messages.push(message);
 		}
-		for (const [folderId, delta] of unseen) await adjustFolderUnseen(ctx, folderId, delta);
-		for (const threadId of threads) await syncThreadLatestSnooze(ctx, threadId);
-		return { woken };
+		await wakeMessages(ctx, messages, now);
+		return { woken: messages.length };
 	},
 });
 

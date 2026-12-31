@@ -119,6 +119,7 @@ export const ORGANIZATION_DELETION_STEPS = {
 	mailUserSettings: makeSweepStep('mailUserSettings'),
 	mailAppPasswords: makeSweepStep('mailAppPasswords'),
 	mcpPendingActions: makeSweepStep('mcpPendingActions'),
+	mcpOperations: makeSweepStep('mcpOperations'),
 	mcpClientActivity: makeSweepStep('mcpClientActivity'),
 	mcpClients: makeSweepStep('mcpClients'),
 	mailboxMembers: makeSweepStep('mailboxMembers'),

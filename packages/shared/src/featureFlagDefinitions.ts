@@ -309,7 +309,13 @@ const FEATURE_FLAG_DETAILS: { readonly [Key in CoreFeatureFlagKey]: CoreFeatureF
 		category: 'integrations',
 		label: 'AI clients (MCP)',
 		description:
-			'Let members connect an AI client such as Claude Desktop, Claude Code or Cursor to their mail over MCP, with a token each member creates and can revoke. Any write it asks for waits for the member’s approval.',
+			'Let members connect an AI client such as Claude Desktop, Claude Code or Cursor to their mail over MCP, with a token each member creates and can revoke. Any write it asks for waits for the member’s approval, unless the setting below is on too.',
+	},
+	'mail.mcpUnattended': {
+		category: 'integrations',
+		label: 'AI clients may act without asking',
+		description:
+			'Let members choose, per connected AI client, that it may organize mail, move it to Trash and write drafts without asking each time. Sending always waits for the member. Members can undo what a client changed for 30 days.',
 	},
 
 	'scan.files': {

@@ -56,6 +56,19 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 		capacity: 40,
 	},
 
+	// What one AI client may change in mail without asking (mcp/limits.ts), counted
+	// in conversations (or drafts) and keyed per client. The external pair is lower
+	// because every change there is replayed at the mail provider. A capacity is
+	// never below the largest batch, or that batch could never run.
+	mcpOrganize: { kind: 'token bucket', rate: 100, period: 10 * MINUTE, capacity: 100 },
+	mcpOrganizeDaily: { kind: 'token bucket', rate: 2000, period: 24 * HOUR, capacity: 2000 },
+	mcpOrganizeExternal: { kind: 'token bucket', rate: 50, period: 10 * MINUTE, capacity: 50 },
+	mcpOrganizeExternalDaily: { kind: 'token bucket', rate: 500, period: 24 * HOUR, capacity: 500 },
+	mcpTrash: { kind: 'token bucket', rate: 25, period: 10 * MINUTE, capacity: 25 },
+	mcpTrashDaily: { kind: 'token bucket', rate: 100, period: 24 * HOUR, capacity: 100 },
+	mcpDraft: { kind: 'token bucket', rate: 30, period: 10 * MINUTE, capacity: 30 },
+	mcpDraftDaily: { kind: 'token bucket', rate: 200, period: 24 * HOUR, capacity: 200 },
+
 	// Form submissions: strict spam prevention (5 per minute per IP)
 	formSubmission: {
 		kind: 'fixed window',

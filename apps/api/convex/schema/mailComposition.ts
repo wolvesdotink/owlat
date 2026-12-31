@@ -176,6 +176,9 @@ export const mailCompositionTables = {
 		// drain retry after a lost response reuses the draft it already
 		// created instead of forking a duplicate send.
 		clientNonce: v.optional(v.string()),
+		// The AI client that wrote this draft (`mcp/draftWrites.ts`). A client may
+		// change and send only the drafts that carry its id.
+		createdByMcpClientId: v.optional(v.id('mcpClients')),
 
 		// Scheduled send / undo-send window
 		scheduledSendAt: v.optional(v.number()),

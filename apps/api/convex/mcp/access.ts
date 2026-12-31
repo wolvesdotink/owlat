@@ -18,15 +18,36 @@
  * Not a Convex function; the helpers `mcp/reads.ts` builds on.
  */
 
+import type { MailAgentWriteScope } from '@owlat/shared/mailAgentScopes';
 import { components } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { isFeatureEnabled } from '../lib/featureFlags';
-import { loadAccessibleMailboxes } from '../mail/permissions';
+import { isPersonalMailbox, loadAccessibleMailboxes } from '../mail/permissions';
+import { scopesOf, writeModeOf, type McpScopes, type WriteMode } from './permissions';
 
-export type McpAccess =
-	| { ok: true; client: Doc<'mcpClients'>; mailboxes: Array<Doc<'mailboxes'>> }
-	| { ok: false; reason: 'client_missing' | 'revoked' | 'feature_off' | 'not_member' };
+type GoneReason = 'client_missing' | 'revoked' | 'feature_off' | 'not_member';
+
+/** What a client reaches: its live mailboxes and scopes. */
+export type McpReach = {
+	ok: true;
+	client: Doc<'mcpClients'>;
+	mailboxes: Array<Doc<'mailboxes'>>;
+	scopes: McpScopes;
+};
+
+export type McpAccess = McpReach | { ok: false; reason: GoneReason | 'paused' | 'expired' };
+
+/** What to tell a client that may not act right now. */
+export function accessRefusal(reason: Extract<McpAccess, { ok: false }>['reason']): string {
+	if (reason === 'paused') {
+		return 'The mailbox owner paused this connection. Stop and tell them; they can resume it in Owlat.';
+	}
+	if (reason === 'expired') {
+		return 'This connection has expired. Its owner can extend it in Owlat.';
+	}
+	return 'This connection no longer has access. Ask its owner to check it in Owlat.';
+}
 
 /** Is `userId` still a member of `organizationId`? */
 export async function isOrganizationMember(
@@ -60,10 +81,14 @@ export async function loadMcpEligibleMailboxes(
 	);
 }
 
-export async function resolveMcpAccess(
+/**
+ * What the client reaches, paused or not. The owner's own decisions on it
+ * (approving a waiting write) use this: a pause stops the client, not its owner.
+ */
+export async function resolveMcpReach(
 	ctx: QueryCtx,
 	clientId: Id<'mcpClients'>
-): Promise<McpAccess> {
+): Promise<McpReach | { ok: false; reason: GoneReason }> {
 	const client = await ctx.db.get(clientId);
 	if (!client) return { ok: false, reason: 'client_missing' };
 	if (client.revokedAt !== undefined) return { ok: false, reason: 'revoked' };
@@ -73,5 +98,56 @@ export async function resolveMcpAccess(
 	}
 	const chosen = new Set<Id<'mailboxes'>>(client.mailboxIds);
 	const eligible = await loadMcpEligibleMailboxes(ctx, client.userId, client.organizationId);
-	return { ok: true, client, mailboxes: eligible.filter((mailbox) => chosen.has(mailbox._id)) };
+	return {
+		ok: true,
+		client,
+		mailboxes: eligible.filter((mailbox) => chosen.has(mailbox._id)),
+		scopes: new Set(scopesOf(client)),
+	};
+}
+
+export function isClientExpired(client: Pick<Doc<'mcpClients'>, 'expiresAt'>, now: number) {
+	return client.expiresAt !== undefined && client.expiresAt <= now;
+}
+
+/** What the client may do at this moment, for a call it makes. */
+export async function resolveMcpAccess(
+	ctx: QueryCtx,
+	clientId: Id<'mcpClients'>
+): Promise<McpAccess> {
+	const reach = await resolveMcpReach(ctx, clientId);
+	if (!reach.ok) return reach;
+	if (reach.client.pausedAt !== undefined) return { ok: false, reason: 'paused' };
+	if (isClientExpired(reach.client, Date.now())) return { ok: false, reason: 'expired' };
+	return reach;
+}
+
+/** Whether the client's owner owns this mailbox: their own, or a team inbox they are an owner of. */
+async function isMailboxOwner(
+	ctx: QueryCtx,
+	mailbox: Doc<'mailboxes'>,
+	userId: string
+): Promise<boolean> {
+	if (mailbox.userId === userId) return true;
+	const membership = await ctx.db
+		.query('mailboxMembers')
+		.withIndex('by_mailbox_user', (q) => q.eq('mailboxId', mailbox._id).eq('authUserId', userId))
+		.unique();
+	return membership?.role === 'owner';
+}
+
+/** How each kind of write runs in one mailbox right now. */
+export async function writeModesIn(
+	ctx: QueryCtx,
+	reach: McpReach,
+	mailbox: Doc<'mailboxes'>
+): Promise<(scope: MailAgentWriteScope) => WriteMode> {
+	const isUnattendedEnabled = await isFeatureEnabled(ctx, 'mail.mcpUnattended');
+	const isTeamInbox = !isPersonalMailbox(mailbox);
+	const isOwner = !isTeamInbox || (await isMailboxOwner(ctx, mailbox, reach.client.userId));
+	const client = {
+		scopes: reach.scopes,
+		unattended: new Set(reach.client.unattendedScopes ?? []),
+	};
+	return (scope) => writeModeOf(scope, client, { isTeamInbox, isOwner }, isUnattendedEnabled);
 }

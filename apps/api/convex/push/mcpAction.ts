@@ -10,6 +10,7 @@
 import type { Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { isFeatureEnabled } from '../lib/featureFlags';
+import { currentToolName } from '../mcp/currentAction';
 import { mcpActionPayload, type PushPayload } from './copy';
 
 /** The action lapses after a day; a push held longer than half of that is stale. */
@@ -32,7 +33,7 @@ export async function resolveMcpActionPush(
 	if (!client || client.revokedAt !== undefined) return null;
 	return {
 		payload: mcpActionPayload(
-			{ actionId: row._id, clientLabel: client.label, tool: row.action.tool },
+			{ actionId: row._id, clientLabel: client.label, tool: currentToolName(row.action.tool) },
 			prefs.locale,
 			prefs.isPrivate
 		),

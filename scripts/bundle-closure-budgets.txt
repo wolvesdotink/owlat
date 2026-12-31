@@ -476,6 +476,9 @@ deferred 15 components/postbox/PostboxNeverSpamDialog.vue
 deferred 16 components/postbox/PostboxShareImageDialog.vue
 deferred 4 components/postbox/PostboxSpamBar.vue
 deferred 362 components/postbox/PostboxThreadReader.vue
+deferred 8 components/preferences/mcp/PreferencesMcpClientActivity.vue
+deferred 14 components/preferences/mcp/PreferencesMcpClientChanges.vue
+deferred 17 components/preferences/mcp/PreferencesMcpClientDialog.vue
 deferred 78 components/preferences/mcp/PreferencesMcpPendingActionCard.vue
 # The slow-save Details dialog opens while the backend is already slow, so it
 # loads with the host instead of behind a fetch at that moment.

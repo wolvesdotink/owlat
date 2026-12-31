@@ -108,6 +108,45 @@ function validFolderName(name: string): string {
 	return trimmed;
 }
 
+/** Add a user folder. Ctx-only: the caller has checked that it may change the mailbox. */
+export async function insertFolder(
+	ctx: MutationCtx,
+	args: { mailboxId: Id<'mailboxes'>; name: string; parentId?: Id<'mailFolders'> }
+): Promise<Id<'mailFolders'>> {
+	const trimmed = validFolderName(args.name);
+
+	const conflict = await ctx.db
+		.query('mailFolders')
+		.withIndex('by_mailbox_and_name', (q) => q.eq('mailboxId', args.mailboxId).eq('name', trimmed))
+		.first();
+	if (conflict) throwAlreadyExists(`Folder "${trimmed}" already exists`);
+
+	if (args.parentId) {
+		const parent = await ctx.db.get(args.parentId);
+		if (!parent || parent.mailboxId !== args.mailboxId) {
+			throwInvalidInput('Invalid parent folder');
+		}
+	}
+
+	const now = Date.now();
+	const folderId = await ctx.db.insert('mailFolders', {
+		mailboxId: args.mailboxId,
+		name: trimmed,
+		role: undefined,
+		parentId: args.parentId,
+		uidValidity: now,
+		uidNext: 1,
+		highestModseq: 1,
+		totalCount: 0,
+		unseenCount: 0,
+		subscribed: true,
+		createdAt: now,
+		updatedAt: now,
+	});
+	await startFolderMembership(ctx, folderId, { isEmpty: true });
+	return folderId;
+}
+
 export const create = postboxMutation({
 	args: {
 		mailboxId: v.id('mailboxes'),
@@ -118,40 +157,7 @@ export const create = postboxMutation({
 		const owned = await requireMailboxAccess(ctx, args.mailboxId);
 		if (!owned.ok) throwForbidden('Mailbox not accessible');
 
-		const trimmed = validFolderName(args.name);
-
-		const conflict = await ctx.db
-			.query('mailFolders')
-			.withIndex('by_mailbox_and_name', (q) =>
-				q.eq('mailboxId', args.mailboxId).eq('name', trimmed)
-			)
-			.first();
-		if (conflict) throwAlreadyExists(`Folder "${trimmed}" already exists`);
-
-		if (args.parentId) {
-			const parent = await ctx.db.get(args.parentId);
-			if (!parent || parent.mailboxId !== args.mailboxId) {
-				throwInvalidInput('Invalid parent folder');
-			}
-		}
-
-		const now = Date.now();
-		const folderId = await ctx.db.insert('mailFolders', {
-			mailboxId: args.mailboxId,
-			name: trimmed,
-			role: undefined,
-			parentId: args.parentId,
-			uidValidity: now,
-			uidNext: 1,
-			highestModseq: 1,
-			totalCount: 0,
-			unseenCount: 0,
-			subscribed: true,
-			createdAt: now,
-			updatedAt: now,
-		});
-		await startFolderMembership(ctx, folderId, { isEmpty: true });
-		return folderId;
+		return insertFolder(ctx, args);
 	},
 });
 

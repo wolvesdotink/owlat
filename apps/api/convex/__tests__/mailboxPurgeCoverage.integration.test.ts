@@ -24,6 +24,7 @@ const KEPT: Record<string, string> = {
 	'mailboxMoves.hostedMailboxId': 'Names a hosted mailbox; only a connected one is purged here.',
 	'mcpClientActivity.mailboxId': 'The log of a member’s own AI clients; it goes with them.',
 	'mcpClients.mailboxIds[]': 'A member’s AI client; the id opens nothing any more.',
+	'mcpOperations.mailboxId': 'What a member’s AI client changed; it is swept after 30 days.',
 	'mcpPendingActions.mailboxId': 'A write a member’s AI client asked for; it expires.',
 	'threadPurgeJobs.mailboxId':
 		'Ids of a brief being deleted, no content; the job deletes its row when it is done.',

@@ -55,7 +55,7 @@ export type PinnedConversation = {
 };
 
 /** The mailbox's pinned threads in pin order, oldest pin first. */
-async function loadPinnedThreads(
+export async function loadPinnedThreads(
 	ctx: QueryCtx,
 	mailboxId: Id<'mailboxes'>
 ): Promise<Doc<'mailThreads'>[]> {
@@ -156,6 +156,41 @@ async function resolveThreads(
 }
 
 /**
+ * Pin or unpin threads of one mailbox, skipping those already in the asked
+ * state. Ctx-only: the caller has checked that it may change the mailbox.
+ */
+export async function setThreadsPinned(
+	ctx: MutationCtx,
+	mailboxId: Id<'mailboxes'>,
+	threads: Doc<'mailThreads'>[],
+	isPinned: boolean
+): Promise<{ changed: Id<'mailThreads'>[]; pinnedCount: number }> {
+	const changing = threads.filter((thread) => (thread.pinnedAt !== undefined) !== isPinned);
+	const pinnedBefore = (await loadPinnedThreads(ctx, mailboxId)).length;
+	const now = Date.now();
+	if (isPinned) {
+		if (pinnedBefore + changing.length > PINNED_CONVERSATION_LIMIT) {
+			throwInvalidState(
+				`You can pin up to ${PINNED_CONVERSATION_LIMIT} conversations. Unpin one first.`,
+				{ messageKey: 'postbox.pins.full', limit: PINNED_CONVERSATION_LIMIT }
+			);
+		}
+		// One millisecond apart, so a multi-thread drop keeps its order in the band.
+		for (const [index, thread] of changing.entries()) {
+			await ctx.db.patch(thread._id, { pinnedAt: now + index, updatedAt: now });
+		}
+	} else {
+		for (const thread of changing) {
+			await ctx.db.patch(thread._id, { pinnedAt: undefined, updatedAt: now });
+		}
+	}
+	return {
+		changed: changing.map((thread) => thread._id),
+		pinnedCount: pinnedBefore + (isPinned ? changing.length : -changing.length),
+	};
+}
+
+/**
  * Pin or unpin the conversations of `messageIds`. Idempotent both ways: a
  * thread that is already in the asked state is left alone and keeps its
  * place. Pinning refuses with `invalid_state` when the band would hold more
@@ -171,29 +206,7 @@ export const setPinned = postboxMutation({
 		session
 	): Promise<{ ok: true; threadIds: Id<'mailThreads'>[]; pinnedCount: number }> => {
 		const { mailboxId, threads } = await resolveThreads(ctx, args.messageIds, session);
-		const changing = threads.filter((thread) => (thread.pinnedAt !== undefined) !== args.pinned);
-		const pinnedBefore = (await loadPinnedThreads(ctx, mailboxId)).length;
-		const now = Date.now();
-		if (args.pinned) {
-			if (pinnedBefore + changing.length > PINNED_CONVERSATION_LIMIT) {
-				throwInvalidState(
-					`You can pin up to ${PINNED_CONVERSATION_LIMIT} conversations. Unpin one first.`,
-					{ messageKey: 'postbox.pins.full', limit: PINNED_CONVERSATION_LIMIT }
-				);
-			}
-			// One millisecond apart, so a multi-thread drop keeps its order in the band.
-			for (const [index, thread] of changing.entries()) {
-				await ctx.db.patch(thread._id, { pinnedAt: now + index, updatedAt: now });
-			}
-		} else {
-			for (const thread of changing) {
-				await ctx.db.patch(thread._id, { pinnedAt: undefined, updatedAt: now });
-			}
-		}
-		return {
-			ok: true,
-			threadIds: threads.map((thread) => thread._id),
-			pinnedCount: pinnedBefore + (args.pinned ? changing.length : -changing.length),
-		};
+		const { pinnedCount } = await setThreadsPinned(ctx, mailboxId, threads, args.pinned);
+		return { ok: true, threadIds: threads.map((thread) => thread._id), pinnedCount };
 	},
 });

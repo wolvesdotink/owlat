@@ -48,6 +48,7 @@ export type CoreFeatureFlagKey =
 	| 'imports.stripe'
 	| 'imports.mandrill'
 	| 'mail.mcp'
+	| 'mail.mcpUnattended'
 	// Security / scanning
 	| 'scan.files'
 	| 'scan.urls'
@@ -232,6 +233,13 @@ export const FEATURE_FLAG_RULES: { readonly [Key in CoreFeatureFlagKey]: Feature
 		// picked, and only while that member could read them in the web app.
 		default: false,
 		requiresAny: [['postbox', 'mail.external']],
+	},
+	'mail.mcpUnattended': {
+		key: 'mail.mcpUnattended',
+		// Off by default: `mail.mcp` on its own promises that every write waits
+		// for the member, so acting without asking is a second decision.
+		default: false,
+		requires: ['mail.mcp'],
 	},
 
 	'scan.files': {

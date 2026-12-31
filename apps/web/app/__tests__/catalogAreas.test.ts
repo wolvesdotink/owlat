@@ -33,7 +33,7 @@ import { planSourceCatalog, SOURCE_ROOTS } from '~~/i18n/writeCatalogs';
  */
 
 /** Bytes of the English boot catalog's JSON, with headroom for new always-on copy. */
-const BOOT_CATALOG_CEILING = 200_000;
+const BOOT_CATALOG_CEILING = 204_000;
 
 function deepMerge(target: MessageCatalog, source: MessageCatalog): MessageCatalog {
 	for (const [key, value] of Object.entries(source)) {
