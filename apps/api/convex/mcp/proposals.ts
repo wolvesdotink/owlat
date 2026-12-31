@@ -10,6 +10,7 @@ import { compareValues, ConvexError } from 'convex/values';
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { openMeasuredInlineBody } from '../lib/messageBodyStore';
 import type { McpCurrentAction, McpThreadToolName, McpWriteToolName } from '../lib/validators/mcp';
 import { dedupedRecipients } from '../mail/draftLifecycle/reducers';
 import { loadRecipientKeyStates } from '../mail/outboundQueries';
@@ -26,7 +27,7 @@ import {
 	spendUnattended,
 	UNATTENDED_RECIPIENTS_MAX,
 } from './limits';
-import { isSecurityRow } from './mailText';
+import { isSecurityRow, looksLikeSecurityMail, plainBody } from './mailText';
 import { isToolAllowed, scopeOfTool } from './permissions';
 import { denied, iso, UNKNOWN_MAILBOX, type ToolOutcome } from './reads';
 
@@ -38,6 +39,12 @@ const FAILURE_MESSAGE_MAX = 300;
 const SECURITY_LOOKBACK = 5;
 /** Older security mail is housekeeping; a fresh one may be about what happens now. */
 const SECURITY_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Stored body bytes one call opens to look for security mail. A full batch of the
+ * longest inline bodies would pass the 16 MiB one Convex transaction may read, and
+ * the change itself still has to read its messages in the same transaction.
+ */
+const SECURITY_SCAN_MAX_BYTES = 3 * 1024 * 1024;
 /** The tools that take a conversation out of its owner's sight. */
 const HIDING_TOOLS: ReadonlySet<McpThreadToolName> = new Set([
 	'archive_threads',
@@ -126,7 +133,9 @@ function pendingOutcome(
 /**
  * The conversations of a hiding write that hold fresh security mail. A client
  * steered by an attacker's mail would first put away the warning about the
- * attack, so these wait for the owner even where the rest runs at once.
+ * attack, so these wait for the owner even where the rest runs at once. So does
+ * fresh mail past the scan limit: a client could otherwise fill a call with long
+ * mail to get a warning through unread.
  */
 async function securityThreads(
 	ctx: QueryCtx,
@@ -138,15 +147,35 @@ async function securityThreads(
 		HIDING_TOOLS.has(action.tool) || (action.tool === 'mark_threads' && action.isOn !== false);
 	if (!isHiding || (action.tool === 'mute_threads' && action.isOn === false)) return held;
 	const since = Date.now() - SECURITY_FRESH_MS;
+	let scannedBytes = 0;
+	const isHeld = async (message: Doc<'mailMessages'>): Promise<boolean> => {
+		if (isSecurityRow(message)) return true;
+		if (message.outbound !== undefined) return false;
+		if (scannedBytes >= SECURITY_SCAN_MAX_BYTES) return true;
+		const { body, storedBytes } = await openMeasuredInlineBody(ctx.db, message);
+		scannedBytes += storedBytes;
+		// The owner's reader shows the HTML, whatever the text part beside it says.
+		return [{ text: body.text }, { html: body.html }].some((part) =>
+			looksLikeSecurityMail(message.subject, plainBody(part))
+		);
+	};
 	for (const threadId of action.threadIds) {
-		const newest = await ctx.db
+		const newest = ctx.db
 			.query('mailMessages')
 			.withIndex('by_thread_and_received', (q) =>
 				q.eq('threadId', threadId).gte('receivedAt', since)
 			)
-			.order('desc')
-			.take(SECURITY_LOOKBACK);
-		if (newest.some(isSecurityRow)) held.add(threadId);
+			.order('desc');
+		// Read one at a time, so a conversation already held costs no further rows.
+		let looked = 0;
+		for await (const message of newest) {
+			if (await isHeld(message)) {
+				held.add(threadId);
+				break;
+			}
+			looked += 1;
+			if (looked === SECURITY_LOOKBACK) break;
+		}
 	}
 	return held;
 }
@@ -278,7 +307,8 @@ export async function proposeWrite(
 			...ran.payload,
 			held_back: {
 				thread_ids: [...held],
-				reason: 'These conversations hold recent security mail, so the owner decides.',
+				reason:
+					'These conversations hold recent security mail, or more recent text than one call can check, so the owner decides.',
 				...(waiting.status === 'ok' ? waiting.payload : { message: waiting.message }),
 			},
 		},

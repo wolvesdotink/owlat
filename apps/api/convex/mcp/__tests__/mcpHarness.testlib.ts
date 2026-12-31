@@ -16,9 +16,11 @@ import { modules, seedFolder, seedMailbox } from '../../mail/__tests__/helpers.t
 export type Harness = TestConvex<typeof schema>;
 
 /** A workspace with the mail server on, `user-a` (editor) and `user-b` (owner). */
-export async function openHarness(): Promise<{ t: Harness; orgId: string }> {
+export async function openHarness(
+	options: { transactionLimits?: boolean } = {}
+): Promise<{ t: Harness; orgId: string }> {
 	_resetSingletonOrgCacheForTests();
-	const t = convexTest(schema, modules);
+	const t = convexTest({ schema, modules, ...options });
 	t.registerComponent('betterAuth', betterAuthSchema, betterAuthModules);
 	rateLimiterTest.register(t);
 	const org = (await t.mutation(components.betterAuth.adapter.create, {

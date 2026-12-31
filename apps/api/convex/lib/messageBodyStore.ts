@@ -26,6 +26,7 @@
  * `scripts/check-body-access.sh`.
  */
 
+import { getConvexSize } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { DatabaseReader, DatabaseWriter } from '../_generated/server';
 import {
@@ -97,6 +98,22 @@ export async function openStoredInlineBody(
 	row: StoredInlineRow
 ): Promise<MailMessageInlineBody> {
 	return openMailMessageInlineBody(await loadStoredInlineBody(db, row));
+}
+
+/**
+ * {@link openStoredInlineBody} with the bytes the body takes up as stored, for a
+ * caller that opens many in one transaction. The opened text is no measure of
+ * that: sealing and scripts of several bytes a character make it up to four
+ * times as large.
+ */
+export async function openMeasuredInlineBody(
+	db: DatabaseReader,
+	row: StoredInlineRow
+): Promise<{ body: MailMessageInlineBody; storedBytes: number }> {
+	const stored = await loadStoredInlineBody(db, row);
+	const storedBytes =
+		getConvexSize(stored.textBodyInline ?? '') + getConvexSize(stored.htmlBodyInline ?? '');
+	return { body: await openMailMessageInlineBody(stored), storedBytes };
 }
 
 /**
