@@ -10,7 +10,7 @@ import { compareValues, ConvexError } from 'convex/values';
 import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { openStoredInlineBody } from '../lib/messageBodyStore';
+import { openMeasuredInlineBody } from '../lib/messageBodyStore';
 import type { McpCurrentAction, McpThreadToolName, McpWriteToolName } from '../lib/validators/mcp';
 import { dedupedRecipients } from '../mail/draftLifecycle/reducers';
 import { loadRecipientKeyStates } from '../mail/outboundQueries';
@@ -40,10 +40,11 @@ const SECURITY_LOOKBACK = 5;
 /** Older security mail is housekeeping; a fresh one may be about what happens now. */
 const SECURITY_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 /**
- * Body characters one call opens to look for security mail. A full batch of the
- * longest inline bodies would pass what one Convex transaction may read.
+ * Stored body bytes one call opens to look for security mail. A full batch of the
+ * longest inline bodies would pass the 16 MiB one Convex transaction may read, and
+ * the change itself still has to read its messages in the same transaction.
  */
-const SECURITY_SCAN_MAX_CHARS = 2_000_000;
+const SECURITY_SCAN_MAX_BYTES = 3 * 1024 * 1024;
 /** The tools that take a conversation out of its owner's sight. */
 const HIDING_TOOLS: ReadonlySet<McpThreadToolName> = new Set([
 	'archive_threads',
@@ -146,27 +147,34 @@ async function securityThreads(
 		HIDING_TOOLS.has(action.tool) || (action.tool === 'mark_threads' && action.isOn !== false);
 	if (!isHiding || (action.tool === 'mute_threads' && action.isOn === false)) return held;
 	const since = Date.now() - SECURITY_FRESH_MS;
-	let scannedChars = 0;
+	let scannedBytes = 0;
 	const isHeld = async (message: Doc<'mailMessages'>): Promise<boolean> => {
 		if (isSecurityRow(message)) return true;
 		if (message.outbound !== undefined) return false;
-		if (scannedChars >= SECURITY_SCAN_MAX_CHARS) return true;
-		const body = await openStoredInlineBody(ctx.db, message);
-		scannedChars += (body.text?.length ?? 0) + (body.html?.length ?? 0);
-		return looksLikeSecurityMail(message.subject, plainBody(body));
+		if (scannedBytes >= SECURITY_SCAN_MAX_BYTES) return true;
+		const { body, storedBytes } = await openMeasuredInlineBody(ctx.db, message);
+		scannedBytes += storedBytes;
+		// The owner's reader shows the HTML, whatever the text part beside it says.
+		return [{ text: body.text }, { html: body.html }].some((part) =>
+			looksLikeSecurityMail(message.subject, plainBody(part))
+		);
 	};
 	for (const threadId of action.threadIds) {
-		const newest = await ctx.db
+		const newest = ctx.db
 			.query('mailMessages')
 			.withIndex('by_thread_and_received', (q) =>
 				q.eq('threadId', threadId).gte('receivedAt', since)
 			)
-			.order('desc')
-			.take(SECURITY_LOOKBACK);
-		for (const message of newest) {
-			if (!(await isHeld(message))) continue;
-			held.add(threadId);
-			break;
+			.order('desc');
+		// Read one at a time, so a conversation already held costs no further rows.
+		let looked = 0;
+		for await (const message of newest) {
+			if (await isHeld(message)) {
+				held.add(threadId);
+				break;
+			}
+			looked += 1;
+			if (looked === SECURITY_LOOKBACK) break;
 		}
 	}
 	return held;

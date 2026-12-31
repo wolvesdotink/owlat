@@ -5,8 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailAgentScope, MailAgentWriteScope } from '@owlat/shared/mailAgentScopes';
 import { api } from '../../_generated/api';
-import type { Id } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import { enableFeatures } from '../../__tests__/factories';
+import { sealBodyAtWrite } from '../../lib/messageBody';
 import { seedFolder, seedMailbox, seedMessage } from '../../mail/__tests__/helpers.testlib';
 import {
 	activity,
@@ -51,10 +52,11 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 });
 
-async function harness() {
-	const opened = await openHarness();
+async function harness(options?: { transactionLimits?: boolean }) {
+	const opened = await openHarness(options);
 	sessionMock.value = { userId: 'user-a', activeOrganizationId: opened.orgId, role: 'editor' };
 	return opened;
 }
@@ -109,7 +111,7 @@ type Done = {
 	remaining_thread_ids?: string[];
 	draft_id?: Id<'mailDrafts'>;
 	version?: number;
-	held_back?: { thread_ids: string[]; action_id: Id<'mcpPendingActions'> };
+	held_back?: { thread_ids: string[]; reason: string; action_id: Id<'mcpPendingActions'> };
 };
 type Answer = Awaited<ReturnType<typeof callTool>>;
 const done = (answer: Answer) => structured(answer) as unknown as Done;
@@ -327,40 +329,74 @@ describe('writes without asking', () => {
 		expect((await message(t, alert)).role).toBe('archive');
 	});
 
-	it('hold back security mail that only says further down what it is', async () => {
+	const CODE_TEXT = 'Your sign-in code is 481920. It expires in 10 minutes.';
+	it.each([
+		['its text', { textBodyInline: `${'Hi. '.repeat(100)}${CODE_TEXT}` }],
+		['its HTML', { htmlBodyInline: `<p>${'Hi. '.repeat(100)}${CODE_TEXT}</p>` }],
+		[
+			'its HTML beside a text part that says nothing',
+			{ textBodyInline: 'Please open this in a browser.', htmlBodyInline: `<p>${CODE_TEXT}</p>` },
+		],
+	])('hold back security mail that only says what it is in %s', async (_where, body) => {
 		const { t, orgId } = await harness();
 		const { mailboxId } = await fullMailbox(t, orgId);
-		const alert = await seedMessage(t, mailboxId, {
-			subject: 'Hello',
-			snippet: 'Hi.',
-			textBodyInline: `${'Hi. '.repeat(100)}Your sign-in code is 481920. It expires in 10 minutes.`,
-			receivedAt: NOW,
-		});
+		const mail = { subject: 'Hello', snippet: 'Hi.', receivedAt: NOW, ...body };
+		const alert = await seedMessage(t, mailboxId, mail);
 		const { token } = await manager(t, [mailboxId]);
 		const thread_ids = [await threadOf(t, alert)];
-		expect(done(await callTool(t, token, 'archive_threads', { thread_ids })).status).toBe(
-			'pending'
-		);
+		const answer = done(await callTool(t, token, 'archive_threads', { thread_ids }));
+		expect(answer.status).toBe('pending');
 		expect((await message(t, alert)).role).toBe('inbox');
 	});
 
-	it('hold back recent mail that is too long to look through in one call', async () => {
-		const { t, orgId } = await harness();
-		const { mailboxId } = await fullMailbox(t, orgId);
-		const seedLong = async (receivedAt: number) => {
-			const textBodyInline = 'Hi. '.repeat(150_000);
-			const id = await seedMessage(t, mailboxId, { subject: 'News', textBodyInline, receivedAt });
-			return threadOf(t, id);
+	it('fit a transaction with a full batch of long sealed mail, and hold back what was not checked', async () => {
+		vi.stubEnv('INSTANCE_SECRET', 'test-instance-secret-value-for-aes-256-gcm-kdf');
+		const { t, orgId } = await harness({ transactionLimits: true });
+		const { mailboxId, folders } = await fullMailbox(t, orgId);
+		// Three bytes a character: the longest body that is still stored inline.
+		const longest = '\u6625'.repeat(Math.floor((64 * 1024) / 3));
+		const sealed = await sealBodyAtWrite(longest);
+		const body = { textBodyInline: sealed, htmlBodyInline: sealed };
+		/** Five messages with a body in the inbox, and older ones without one in the archive. */
+		const longThread = async (
+			receivedAt: number,
+			archived: number,
+			outbound?: Doc<'mailMessages'>['outbound']
+		) => {
+			const searchBody = longest.slice(0, 8000);
+			const first = await seedMessage(t, mailboxId, { subject: 'News', searchBody, receivedAt });
+			await t.run(async (ctx) => {
+				await ctx.db.patch(first, { outbound });
+				await ctx.db.insert('mailMessageBodies', { messageId: first, ...body });
+				const { _id, _creationTime, ...row } = (await ctx.db.get(first))!;
+				for (let i = 1; i < 5 + archived; i++) {
+					const older = { ...row, receivedAt: receivedAt - i, uid: 1 + i };
+					if (i >= 5) {
+						await ctx.db.insert('mailMessages', { ...older, folderId: folders.archive });
+						continue;
+					}
+					const messageId = await ctx.db.insert('mailMessages', older);
+					await ctx.db.insert('mailMessageBodies', { messageId, ...body });
+				}
+			});
+			return threadOf(t, first);
 		};
-		const fresh: string[] = [];
-		for (let i = 0; i < 5; i++) fresh.push(await seedLong(NOW));
-		const old = await seedLong(NOW - 8 * 24 * 60 * 60 * 1000);
+		const fresh: Id<'mailThreads'>[] = [];
+		for (let i = 0; i < 23; i++) fresh.push(await longThread(NOW, i < 9 ? 23 : 0));
+		const old = await longThread(NOW - 8 * 24 * 60 * 60 * 1000, 0);
+		const sent = await longThread(NOW, 0, { state: 'sent', recipients: [] });
 		const { token } = await manager(t, [mailboxId]);
+		// Moving into the folder that holds the older messages reads those as well.
 		const answer = done(
-			await callTool(t, token, 'archive_threads', { thread_ids: [...fresh, old] })
+			await callTool(t, token, 'move_threads', {
+				thread_ids: [...fresh, old, sent],
+				folder_id: folders.archive,
+			})
 		);
+		// Two sealed 64 KiB parts a message: the limit falls into the fourth conversation.
 		expect(answer).toMatchObject({ status: 'done', changed_threads: 5 });
-		expect(answer.held_back!.thread_ids).toEqual(fresh.slice(4));
+		expect(answer.held_back!.thread_ids).toEqual(fresh.slice(3));
+		expect(answer.held_back!.reason).toMatch(/more recent text than one call can check/);
 	});
 
 	it('stop at the limit for changes without approval', async () => {
