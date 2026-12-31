@@ -2,6 +2,7 @@
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
+import { MCP_TOOL_LABEL_KEYS } from '~/utils/mcpToolLabels';
 
 const props = defineProps<{ clientId: Id<'mcpClients'> }>();
 
@@ -11,20 +12,6 @@ const { data, isLoading, error, refetch } = useConvexQuery(api.mcp.activity.list
 	clientId: props.clientId,
 }));
 const rows = computed(() => data.value ?? []);
-
-const TOOL_KEYS = {
-	list_mailboxes: 'components.preferences.mcpClientActivity.tools.listMailboxes',
-	list_folders: 'components.preferences.mcpClientActivity.tools.listFolders',
-	list_labels: 'components.preferences.mcpClientActivity.tools.listLabels',
-	search_mail: 'components.preferences.mcpClientActivity.tools.searchMail',
-	read_thread: 'components.preferences.mcpClientActivity.tools.readThread',
-	get_action_status: 'components.preferences.mcpClientActivity.tools.getActionStatus',
-	create_draft: 'components.preferences.mcpClientActivity.tools.createDraft',
-	send_draft: 'components.preferences.mcpClientActivity.tools.sendDraft',
-	archive_thread: 'components.preferences.mcpClientActivity.tools.archiveThread',
-	move_thread: 'components.preferences.mcpClientActivity.tools.moveThread',
-	label_thread: 'components.preferences.mcpClientActivity.tools.labelThread',
-} as const;
 
 const OUTCOME_KEYS = {
 	ok: 'components.preferences.mcpClientActivity.outcomes.ok',
@@ -61,7 +48,7 @@ function formatTime(ts: number) {
 				class="px-3 py-2 flex flex-wrap items-baseline gap-x-2"
 			>
 				<span class="text-text-tertiary tabular-nums">{{ formatTime(row.at) }}</span>
-				<span class="font-medium">{{ t(TOOL_KEYS[row.tool]) }}</span>
+				<span class="font-medium">{{ t(MCP_TOOL_LABEL_KEYS[row.tool]) }}</span>
 				<span v-if="row.query" class="font-mono text-text-secondary break-all"
 					>“{{ row.query }}”</span
 				>

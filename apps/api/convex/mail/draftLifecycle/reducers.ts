@@ -157,6 +157,7 @@ export function reduceScheduled(
 const REVERT_AUDIT_ACTION: Record<RevertReason, AuditLogEffect['action']> = {
 	user_cancel: 'postbox_draft.cancelled',
 	from_revoked: 'postbox_draft.from_revoked',
+	agent_stopped: 'postbox_draft.agent_stopped',
 	scan_blocked: 'postbox_draft.scan_blocked',
 	seal_consent_required: 'postbox_draft.seal_consent_required',
 	mailbox_limit: 'postbox_draft.mailbox_limit',
@@ -173,6 +174,7 @@ export function reduceDraftRevert(
 			undoToken: undefined,
 			isUnsealedSendAllowed: undefined,
 			approvedSend: undefined,
+			isUnattendedSend: undefined,
 			doneOnSendAt: undefined,
 			sendLimitHit: args.sendLimitHit,
 			blockedAttachment: args.blockedAttachment,

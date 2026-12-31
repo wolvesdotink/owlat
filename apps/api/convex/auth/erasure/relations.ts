@@ -172,6 +172,7 @@ export const MEMBER_RELATIONS: readonly MemberRelation[] = [
 		'The key belongs to the workspace and its integrations. Admin operations run with the live role of this id, which a removed member does not have.'
 	),
 	rel('mcpClients', 'userId', 'delete', 'Credentials.'),
+	rel('mcpOperations', 'userId', 'delete', 'What the member’s AI clients changed.'),
 	rel('mcpClientActivity', 'userId', 'delete', 'What the member’s AI clients read.'),
 	rel(
 		'mcpPendingActions',

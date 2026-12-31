@@ -1,5 +1,5 @@
 /**
- * A member's MCP clients, their activity log and their pending actions, as ranges the member-erasure
+ * A member's MCP clients, their activity log, their changes and their pending actions, as ranges the member-erasure
  * phase (`auth/erasure/memberPhases.ts`) drains. Each range is emptied by the
  * deletes the phase makes, so reading it again resumes.
  *
@@ -13,6 +13,11 @@ export function memberMcpClientRanges(ctx: MutationCtx, userId: string) {
 		(n: number) =>
 			ctx.db
 				.query('mcpPendingActions')
+				.withIndex('by_user', (q) => q.eq('userId', userId))
+				.take(n),
+		(n: number) =>
+			ctx.db
+				.query('mcpOperations')
 				.withIndex('by_user', (q) => q.eq('userId', userId))
 				.take(n),
 		(n: number) =>

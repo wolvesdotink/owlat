@@ -18,6 +18,10 @@
 			"types": "./src/types/index.ts",
 			"import": "./src/types/index.ts"
 		},
+		"./mailAgentScopes": {
+			"types": "./src/mailAgentScopes.ts",
+			"import": "./src/mailAgentScopes.ts"
+		},
 		"./mailSyncLimits": {
 			"types": "./src/mailSyncLimits.ts",
 			"import": "./src/mailSyncLimits.ts"

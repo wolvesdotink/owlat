@@ -23,7 +23,6 @@ import {
 	RPC_METHOD_NOT_FOUND,
 	actionResult,
 	initializeResult,
-	isToolAllowed,
 	parseToolCall,
 	rpcError,
 	rpcResult,
@@ -31,14 +30,18 @@ import {
 	toolResult,
 	toolDefinitionsFor,
 	type ToolArgs,
-	type WriteToolArgs,
 } from './protocol';
+import { isToolAllowed, type McpScopes } from './permissions';
+import type { ReadToolArgs } from './readTools';
+import type { WriteToolArgs } from './writeTools';
+import { withStoredBodies } from './storedBodies';
 import { json, readRpcRequest, refuseBeforeAuth, refuseWebPage } from './transport';
-import { isMcpWriteTool, type McpClientAccess } from '../lib/validators/mcp';
+import { isMcpWriteTool } from '../lib/validators/mcp';
+import { accessRefusal } from './access';
 import type { ToolOutcome } from './reads';
 
-const READ_ONLY_MESSAGE =
-	'This connection is read-only. Its owner can connect a read-write client in Owlat.';
+const NOT_ALLOWED_MESSAGE =
+	'This connection may not use this tool. Its owner can change what it may do in Owlat.';
 
 /** One JSON-RPC message is small; anything bigger is not a request we serve. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -48,8 +51,6 @@ function unauthorized(message: string): Response {
 		'WWW-Authenticate': 'Bearer realm="owlat-mcp"',
 	});
 }
-
-type ReadToolArgs = Exclude<ToolArgs, WriteToolArgs>;
 
 function isWriteCall(call: ToolArgs): call is WriteToolArgs {
 	return isMcpWriteTool(call.tool);
@@ -67,6 +68,24 @@ function runTool(
 			return ctx.runQuery(internal.mcp.reads.listFolders, { clientId, mailboxId: call.mailboxId });
 		case 'list_labels':
 			return ctx.runQuery(internal.mcp.reads.listLabels, { clientId, mailboxId: call.mailboxId });
+		case 'list_threads':
+			return ctx.runQuery(internal.mcp.listReads.listThreads, {
+				clientId,
+				mailboxId: call.mailboxId,
+				isUnreadOnly: call.isUnreadOnly,
+				limit: call.limit,
+				...(call.folderId !== undefined ? { folderId: call.folderId } : {}),
+				...(call.cursor !== undefined ? { cursor: call.cursor } : {}),
+			});
+		case 'list_drafts':
+			return ctx.runQuery(internal.mcp.listReads.listDrafts, {
+				clientId,
+				mailboxId: call.mailboxId,
+			});
+		case 'read_draft':
+			return ctx.runQuery(internal.mcp.listReads.readDraft, { clientId, draftId: call.draftId });
+		case 'list_pending_actions':
+			return ctx.runQuery(internal.mcp.actions.listWaiting, { clientId });
 		case 'search_mail':
 			return ctx.runQuery(internal.mcp.reads.searchMail, {
 				clientId,
@@ -87,7 +106,7 @@ function runTool(
 	}
 }
 
-/** Ask for a write: one mutation checks it, records it and logs the step. */
+/** Ask for a write: one mutation checks it, runs or records it and logs the step. */
 async function proposeWrite(
 	ctx: ActionCtx,
 	clientId: Id<'mcpClients'>,
@@ -109,17 +128,16 @@ async function proposeWrite(
 async function callTool(
 	ctx: ActionCtx,
 	clientId: Id<'mcpClients'>,
-	access: McpClientAccess,
+	scopes: McpScopes,
 	params: Record<string, unknown>
 ): Promise<{ ok: true; result: unknown } | { ok: false; code: number; message: string }> {
 	const parsed = parseToolCall(params);
-	// A tool this token is not shown (a write, for a read token) is refused and
-	// logged, so the owner sees the attempt. `propose` checks the stored access
-	// again on its own.
+	// A tool this token is not shown is refused and logged, so the owner sees
+	// the attempt. `propose` checks the stored scopes again on its own.
 	const tool = parsed.ok ? parsed.call.tool : parsed.tool;
-	if (tool && !isToolAllowed(access, tool)) {
+	if (tool && !isToolAllowed(scopes, tool)) {
 		await ctx.runMutation(internal.mcp.activity.record, { clientId, tool, outcome: 'denied' });
-		return { ok: true, result: toolError(READ_ONLY_MESSAGE) };
+		return { ok: true, result: toolError(NOT_ALLOWED_MESSAGE) };
 	}
 	if (!parsed.ok) {
 		if (!parsed.tool) return { ok: false, code: parsed.code, message: parsed.message };
@@ -135,8 +153,13 @@ async function callTool(
 	let outcome: ToolOutcome | null = null;
 	try {
 		outcome = await runTool(ctx, clientId, call);
+		if (outcome.status === 'ok' && outcome.storedBodies?.length) {
+			const payload = await withStoredBodies(ctx.storage, outcome.payload, outcome.storedBodies);
+			outcome = { ...outcome, payload };
+		}
 	} catch (error) {
 		logError('[MCP] tool failed', { tool: call.tool, clientId, error: String(error) });
+		outcome = null;
 	}
 	await ctx.runMutation(internal.mcp.activity.record, {
 		clientId,
@@ -175,26 +198,28 @@ export const postboxMcp = httpAction(async (ctx, request) => {
 	});
 	if (!auth.ok) {
 		if (auth.reason === 'invalid') return unauthorized('Invalid or revoked token.');
+		if (auth.reason === 'expired') return unauthorized(accessRefusal('expired'));
 		return json(rpcError(null, RPC_INVALID_REQUEST, 'Rate limit exceeded.'), 429, {
 			'Retry-After': String(Math.ceil(auth.retryAfter / 1000)),
 		});
 	}
 
+	const scopes: McpScopes = new Set(auth.scopes);
 	const message = await readRpcRequest(request, MAX_BODY_BYTES);
 	if (message instanceof Response) return message;
 
 	switch (message.method) {
 		case 'initialize':
 			return json(
-				rpcResult(message.id, initializeResult(message.params['protocolVersion'], auth.access))
+				rpcResult(message.id, initializeResult(message.params['protocolVersion'], scopes))
 			);
 		case 'ping':
 			return json(rpcResult(message.id, {}));
 		case 'tools/list':
-			return json(rpcResult(message.id, { tools: toolDefinitionsFor(auth.access) }));
+			return json(rpcResult(message.id, { tools: toolDefinitionsFor(scopes) }));
 		case 'tools/call': {
 			try {
-				const outcome = await callTool(ctx, auth.clientId, auth.access, message.params);
+				const outcome = await callTool(ctx, auth.clientId, scopes, message.params);
 				return outcome.ok
 					? json(rpcResult(message.id, outcome.result))
 					: json(rpcError(message.id, outcome.code, outcome.message));

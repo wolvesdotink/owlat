@@ -378,7 +378,7 @@ deferred 4 ../node_modules/.cache/owlat-i18n/areas/dashboard-marketing.de.json
 deferred 4 ../node_modules/.cache/owlat-i18n/areas/dashboard-marketing.en.json
 deferred 12 ../node_modules/.cache/owlat-i18n/areas/dashboard-postbox.de.json
 deferred 11 ../node_modules/.cache/owlat-i18n/areas/dashboard-postbox.en.json
-deferred 30 ../node_modules/.cache/owlat-i18n/areas/dashboard-preferences.de.json
+deferred 34 ../node_modules/.cache/owlat-i18n/areas/dashboard-preferences.de.json
 # Copy for every preferences page. Each page is one route of its own, and the
 # pages share the mailbox, notification and readiness copy, so cutting one off
 # would carry that shared copy in both chunks.
@@ -476,6 +476,9 @@ deferred 15 components/postbox/PostboxNeverSpamDialog.vue
 deferred 16 components/postbox/PostboxShareImageDialog.vue
 deferred 4 components/postbox/PostboxSpamBar.vue
 deferred 362 components/postbox/PostboxThreadReader.vue
+deferred 8 components/preferences/mcp/PreferencesMcpClientActivity.vue
+deferred 14 components/preferences/mcp/PreferencesMcpClientChanges.vue
+deferred 17 components/preferences/mcp/PreferencesMcpClientDialog.vue
 deferred 78 components/preferences/mcp/PreferencesMcpPendingActionCard.vue
 # The slow-save Details dialog opens while the backend is already slow, so it
 # loads with the host instead of behind a fetch at that moment.

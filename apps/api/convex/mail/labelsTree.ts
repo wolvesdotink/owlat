@@ -14,6 +14,7 @@
 
 import type { MutationCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
+import { throwAlreadyExists, throwInvalidInput } from '../_utils/errors';
 
 /**
  * How deep a label may nest. Folders in every mail client top out around here,
@@ -21,6 +22,9 @@ import type { Doc, Id } from '../_generated/dataModel';
  * rail's indentation all finite.
  */
 export const LABEL_MAX_DEPTH = 5;
+
+/** Labels carry a chip colour; anything but a 6-digit hex is refused. */
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 /** Path separator for nested creation — `Work/Clients/Acme`, like folders. */
 export const LABEL_PATH_SEPARATOR = '/';
@@ -127,4 +131,64 @@ export async function wouldCycle(
 		current = row?.parentId;
 	}
 	return false;
+}
+
+/**
+ * Create the label at a path, with its missing ancestors. Ctx-only: the caller
+ * has checked that it may change the mailbox.
+ */
+export async function insertLabel(
+	ctx: MutationCtx,
+	args: {
+		mailboxId: Id<'mailboxes'>;
+		name: string;
+		color?: string;
+		parentId?: Id<'mailLabels'>;
+	}
+): Promise<Id<'mailLabels'>> {
+	if (args.color && !HEX_COLOR.test(args.color)) {
+		throwInvalidInput('Color must be a 6-digit hex string');
+	}
+
+	const segments = args.name
+		.split(LABEL_PATH_SEPARATOR)
+		.map((part) => part.trim())
+		.filter(Boolean);
+	if (segments.length === 0) throwInvalidInput('Label name required');
+
+	let parentId = args.parentId;
+	let baseDepth = 0;
+	if (parentId) {
+		const parent = await ctx.db.get(parentId);
+		if (!parent || parent.mailboxId !== args.mailboxId) {
+			throwInvalidInput('Parent label does not belong to this mailbox');
+		}
+		baseDepth = (await labelDepth(ctx, parentId)) + 1;
+	}
+	if (baseDepth + segments.length - 1 > LABEL_MAX_DEPTH) {
+		throwInvalidInput(`Labels nest at most ${LABEL_MAX_DEPTH} levels deep`);
+	}
+
+	let leafId!: Id<'mailLabels'>;
+	let leafCreated = false;
+	for (const [index, segment] of segments.entries()) {
+		// Only the leaf carries the colour — an ancestor created on the way
+		// down is scaffolding, not a label the user chose a colour for.
+		const isLeaf = index === segments.length - 1;
+		const { id, created } = await findOrCreateSegment(
+			ctx,
+			args.mailboxId,
+			segment,
+			parentId,
+			isLeaf ? args.color : undefined
+		);
+		parentId = id;
+		leafId = id;
+		leafCreated = created;
+	}
+	// A single-segment name that already exists is the old duplicate error.
+	// A PATH is allowed to be partly present — that is how nesting under an
+	// existing branch works — so only the leaf's existence is a conflict.
+	if (!leafCreated) throwAlreadyExists(`Label "${segments.join('/')}" already exists`);
+	return leafId;
 }

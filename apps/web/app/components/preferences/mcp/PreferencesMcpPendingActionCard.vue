@@ -14,18 +14,49 @@ const props = defineProps<{ action: McpPendingAction; busy: boolean; notice?: st
 
 const emit = defineEmits<{ (e: 'approve', reviewDigest: string): void; (e: 'reject'): void }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { formatRelativeTime } = useFormat();
 
 const KEY = 'components.preferences.mcpPendingActionCard';
 
 const TITLE_KEYS = {
+	mark_threads: `${KEY}.titles.markRead`,
+	star_threads: `${KEY}.titles.star`,
+	archive_threads: `${KEY}.titles.archive`,
+	unarchive_threads: `${KEY}.titles.unarchive`,
+	move_threads: `${KEY}.titles.move`,
+	label_threads: `${KEY}.titles.label`,
+	snooze_threads: `${KEY}.titles.snooze`,
+	unsnooze_threads: `${KEY}.titles.unsnooze`,
+	pin_threads: `${KEY}.titles.pin`,
+	mute_threads: `${KEY}.titles.mute`,
+	trash_threads: `${KEY}.titles.trash`,
+	restore_threads: `${KEY}.titles.restore`,
+	report_spam: `${KEY}.titles.reportSpam`,
+	not_spam: `${KEY}.titles.notSpam`,
+	create_folder: `${KEY}.titles.createFolder`,
+	create_label: `${KEY}.titles.createLabel`,
 	create_draft: `${KEY}.titles.createDraft`,
+	update_draft: `${KEY}.titles.updateDraft`,
+	discard_draft: `${KEY}.titles.discardDraft`,
 	send_draft: `${KEY}.titles.sendDraft`,
-	archive_thread: `${KEY}.titles.archiveThread`,
-	move_thread: `${KEY}.titles.moveThread`,
-	label_thread: `${KEY}.titles.labelThread`,
-} as const;
+} as const satisfies Record<McpPendingAction['tool'], string>;
+
+/** The titles of the tools that switch something, when they switch it off. */
+const REMOVAL_TITLE_KEYS: Partial<Record<McpPendingAction['tool'], string>> = {
+	mark_threads: `${KEY}.titles.markUnread`,
+	star_threads: `${KEY}.titles.unstar`,
+	label_threads: `${KEY}.titles.unlabel`,
+	pin_threads: `${KEY}.titles.unpin`,
+	mute_threads: `${KEY}.titles.unmute`,
+};
+
+const MESSAGE_TOOLS: ReadonlySet<McpPendingAction['tool']> = new Set([
+	'create_draft',
+	'update_draft',
+	'discard_draft',
+	'send_draft',
+]);
 
 const {
 	data: loaded,
@@ -47,15 +78,17 @@ const summary = computed(() => props.action.summary);
  */
 const details = computed<McpActionReview['details'] | null>(() => review.value?.details ?? null);
 const title = computed(() => {
-	const tool = props.action.tool;
-	if (tool === 'label_thread' && 'isRemoval' in summary.value && summary.value.isRemoval) {
-		return t(`${KEY}.titles.unlabelThread`, { client: props.action.clientLabel });
-	}
-	return t(TITLE_KEYS[tool], { client: props.action.clientLabel });
+	const { tool, clientLabel } = props.action;
+	const isRemoval = 'isRemoval' in summary.value && summary.value.isRemoval === true;
+	const key = (isRemoval ? REMOVAL_TITLE_KEYS[tool] : undefined) ?? TITLE_KEYS[tool];
+	const count = ('threadCount' in summary.value && summary.value.threadCount) || 1;
+	return t(key, { client: clientLabel, count }, count);
 });
 
-const isMessage = computed(
-	() => props.action.tool === 'create_draft' || props.action.tool === 'send_draft'
+const isMessage = computed(() => MESSAGE_TOOLS.has(props.action.tool));
+/** The client asked for a change to a draft that was edited since: only a rejection is left. */
+const isDraftChanged = computed(
+	() => details.value !== null && 'isDraftChanged' in details.value && details.value.isDraftChanged
 );
 const isDraftGone = computed(
 	() => details.value !== null && 'isDraftGone' in details.value && details.value.isDraftGone
@@ -74,7 +107,11 @@ const isLoadingReview = computed(
  */
 const reviewDigest = computed(() => review.value?.reviewDigest ?? null);
 const canApprove = computed(
-	() => !isDraftGone.value && !isInaccessible.value && reviewDigest.value !== null
+	() =>
+		!isDraftGone.value &&
+		!isDraftChanged.value &&
+		!isInaccessible.value &&
+		reviewDigest.value !== null
 );
 const from = computed(() => (details.value && 'from' in details.value ? details.value.from : null));
 const attachments = computed(() =>
@@ -88,10 +125,33 @@ const sealing = computed(() =>
 		? details.value.sealing
 		: null
 );
+/** Why a send is not sealed, where the recipients' or the member's keys are the reason. */
+const SEAL_REASON_KEYS: Partial<Record<string, string>> = {
+	recipient_no_key: `${KEY}.notSealedReasons.recipientNoKey`,
+	key_changed: `${KEY}.notSealedReasons.keyChanged`,
+	no_signing_key: `${KEY}.notSealedReasons.noSigningKey`,
+};
+const sealingText = computed(() => {
+	if (!sealing.value) return '';
+	if (sealing.value.isSealed) return t(`${KEY}.sealed`);
+	return t(SEAL_REASON_KEYS[sealing.value.reason] ?? `${KEY}.notSealed`);
+});
+const newRecipients = computed(() =>
+	details.value && 'newRecipients' in details.value ? details.value.newRecipients : []
+);
+const sendAt = computed(() =>
+	details.value && 'sendAt' in details.value ? details.value.sendAt : undefined
+);
+const until = computed(() =>
+	details.value && 'until' in details.value ? details.value.until : undefined
+);
+const threadSubjects = computed(() =>
+	details.value && 'threadSubjects' in details.value ? details.value.threadSubjects : []
+);
 const summaryLine = computed(() => {
 	const value = summary.value;
 	if ('isInaccessible' in value) return '';
-	return value.subject || value.threadSubject || '';
+	return value.subject || value.threadSubject || value.name || '';
 });
 
 /**
@@ -118,6 +178,17 @@ const linkGroups = computed(() =>
 		links: links.value.filter((link) => link.part === part),
 	})).filter((group) => group.links.length > 0)
 );
+
+function formatTime(ts: number) {
+	return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+		ts
+	);
+}
+
+const approveLabel = computed(() => {
+	if (props.action.tool !== 'send_draft') return t(`${KEY}.approve`);
+	return sendAt.value === undefined ? t(`${KEY}.approveSend`) : t(`${KEY}.approveSchedule`);
+});
 
 function list(addresses: string[] | undefined) {
 	return addresses && addresses.length > 0 ? addresses.join(', ') : '';
@@ -155,6 +226,9 @@ function approve() {
 		</div>
 		<p v-else-if="!details" class="mt-3 text-text-secondary">{{ t(`${KEY}.reviewGone`) }}</p>
 		<p v-else-if="isDraftGone" class="mt-3 text-text-secondary">{{ t(`${KEY}.draftGone`) }}</p>
+		<p v-else-if="isDraftChanged" class="mt-3 text-text-secondary" data-test="draft-changed">
+			{{ t(`${KEY}.draftChanged`) }}
+		</p>
 		<dl v-else class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
 			<template v-if="isMessage">
 				<template v-if="from">
@@ -184,10 +258,14 @@ function approve() {
 					<dt class="text-text-tertiary">{{ t(`${KEY}.inReplyTo`) }}</dt>
 					<dd class="break-words">{{ details.inReplyToSubject }}</dd>
 				</template>
+				<template v-if="sendAt !== undefined">
+					<dt class="text-text-tertiary">{{ t(`${KEY}.sendAt`) }}</dt>
+					<dd data-test="send-at">{{ formatTime(sendAt) }}</dd>
+				</template>
 				<template v-if="sealing">
 					<dt class="text-text-tertiary">{{ t(`${KEY}.sealing`) }}</dt>
 					<dd data-test="sealing">
-						{{ sealing.isSealed ? t(`${KEY}.sealed`) : t(`${KEY}.notSealed`) }}
+						{{ sealingText }}
 					</dd>
 				</template>
 				<template v-if="attachments.length > 0">
@@ -203,10 +281,28 @@ function approve() {
 				</template>
 			</template>
 			<template v-else>
-				<dt class="text-text-tertiary">{{ t(`${KEY}.conversation`) }}</dt>
-				<dd class="break-words">
-					{{ ('threadSubject' in details && details.threadSubject) || t(`${KEY}.noSubject`) }}
-				</dd>
+				<template v-if="'name' in details">
+					<dt class="text-text-tertiary">{{ t(`${KEY}.name`) }}</dt>
+					<dd class="break-words">{{ details.name }}</dd>
+				</template>
+				<template v-if="threadSubjects.length > 0">
+					<dt class="text-text-tertiary">
+						{{ t(`${KEY}.conversation`, threadSubjects.length) }}
+					</dt>
+					<!-- Every one of them: approval changes them all. Focusable so a
+					     keyboard can scroll a long batch. -->
+					<dd>
+						<ul
+							data-test="thread-subjects"
+							class="max-h-48 space-y-0.5 overflow-y-auto"
+							:tabindex="threadSubjects.length > 1 ? 0 : undefined"
+						>
+							<li v-for="(subject, index) in threadSubjects" :key="index" class="break-words">
+								{{ subject || t(`${KEY}.noSubject`) }}
+							</li>
+						</ul>
+					</dd>
+				</template>
 				<template v-if="'folderName' in details && details.folderName">
 					<dt class="text-text-tertiary">{{ t(`${KEY}.folder`) }}</dt>
 					<dd class="break-words">{{ details.folderName }}</dd>
@@ -215,9 +311,22 @@ function approve() {
 					<dt class="text-text-tertiary">{{ t(`${KEY}.label`) }}</dt>
 					<dd class="break-words">{{ details.labelName }}</dd>
 				</template>
+				<template v-if="until !== undefined">
+					<dt class="text-text-tertiary">{{ t(`${KEY}.until`) }}</dt>
+					<dd>{{ formatTime(until) }}</dd>
+				</template>
 			</template>
 		</dl>
-		<template v-if="isMessage && details && !isDraftGone && !isInaccessible">
+		<template v-if="isMessage && details && !isDraftGone && !isDraftChanged && !isInaccessible">
+			<p
+				v-if="newRecipients.length > 0"
+				data-test="new-recipients"
+				class="mt-3 break-words font-medium text-warning"
+			>
+				{{
+					t(`${KEY}.newRecipients`, { addresses: newRecipients.join(', ') }, newRecipients.length)
+				}}
+			</p>
 			<p v-if="hasHiddenContent" data-test="hidden-content" class="mt-3 font-medium text-error">
 				{{ t(`${KEY}.hiddenContent`) }}
 			</p>
@@ -306,7 +415,7 @@ function approve() {
 				{{ t(`${KEY}.reject`) }}
 			</UiButton>
 			<UiButton type="button" :disabled="!canApprove" :loading="busy" @click="approve">
-				{{ action.tool === 'send_draft' ? t(`${KEY}.approveSend`) : t(`${KEY}.approve`) }}
+				{{ approveLabel }}
 			</UiButton>
 		</footer>
 	</article>

@@ -60,6 +60,10 @@ function sendSummary(): McpPendingAction {
 	} as unknown as McpPendingAction;
 }
 
+function threadSummary(tool: string, summary: Record<string, unknown>): McpPendingAction {
+	return { ...sendSummary(), tool, summary } as unknown as McpPendingAction;
+}
+
 function sendReview(
 	body: string,
 	extra: Record<string, unknown> = {},
@@ -154,8 +158,58 @@ describe('MCP approval card', () => {
 		review.value = sendReview('Hi', { sealing: { isSealed: false, reason: 'recipient_no_key' } });
 		await flushPromises();
 		expect(wrapper.get('[data-test="sealing"]').text()).toBe(
-			'Not sealed: goes out as ordinary email'
+			'Not sealed: a recipient has no encryption key. Goes out as ordinary email'
 		);
+	});
+
+	it('warns about recipients the member never wrote to, and says when a planned send goes out', () => {
+		pending.value = [sendSummary()];
+		review.value = sendReview('Hi', {
+			newRecipients: ['stranger@example.com'],
+			sendAt: Date.UTC(2027, 0, 4, 8),
+		});
+		const wrapper = mountPrompt();
+		expect(wrapper.get('[data-test="new-recipients"]').text()).toBe(
+			'You have never written to this address: stranger@example.com'
+		);
+		expect(wrapper.get('[data-test="send-at"]').text()).toContain('2027');
+		expect(wrapper.findAll('button').map((button) => button.text())).toContain(
+			'Approve and schedule'
+		);
+	});
+
+	it('names every conversation of a batch, and what is done to them', () => {
+		pending.value = [
+			threadSummary('label_threads', { threadSubject: 'One', threadCount: 3, isRemoval: true }),
+		];
+		review.value = {
+			_id: 'action-1',
+			tool: 'label_threads',
+			reviewDigest: 'digest-1',
+			details: { threadSubjects: ['One', 'Two', ''], labelName: 'Travel', isRemoval: true },
+		} as unknown as McpActionReview;
+		const wrapper = mountPrompt();
+		expect(wrapper.get('h3').text()).toBe('Claude wants to remove a label from 3 conversations');
+		expect(wrapper.findAll('[data-test="thread-subjects"] li').map((row) => row.text())).toEqual([
+			'One',
+			'Two',
+			'(no subject)',
+		]);
+		expect(wrapper.text()).toContain('Travel');
+	});
+
+	it('leaves only a rejection when the member edited the draft in the meantime', () => {
+		pending.value = [threadSummary('update_draft', {})];
+		review.value = {
+			_id: 'action-1',
+			tool: 'update_draft',
+			reviewDigest: null,
+			details: { isDraftChanged: true },
+		} as unknown as McpActionReview;
+		const wrapper = mountPrompt();
+		expect(wrapper.find('[data-test="draft-changed"]').exists()).toBe(true);
+		const approve = wrapper.findAll('button').find((button) => button.text() === 'Approve')!;
+		expect(approve.attributes('disabled')).toBeDefined();
 	});
 
 	it('shows the plain-text part as well when it says something else than the HTML part', () => {
@@ -314,7 +368,7 @@ describe('MCP approval card', () => {
 		await flushPromises();
 		expect(run).toHaveBeenCalledWith({ actionId: 'action-1', reviewDigest: 'digest-1' });
 		expect(wrapper.get('[role="alert"]').text()).toBe(
-			'This changed after you opened it. Check the updated details, then approve again.'
+			'The details changed after you opened this, for example because the encryption check has finished. Check them, then approve again.'
 		);
 	});
 

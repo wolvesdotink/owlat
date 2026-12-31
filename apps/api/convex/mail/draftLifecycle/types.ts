@@ -37,6 +37,7 @@ export type DraftState = 'draft' | 'pending_send' | 'scheduled';
 export type RevertReason =
 	| 'user_cancel'
 	| 'from_revoked'
+	| 'agent_stopped'
 	| 'scan_blocked'
 	| 'seal_consent_required'
 	| 'mailbox_limit';
@@ -95,6 +96,7 @@ export type TransitionOutcome =
 				| 'illegal_edge'
 				| 'no_recipients'
 				| 'from_revoked'
+				| 'agent_stopped'
 				| 'undo_token_mismatch'
 				| 'already_draft'
 				| 'sent_folder_missing'
@@ -137,6 +139,7 @@ export const transitionInputValidator = v.union(
 		reason: v.union(
 			v.literal('user_cancel'),
 			v.literal('from_revoked'),
+			v.literal('agent_stopped'),
 			v.literal('scan_blocked'),
 			v.literal('seal_consent_required'),
 			v.literal('mailbox_limit')
@@ -160,6 +163,7 @@ export type AuditLogEffect = {
 		| 'postbox_draft.sent'
 		| 'postbox_draft.cancelled'
 		| 'postbox_draft.from_revoked'
+		| 'postbox_draft.agent_stopped'
 		| 'postbox_draft.scan_blocked'
 		| 'postbox_draft.seal_consent_required'
 		| 'postbox_draft.mailbox_limit';

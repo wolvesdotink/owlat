@@ -69,8 +69,13 @@ export const MAIL_ARRIVAL_TABLES = [
 
 export type MailArrivalTable = (typeof MAIL_ARRIVAL_TABLES)[number];
 
-/** Wiped with the workspace and with the member: actions, then activity, then the clients. */
-export const MCP_TABLES = ['mcpPendingActions', 'mcpClientActivity', 'mcpClients'] as const;
+/** Wiped with the workspace and with the member: what hangs off a client, then the clients. */
+export const MCP_TABLES = [
+	'mcpPendingActions',
+	'mcpOperations',
+	'mcpClientActivity',
+	'mcpClients',
+] as const;
 export type McpTable = (typeof MCP_TABLES)[number];
 
 /** Both marketing notification tables, in the order the organization wipe deletes them. */

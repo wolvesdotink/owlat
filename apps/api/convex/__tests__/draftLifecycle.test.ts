@@ -426,6 +426,7 @@ describe('draftLifecycle.transition — to: draft (revert)', () => {
 		reason:
 			| 'user_cancel'
 			| 'from_revoked'
+			| 'agent_stopped'
 			| 'scan_blocked'
 			| 'seal_consent_required'
 			| 'mailbox_limit';
@@ -433,6 +434,7 @@ describe('draftLifecycle.transition — to: draft (revert)', () => {
 	}> = [
 		{ reason: 'user_cancel', auditAction: 'postbox_draft.cancelled' },
 		{ reason: 'from_revoked', auditAction: 'postbox_draft.from_revoked' },
+		{ reason: 'agent_stopped', auditAction: 'postbox_draft.agent_stopped' },
 		{ reason: 'scan_blocked', auditAction: 'postbox_draft.scan_blocked' },
 		{
 			reason: 'seal_consent_required',

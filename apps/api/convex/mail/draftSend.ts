@@ -33,18 +33,33 @@ import { recordPostboxSendCancelled, recordPostboxSendQueued } from './interpret
  */
 export async function sendHandler(
 	ctx: MutationCtx,
-	args: {
-		draftId: Id<'mailDrafts'>;
-		undoSendDelayMs?: number;
-		scheduledSendAt?: number;
-		allowUnsealed?: boolean;
-		afterSend?: 'keep' | 'done';
-		afterSendChosenAt?: number;
-	}
+	args: SendOptions & { draftId: Id<'mailDrafts'> }
 ): Promise<{ undoToken: string; sendAt: number }> {
 	const draft = await getOrThrow(ctx, args.draftId, 'Draft');
 	const owned = await requireMailboxAccess(ctx, draft.mailboxId);
 	if (!owned.ok) throwForbidden('Draft not accessible');
+	return startSend(ctx, draft, owned, args);
+}
+
+type SendOptions = {
+	undoSendDelayMs?: number;
+	scheduledSendAt?: number;
+	allowUnsealed?: boolean;
+	afterSend?: 'keep' | 'done';
+	afterSendChosenAt?: number;
+};
+
+/**
+ * {@link sendHandler} once the caller is known to be allowed to send from this
+ * mailbox as `sender`. An AI client its owner lets send without asking has no
+ * session and starts here (`mcp/actionRun.ts`).
+ */
+export async function startSend(
+	ctx: MutationCtx,
+	draft: Doc<'mailDrafts'>,
+	sender: { userId: string; mailbox: Doc<'mailboxes'> },
+	args: SendOptions & { isUnattended?: boolean }
+): Promise<{ undoToken: string; sendAt: number }> {
 	// A file the draft was opened to carry is not on it yet (an RSVP's `.ics`).
 	assertNothingOwed(draft);
 	await assertBorrowedFilesPresent(ctx, draft);
@@ -52,7 +67,7 @@ export async function sendHandler(
 	await assertDraftFitsSendingLimit(ctx, draft, args.scheduledSendAt !== undefined);
 
 	// Answer mode gap placeholders block the send (mail/ai/composeDraftStore.ts).
-	await assertNoAnswerGaps(ctx, { kind: 'mailDraft', draftId: args.draftId }, async () => {
+	await assertNoAnswerGaps(ctx, { kind: 'mailDraft', draftId: draft._id }, async () => {
 		const body = await openMailDraftBody(draft);
 		return { html: body.bodyHtml, text: body.bodyText };
 	});
@@ -60,9 +75,11 @@ export async function sendHandler(
 	let isUnsealedSendAllowed = false;
 	if (await isFeatureEnabled(ctx, 'sealedMail')) {
 		const sealState = await ctx.runQuery(internal.mail.draftLifecycle.getSealState, {
-			draftId: args.draftId,
+			draftId: draft._id,
 		});
-		if (!canSendWithSealState(sealState, args.allowUnsealed === true)) {
+		// Whether an unattended send needs its owner was settled before it started
+		// (`mcp/proposals.ts`); dispatch refuses one that still lacks their consent.
+		if (!args.isUnattended && !canSendWithSealState(sealState, args.allowUnsealed === true)) {
 			throwInvalidState(
 				sealState.kind === 'keyChanged'
 					? 'A recipient sealing key changed and must be confirmed before sending'
@@ -76,18 +93,19 @@ export async function sendHandler(
 	// in a session-less scheduled action, so the acting user must be captured
 	// here; the sent-effects reducer copies it onto the message + thread.
 	const now = Date.now();
-	await ctx.db.patch(args.draftId, {
-		sentByUserId: owned.userId,
+	await ctx.db.patch(draft._id, {
+		sentByUserId: sender.userId,
 		isUnsealedSendAllowed,
 		// Only an approval run sets it again, after this send (mcp/actionRun.ts).
 		approvedSend: undefined,
+		isUnattendedSend: args.isUnattended ? true : undefined,
 		doneOnSendAt: doneOnSendCutoff(draft, args, now),
 	});
 
 	const outcome: DraftTransitionOutcome = await ctx.runMutation(
 		internal.mail.draftLifecycle.transition,
 		{
-			draftId: args.draftId,
+			draftId: draft._id,
 			input: args.scheduledSendAt
 				? {
 						to: 'scheduled',
@@ -117,7 +135,7 @@ export async function sendHandler(
 
 	// The thread brief's activity: a reply is on its way (undo window / schedule).
 	await recordPostboxSendQueued(ctx, draft, {
-		userId: owned.userId,
+		userId: sender.userId,
 		undoToken: outcome.undoToken,
 		sendAt: outcome.sendAt,
 		isScheduled: args.scheduledSendAt !== undefined,
@@ -130,8 +148,8 @@ export async function sendHandler(
 	// dispatch this mailbox's mail the message is silently dropped, so
 	// recording a completion would be a lie. Every legitimate send (which by
 	// definition has a transport) still stamps it, for every send.
-	if (await mailboxHasSendTransport(ctx, owned.mailbox)) {
-		await markOnboardingStep(ctx, owned.userId, 'firstSendDone');
+	if (await mailboxHasSendTransport(ctx, sender.mailbox)) {
+		await markOnboardingStep(ctx, sender.userId, 'firstSendDone');
 	}
 
 	return { undoToken: outcome.undoToken!, sendAt: outcome.sendAt! };

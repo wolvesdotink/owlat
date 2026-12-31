@@ -67,17 +67,10 @@ export async function redirectMutedDelivery(
 }
 
 /**
- * Mute + clear the inbox, shared by the thread- and message-addressed
- * mutations. Both entry points re-check mailbox access before calling in.
- *
- * The archive step reuses `mail.messageActions.move` (which owns UID/modseq
- * allocation and the folder counters) rather than re-deriving that arithmetic,
- * exactly like `messageActions.archive` does.
+ * Set the marker, without touching the mail the thread already has in the
+ * inbox. Ctx-only: the caller has checked that it may change the mailbox.
  */
-async function applyMute(
-	ctx: MutationCtx,
-	thread: Doc<'mailThreads'>
-): Promise<{ ok: true; archived: number }> {
+export async function markThreadMuted(ctx: MutationCtx, thread: Doc<'mailThreads'>): Promise<void> {
 	const now = Date.now();
 	// Mute and the per-thread reply alert (mail/threadAlerts.ts) are the two ends
 	// of one axis, so muting disarms the alert rather than leaving a thread that
@@ -90,6 +83,20 @@ async function applyMute(
 	// A muted thread is one the owner opted out of; it has no business sitting
 	// in the Reply Queue asking for an answer.
 	await clearThreadNeedsReply(ctx, thread._id);
+}
+
+/**
+ * Mute + clear the inbox. The caller has gated mailbox access.
+ *
+ * The archive step reuses `mail.messageActions.move` (which owns UID/modseq
+ * allocation and the folder counters) rather than re-deriving that arithmetic,
+ * exactly like `messageActions.archive` does.
+ */
+async function applyMute(
+	ctx: MutationCtx,
+	thread: Doc<'mailThreads'>
+): Promise<{ ok: true; archived: number }> {
+	await markThreadMuted(ctx, thread);
 
 	const archive = await findArchiveFolder(ctx, thread.mailboxId);
 	if (!archive) return { ok: true, archived: 0 };
@@ -119,7 +126,7 @@ async function applyMute(
 }
 
 /** Drop the marker. No-op on a thread that was never muted. */
-async function applyUnmute(ctx: MutationCtx, thread: Doc<'mailThreads'>): Promise<void> {
+export async function unmuteThread(ctx: MutationCtx, thread: Doc<'mailThreads'>): Promise<void> {
 	if (thread.mutedAt == null) return;
 	await ctx.db.patch(thread._id, { mutedAt: undefined, updatedAt: Date.now() });
 }
@@ -143,7 +150,7 @@ export const setMutedForMessage = postboxMutation({
 		if (!owned.ok) throwForbidden('Message not accessible');
 		const thread = await getOrThrow(ctx, message.threadId, 'Thread');
 		if (args.muted) await applyMute(ctx, thread);
-		else await applyUnmute(ctx, thread);
+		else await unmuteThread(ctx, thread);
 		if ((thread.mutedAt != null) !== args.muted) {
 			const event = { userId: owned.userId, isMuted: args.muted, at: Date.now() };
 			await recordMailMuted(ctx, thread._id, event);

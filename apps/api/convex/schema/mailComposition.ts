@@ -65,6 +65,10 @@ export const mailCompositionTables = {
 		// Reply context for threading on send
 		inReplyToMessageId: v.optional(v.id('mailMessages')),
 		threadId: v.optional(v.id('mailThreads')),
+		// The message whose text the draft was opened with, to forward it or to send
+		// it again. An AI client sees the draft only if it may see that message
+		// (`mcp/listReads.ts`).
+		copiedFromMessageId: v.optional(v.id('mailMessages')),
 
 		toAddresses: v.array(v.string()),
 		ccAddresses: v.array(v.string()),
@@ -159,6 +163,10 @@ export const mailCompositionTables = {
 		// approval run after `drafts.send`, cleared by `drafts.send` and on every
 		// revert, so it only ever describes the send in flight.
 		approvedSend: v.optional(mailApprovedSendValidator),
+		// The AI client that wrote this draft sent it without its owner approving it.
+		// Dispatch then checks that the client may still do so. Per send: set or
+		// cleared when a send starts, cleared on every revert.
+		isUnattendedSend: v.optional(v.boolean()),
 		// The sender chose "send and mark done" for this send of a reply. The cutoff
 		// is when they chose it: once the reply is sent, the conversation's Inbox
 		// mail up to then is archived (mail/replyDone.ts) and anything newer stays.
@@ -176,6 +184,9 @@ export const mailCompositionTables = {
 		// drain retry after a lost response reuses the draft it already
 		// created instead of forking a duplicate send.
 		clientNonce: v.optional(v.string()),
+		// The AI client that wrote this draft (`mcp/draftWrites.ts`). A client may
+		// change and send only the drafts that carry its id.
+		createdByMcpClientId: v.optional(v.id('mcpClients')),
 
 		// Scheduled send / undo-send window
 		scheduledSendAt: v.optional(v.number()),

@@ -36,12 +36,7 @@ ALLOWLIST=(
 	"convex/mail/external/oauthConnect.ts|api.mail.external.accounts.getForCurrentUser"
 	"convex/mail/external/oauthConnect.ts|api.mail.external.sharedInbox.getSharedExternalAccount"
 	# An approved MCP action runs inside the approving owner's session.
-	"convex/mcp/actionRun.ts|api.mail.drafts.create"
-	"convex/mcp/actionRun.ts|api.mail.drafts.update"
 	"convex/mcp/actionRun.ts|api.mail.drafts.send"
-	"convex/mcp/actionRun.ts|api.mail.messageActions.archive"
-	"convex/mcp/actionRun.ts|api.mail.messageActions.move"
-	"convex/mcp/actionRun.ts|api.mail.labels.toggleOnThread"
 )
 
 # Every call site as `<file>|<api reference>`, also when the reference sits on

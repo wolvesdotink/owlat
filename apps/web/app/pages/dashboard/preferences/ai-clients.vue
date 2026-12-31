@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { Id } from '@owlat/api/dataModel';
-import type { McpClientAccess } from '~/composables/useMcpClients';
+import type { McpClient } from '~/composables/useMcpClients';
+import type { McpClientSettings } from '~/utils/mcpClientPermissions';
 import { CheckIcon, CopyIcon, PlusIcon } from '@coolicons/vue';
 import { SpinnerIcon } from '@owlat/ui/icons/SpinnerIcon';
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 
 useHead({ title: () => t('dashboard.preferences.aiClients.pageTitle') });
 
@@ -13,7 +14,18 @@ definePageMeta({
 	middleware: 'auth',
 });
 
-const { clients, isLoading, error, refetch, serverUrl, create, revoke } = useMcpClients();
+const {
+	clients,
+	isLoading,
+	error,
+	refetch,
+	serverUrl,
+	create,
+	update,
+	setPaused,
+	pauseAll,
+	revoke,
+} = useMcpClients();
 const {
 	pending,
 	isLoading: isPendingLoading,
@@ -33,24 +45,61 @@ const approvalsLead = computed(
 	() => !isPendingLoading.value && (!!pendingError.value || pending.value.length > 0)
 );
 
-const showCreate = ref(false);
-const isCreating = ref(false);
+// The dialog that connects a new client, or changes the one it was opened for.
+const isDialogOpen = ref(false);
+const clientToEdit = ref<McpClient | null>(null);
+const isSaving = ref(false);
 const reveal = ref<{ token: string; label: string } | null>(null);
-const expandedClientId = ref<Id<'mcpClients'> | null>(null);
 
-async function handleCreate(input: {
-	label: string;
-	mailboxIds: Id<'mailboxes'>[];
-	access: McpClientAccess;
-}) {
-	isCreating.value = true;
+function openDialog(client: McpClient | null) {
+	clientToEdit.value = client;
+	isDialogOpen.value = true;
+}
+
+async function handleSubmit(settings: McpClientSettings) {
+	isSaving.value = true;
 	try {
-		const result = await create(input.label, input.mailboxIds, input.access);
-		if (!result.ok) return;
-		showCreate.value = false;
-		reveal.value = { token: result.result.token, label: input.label };
+		if (clientToEdit.value) {
+			const outcome = await update(clientToEdit.value, settings);
+			if (outcome.ok) isDialogOpen.value = false;
+			return;
+		}
+		const outcome = await create(settings);
+		if (!outcome.ok) return;
+		isDialogOpen.value = false;
+		reveal.value = { token: outcome.result.token, label: settings.label };
 	} finally {
-		isCreating.value = false;
+		isSaving.value = false;
+	}
+}
+
+const pausingId = ref<Id<'mcpClients'> | null>(null);
+
+async function handleSetPaused(id: Id<'mcpClients'>, isPaused: boolean) {
+	pausingId.value = id;
+	try {
+		await setPaused(id, isPaused);
+	} finally {
+		pausingId.value = null;
+	}
+}
+
+const hasRunningClient = computed(() =>
+	clients.value.some(
+		(client) =>
+			client.revokedAt === undefined &&
+			client.pausedAt === undefined &&
+			(client.expiresAt === undefined || client.expiresAt > Date.now())
+	)
+);
+const isPausingAll = ref(false);
+
+async function handlePauseAll() {
+	isPausingAll.value = true;
+	try {
+		await pauseAll();
+	} finally {
+		isPausingAll.value = false;
 	}
 }
 
@@ -68,17 +117,6 @@ async function confirmRevoke() {
 		clientToRevoke.value = null;
 	}
 }
-
-function toggleActivity(id: Id<'mcpClients'>) {
-	expandedClientId.value = expandedClientId.value === id ? null : id;
-}
-
-function formatTime(ts?: number) {
-	if (!ts) return t('common.never');
-	return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
-		ts
-	);
-}
 </script>
 
 <template>
@@ -87,7 +125,7 @@ function formatTime(ts?: number) {
 			class="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
 		>
 			<p class="text-text-secondary">{{ t('dashboard.preferences.aiClients.subheading') }}</p>
-			<UiButton type="button" class="shrink-0" @click="showCreate = true">
+			<UiButton type="button" class="shrink-0" @click="openDialog(null)">
 				<PlusIcon class="w-4 h-4 mr-1.5" />
 				{{ t('dashboard.preferences.aiClients.connect') }}
 			</UiButton>
@@ -150,10 +188,22 @@ function formatTime(ts?: number) {
 		</section>
 
 		<section class="card !p-0">
-			<header class="px-5 py-3 border-b border-border-subtle">
+			<header
+				class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b border-border-subtle"
+			>
 				<h2 class="text-base font-medium">
 					{{ t('dashboard.preferences.aiClients.clientsHeading') }}
 				</h2>
+				<UiButton
+					v-if="hasRunningClient"
+					variant="ghost"
+					size="sm"
+					type="button"
+					:loading="isPausingAll"
+					@click="handlePauseAll"
+				>
+					{{ t('dashboard.preferences.aiClients.pauseAll') }}
+				</UiButton>
 			</header>
 			<div v-if="isLoading" class="p-8 flex justify-center">
 				<SpinnerIcon class="w-5 h-5 text-text-tertiary" />
@@ -163,78 +213,24 @@ function formatTime(ts?: number) {
 				{{ t('dashboard.preferences.aiClients.empty') }}
 			</div>
 			<ul v-else class="divide-y divide-border-subtle">
-				<li v-for="client in clients" :key="client._id" class="px-5 py-3">
-					<div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-						<div class="min-w-0 flex-1">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="font-medium break-words">{{ client.label }}</span>
-								<span class="text-xs text-text-tertiary font-mono">{{ client.tokenPrefix }}…</span>
-								<UiBadge v-if="client.revokedAt" variant="error">{{
-									t('dashboard.preferences.aiClients.revoked')
-								}}</UiBadge>
-								<UiBadge variant="neutral">{{
-									client.access === 'read_write'
-										? t('dashboard.preferences.aiClients.readWrite')
-										: t('dashboard.preferences.aiClients.readOnly')
-								}}</UiBadge>
-							</div>
-							<p class="text-xs text-text-secondary mt-1 break-words">
-								<template v-for="(mailbox, index) in client.mailboxes" :key="mailbox.mailboxId">
-									<span v-if="index > 0"> · </span>
-									<span v-if="mailbox.isAvailable">{{ mailbox.address }}</span>
-									<span v-else class="text-text-tertiary">{{
-										t('dashboard.preferences.aiClients.mailboxUnavailable')
-									}}</span>
-								</template>
-							</p>
-							<p class="text-xs text-text-tertiary mt-0.5">
-								{{
-									t('dashboard.preferences.aiClients.usageLine', {
-										created: formatTime(client.createdAt),
-										lastUsed: formatTime(client.lastUsedAt),
-									})
-								}}
-							</p>
-						</div>
-						<div class="flex items-center gap-1 shrink-0">
-							<UiButton
-								variant="ghost"
-								type="button"
-								:aria-expanded="expandedClientId === client._id"
-								:aria-label="
-									t('dashboard.preferences.aiClients.activityNamed', { name: client.label })
-								"
-								@click="toggleActivity(client._id)"
-							>
-								{{ t('dashboard.preferences.aiClients.activity') }}
-							</UiButton>
-							<UiButton
-								v-if="!client.revokedAt"
-								variant="danger-ghost"
-								type="button"
-								:aria-label="
-									t('dashboard.preferences.aiClients.revokeNamed', { name: client.label })
-								"
-								@click="clientToRevoke = client._id"
-							>
-								{{ t('dashboard.preferences.aiClients.revoke') }}
-							</UiButton>
-						</div>
-					</div>
-					<PreferencesMcpClientActivity
-						v-if="expandedClientId === client._id"
-						:client-id="client._id"
-						class="mt-3"
-					/>
-				</li>
+				<PreferencesMcpClientRow
+					v-for="client in clients"
+					:key="client._id"
+					:client="client"
+					:busy="pausingId === client._id"
+					@edit="openDialog(client)"
+					@set-paused="(isPaused) => handleSetPaused(client._id, isPaused)"
+					@revoke="clientToRevoke = client._id"
+				/>
 			</ul>
 		</section>
 
-		<PreferencesMcpClientCreateDialog
-			v-if="showCreate"
-			:busy="isCreating"
-			@cancel="showCreate = false"
-			@submit="handleCreate"
+		<LazyPreferencesMcpClientDialog
+			v-if="isDialogOpen"
+			:busy="isSaving"
+			:client="clientToEdit"
+			@cancel="isDialogOpen = false"
+			@submit="handleSubmit"
 		/>
 
 		<PreferencesMcpClientTokenReveal

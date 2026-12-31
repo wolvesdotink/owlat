@@ -144,6 +144,9 @@ beforeEach(() => {
 			refetch: vi.fn(),
 			serverUrl: ref('https://api.owlat.test/mcp/postbox'),
 			create: vi.fn(),
+			update: vi.fn(),
+			setPaused: vi.fn(),
+			pauseAll: vi.fn(),
 			revoke: vi.fn(),
 		}),
 		usePostboxFilters: () => ({

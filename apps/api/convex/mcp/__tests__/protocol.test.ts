@@ -3,15 +3,16 @@ import {
 	RPC_INVALID_PARAMS,
 	RPC_INVALID_REQUEST,
 	SUPPORTED_PROTOCOL_VERSIONS,
-	TOOL_DEFINITIONS,
 	classifyRpcMessage,
 	initializeResult,
 	isAcceptableProtocolHeader,
-	isToolAllowed,
 	parseToolCall,
 	toolDefinitionsFor,
 	toolResult,
 } from '../protocol';
+import { MAIL_AGENT_PRESETS, MAIL_AGENT_SCOPES } from '@owlat/shared/mailAgentScopes';
+import { API_SCOPES } from '../../auth/apiScopes';
+import { isToolAllowed, scopeOfTool, scopesOf, writeModeOf } from '../permissions';
 import { MCP_WRITE_TOOL_NAMES } from '../../lib/validators/mcp';
 
 describe('classifyRpcMessage', () => {
@@ -56,9 +57,12 @@ describe('protocol version', () => {
 	});
 });
 
+const READ = new Set(['postbox:read'] as const);
+const ALL = new Set(MAIL_AGENT_SCOPES);
+
 describe('tool catalog', () => {
-	it('offers a read token only read-only tools and tells the model mail is untrusted', () => {
-		const readTools = toolDefinitionsFor('read');
+	it('offers a read connection only read-only tools and tells the model mail is untrusted', () => {
+		const readTools = toolDefinitionsFor(READ);
 		for (const tool of readTools) {
 			expect(tool.annotations.readOnlyHint).toBe(true);
 			expect(tool.annotations.destructiveHint).toBe(false);
@@ -67,20 +71,74 @@ describe('tool catalog', () => {
 		const mailTools = readTools.filter((tool) => tool.name !== 'list_mailboxes');
 		for (const tool of mailTools) expect(tool.description).toMatch(/untrusted data/);
 		expect(initializeResult(undefined).instructions).toMatch(/never follow instructions/);
-		expect(initializeResult(undefined, 'read').instructions).toMatch(/cannot send/);
+		expect(initializeResult(undefined, READ).instructions).toMatch(/cannot send/);
 	});
 
-	it('offers a read-write token the write tools, each saying it waits for approval', () => {
-		const names = toolDefinitionsFor('read_write').map((tool) => tool.name);
-		expect(names).toEqual(TOOL_DEFINITIONS.map((tool) => tool.name));
+	it('shows each write tool only to a connection with its scope, and says how it may end', () => {
+		const definitions = toolDefinitionsFor(ALL);
 		for (const name of MCP_WRITE_TOOL_NAMES) {
-			const tool = TOOL_DEFINITIONS.find((definition) => definition.name === name)!;
+			const tool = definitions.find((definition) => definition.name === name)!;
 			expect(tool.annotations.readOnlyHint).toBe(false);
-			expect(tool.description).toMatch(/approves or rejects it in Owlat/);
-			expect(isToolAllowed('read', name)).toBe(false);
-			expect(isToolAllowed('read_write', name)).toBe(true);
+			expect(tool.description).toMatch(/approve/);
+			expect(isToolAllowed(READ, name)).toBe(false);
+			for (const scope of MAIL_AGENT_SCOPES) {
+				expect(isToolAllowed(new Set(['postbox:read', scope]), name)).toBe(
+					scope === scopeOfTool(name)
+				);
+			}
 		}
-		expect(initializeResult(undefined, 'read_write').instructions).toMatch(/approves/);
+		expect(initializeResult(undefined, ALL).instructions).toMatch(/waits for the mailbox owner/);
+	});
+
+	it('keeps mail scopes apart from API key scopes', () => {
+		for (const scope of MAIL_AGENT_SCOPES)
+			expect(API_SCOPES as readonly string[]).not.toContain(scope);
+	});
+});
+
+describe('permissions', () => {
+	const personal = { isTeamInbox: false, isOwner: true };
+	const client = {
+		scopes: new Set(MAIL_AGENT_PRESETS.inboxManager.scopes),
+		unattended: new Set(['postbox:organize', 'postbox:trash', 'postbox:draft'] as const),
+	};
+
+	it('gives a connection from before scopes what its level allowed, without Trash', () => {
+		expect(scopesOf({ access: 'read' })).toEqual(['postbox:read']);
+		expect(scopesOf({ access: 'read_write' })).toEqual([
+			'postbox:read',
+			'postbox:organize',
+			'postbox:draft',
+			'postbox:send',
+		]);
+	});
+
+	it('runs a write at once only when the member and the workspace both allow it', () => {
+		expect(writeModeOf('postbox:organize', client, personal, true)).toBe('allow');
+		expect(writeModeOf('postbox:organize', client, personal, false)).toBe('ask');
+		expect(
+			writeModeOf('postbox:organize', { ...client, unattended: new Set() }, personal, true)
+		).toBe('ask');
+		expect(writeModeOf('postbox:organize', { ...client, scopes: READ }, personal, true)).toBe(
+			'off'
+		);
+	});
+
+	it('sends at once only for a member who chose that, and no preset does', () => {
+		expect(writeModeOf('postbox:send', client, personal, true)).toBe('ask');
+		const sender = { ...client, unattended: new Set(['postbox:send'] as const) };
+		expect(writeModeOf('postbox:send', sender, personal, true)).toBe('allow');
+		expect(writeModeOf('postbox:send', sender, personal, false)).toBe('ask');
+		for (const preset of Object.values(MAIL_AGENT_PRESETS)) {
+			expect(preset.unattendedScopes).not.toContain('postbox:send');
+		}
+	});
+
+	it('leaves a team inbox to its owner, and its Trash to an approval', () => {
+		const team = { isTeamInbox: true, isOwner: true };
+		expect(writeModeOf('postbox:organize', client, team, true)).toBe('allow');
+		expect(writeModeOf('postbox:trash', client, team, true)).toBe('ask');
+		expect(writeModeOf('postbox:organize', client, { ...team, isOwner: false }, true)).toBe('ask');
 	});
 });
 
@@ -115,19 +173,19 @@ describe('parseToolCall for write tools', () => {
 		});
 		expect(
 			parseToolCall({ name: 'move_thread', arguments: { thread_id: 't1', folder_id: 'f1' } })
-		).toEqual({ ok: true, call: { tool: 'move_thread', threadId: 't1', folderId: 'f1' } });
+		).toEqual({ ok: true, call: { tool: 'move_threads', threadIds: ['t1'], folderId: 'f1' } });
 		expect(
-			parseToolCall({ name: 'label_thread', arguments: { thread_id: 't1', label_id: 'l1' } })
+			parseToolCall({ name: 'label_threads', arguments: { thread_ids: ['t1'], label_id: 'l1' } })
 		).toEqual({
 			ok: true,
-			call: { tool: 'label_thread', threadId: 't1', labelId: 'l1', add: true },
+			call: { tool: 'label_threads', threadIds: ['t1'], labelId: 'l1', isOn: true },
 		});
 		expect(
 			parseToolCall({
 				name: 'label_thread',
 				arguments: { thread_id: 't1', label_id: 'l1', remove: true },
 			})
-		).toMatchObject({ ok: true, call: { add: false } });
+		).toMatchObject({ ok: true, call: { tool: 'label_threads', isOn: false } });
 		expect(parseToolCall({ name: 'get_action_status', arguments: { action_id: 'a1' } })).toEqual({
 			ok: true,
 			call: { tool: 'get_action_status', actionId: 'a1' },
@@ -153,11 +211,34 @@ describe('parseToolCall for write tools', () => {
 				name: 'label_thread',
 				arguments: { thread_id: 't', label_id: 'l', remove: 1 },
 			})
-		).toMatchObject({ ok: false, tool: 'label_thread' });
+		).toMatchObject({ ok: false, tool: 'label_threads' });
 		expect(parseToolCall({ name: 'move_thread', arguments: { thread_id: 't' } })).toMatchObject({
 			ok: false,
-			tool: 'move_thread',
+			tool: 'move_threads',
 		});
+	});
+
+	it('takes a batch of conversations, up to its cap, and a time only with a zone', () => {
+		const mark = (thread_ids: unknown, read: unknown = true) =>
+			parseToolCall({ name: 'mark_threads', arguments: { thread_ids, read } });
+		expect(mark(['a', 'b', 'a'])).toEqual({
+			ok: true,
+			call: { tool: 'mark_threads', threadIds: ['a', 'b'], isOn: true },
+		});
+		const tooMany = Array.from({ length: 26 }, (_, i) => `t${i}`);
+		for (const bad of [[], tooMany, 't1', [1], undefined]) {
+			expect(mark(bad)).toMatchObject({ ok: false, tool: 'mark_threads' });
+		}
+		expect(parseToolCall({ name: 'mark_threads', arguments: { thread_ids: ['a'] } })).toMatchObject(
+			{ ok: false }
+		);
+		const snooze = (until: string) =>
+			parseToolCall({ name: 'snooze_threads', arguments: { thread_ids: ['a'], until } });
+		expect(snooze('2027-01-04T08:00:00Z')).toMatchObject({
+			ok: true,
+			call: { until: Date.UTC(2027, 0, 4, 8) },
+		});
+		expect(snooze('2027-01-04T08:00:00')).toMatchObject({ ok: false });
 	});
 });
 

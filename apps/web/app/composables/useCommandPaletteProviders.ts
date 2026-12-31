@@ -10,6 +10,7 @@ import { useZenMode } from '~/composables/useZenMode';
 import { useGettingStartedControls } from '~/composables/useGettingStartedControls';
 import { usePostboxSignInCode } from '~/composables/postbox/usePostboxSignInCode';
 import { checkForMail } from '~/lib/postboxCheckForMail';
+import { pauseMcpClients } from '~/lib/pauseMcpClients';
 import {
 	CloudDownloadIcon,
 	ExpandIcon,
@@ -18,6 +19,7 @@ import {
 	ListChecklistIcon,
 	LogInIcon,
 	PaperPlaneIcon,
+	PauseIcon,
 	ReloadIcon,
 	ShrinkIcon,
 	SparklesIcon,
@@ -27,7 +29,7 @@ import {
  * Static item providers for the app-wide command palette (AppCommandPalette):
  *   - verbs — what creates something: New campaign, Compose, New contact;
  *   - actions — the verbs that create nothing: Copy latest sign-in code,
- *     Check for mail, Ask knowledge, Zen, the setup checklist, updates;
+ *     Check for mail, Pause all AI clients, Ask knowledge, Zen, the setup checklist, updates;
  *   - sidebar-context switch — offers the OTHER context (Conversations ↔ Sending),
  *     only while the sidebar toggle itself exists (both contexts survived the
  *     feature flags); runs the same last-visited navigation as the toggle;
@@ -161,6 +163,16 @@ export function useCommandPaletteProviders() {
 				subtitle: t('shared.useCommandPaletteProviders.checkForMailSubtitle'),
 				icon: ReloadIcon,
 				run: () => void checkForMail({ client: convex, t, showToast }),
+			});
+		}
+		// Reachable from every page, for the moment a client does something unwanted.
+		if (hasPersonalMail.value && isFeatureEnabled('mail.mcp')) {
+			actions.push({
+				id: 'verb:pause-ai-clients',
+				label: t('shared.useCommandPaletteProviders.pauseAiClients'),
+				subtitle: t('shared.useCommandPaletteProviders.pauseAiClientsSubtitle'),
+				icon: PauseIcon,
+				run: () => void pauseMcpClients({ client: convex, t, showToast }),
 			});
 		}
 		if (isFeatureEnabled('ai.knowledge')) {

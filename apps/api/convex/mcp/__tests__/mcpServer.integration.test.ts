@@ -4,22 +4,27 @@
  * the token lookup, the per-call access check, the read and the activity log
  * all run as they do in production.
  */
-import { convexTest, type TestConvex } from 'convex-test';
-import rateLimiterTest from '@convex-dev/rate-limiter/test';
 import { describe, expect, it, vi } from 'vitest';
-import schema from '../../schema';
-import betterAuthSchema from '../../betterAuth/schema';
 import { api, components, internal } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
-import { betterAuthModules } from '../../__tests__/testModules';
 import { enableFeatures } from '../../__tests__/factories';
-import { _resetSingletonOrgCacheForTests } from '../../lib/sessionOrganization';
+import { seedFolder, seedMailbox, seedMessage } from '../../mail/__tests__/helpers.testlib';
 import {
-	modules,
-	seedFolder,
-	seedMailbox,
-	seedMessage,
-} from '../../mail/__tests__/helpers.testlib';
+	activity,
+	approveShown,
+	callTool,
+	cardOf,
+	digestOf,
+	drafts,
+	last,
+	mailbox,
+	openHarness,
+	pendingRows,
+	readWriteClient,
+	rpc,
+	structured,
+	type Harness,
+} from './mcpHarness.testlib';
 
 const sessionMock = vi.hoisted(() => ({
 	value: { userId: 'user-a', activeOrganizationId: 'org', role: 'editor' } as {
@@ -40,65 +45,10 @@ vi.mock('../../lib/sessionOrganization', async () => {
 	};
 });
 
-type Harness = TestConvex<typeof schema>;
-
-async function harness(): Promise<{ t: Harness; orgId: string }> {
-	_resetSingletonOrgCacheForTests();
-	const t = convexTest(schema, modules);
-	t.registerComponent('betterAuth', betterAuthSchema, betterAuthModules);
-	rateLimiterTest.register(t);
-	const org = (await t.mutation(components.betterAuth.adapter.create, {
-		input: { model: 'organization', data: { name: 'Acme', slug: 'acme', createdAt: 0 } },
-	} as never)) as { _id: string };
-	for (const [userId, role] of [
-		['user-a', 'editor'],
-		['user-b', 'owner'],
-	] as const) {
-		await t.mutation(components.betterAuth.adapter.create, {
-			input: { model: 'member', data: { organizationId: org._id, userId, role, createdAt: 0 } },
-		} as never);
-	}
-	await enableFeatures(t, ['mail.external', 'mail.mcp']);
-	sessionMock.value = { userId: 'user-a', activeOrganizationId: org._id, role: 'editor' };
-	return { t, orgId: org._id };
-}
-
-async function mailbox(t: Harness, orgId: string, userId: string, address: string) {
-	const id = await seedMailbox(t, { userId, organizationId: orgId, address });
-	await seedFolder(t, id, 'inbox');
-	return id;
-}
-
-async function rpc(
-	t: Harness,
-	token: string | null,
-	body: unknown,
-	headers: Record<string, string> = {}
-) {
-	const response = await t.fetch('/mcp/postbox', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			...(token ? { Authorization: `Bearer ${token}` } : {}),
-			...headers,
-		},
-		body: JSON.stringify(body),
-	});
-	const text = await response.text();
-	return { status: response.status, body: text ? JSON.parse(text) : null };
-}
-
-function callTool(t: Harness, token: string, name: string, args: Record<string, unknown> = {}) {
-	return rpc(t, token, {
-		jsonrpc: '2.0',
-		id: 7,
-		method: 'tools/call',
-		params: { name, arguments: args },
-	});
-}
-
-async function activity(t: Harness) {
-	return t.run((ctx) => ctx.db.query('mcpClientActivity').collect());
+async function harness() {
+	const opened = await openHarness();
+	sessionMock.value = { userId: 'user-a', activeOrganizationId: opened.orgId, role: 'editor' };
+	return opened;
 }
 
 describe('MCP client tokens', () => {
@@ -144,6 +94,8 @@ describe('MCP client tokens', () => {
 		});
 		const result = await callTool(t, token, 'list_mailboxes');
 		expect(result.body.result.isError).toBe(true);
+		const tools = await rpc(t, token, { jsonrpc: '2.0', id: 2, method: 'tools/list' });
+		expect(tools.body.result.tools).toEqual([]);
 		await expect(t.query(api.mcp.clients.list, {})).rejects.toThrow();
 	});
 });
@@ -184,8 +136,11 @@ describe('POST /mcp/postbox', () => {
 			'list_mailboxes',
 			'list_folders',
 			'list_labels',
+			'list_threads',
 			'search_mail',
 			'read_thread',
+			'list_drafts',
+			'read_draft',
 		]);
 	});
 
@@ -202,7 +157,13 @@ describe('POST /mcp/postbox', () => {
 
 		const listed = await callTool(t, token, 'list_mailboxes');
 		expect(listed.body.result.structuredContent.mailboxes).toEqual([
-			{ mailbox_id: chosen, address: 'a@owlat.test', name: 'a@owlat.test', kind: 'personal' },
+			{
+				mailbox_id: chosen,
+				address: 'a@owlat.test',
+				name: 'a@owlat.test',
+				kind: 'personal',
+				may: { organize: 'off', trash: 'off', draft: 'off', send: 'off' },
+			},
 		]);
 
 		const found = await callTool(t, token, 'search_mail', { query: 'subject:contract' });
@@ -411,58 +372,6 @@ describe('POST /mcp/postbox', () => {
 	});
 });
 
-async function readWriteClient(t: Harness, mailboxIds: Id<'mailboxes'>[]) {
-	return t.mutation(api.mcp.clients.create, {
-		label: 'Claude',
-		mailboxIds,
-		access: 'read_write',
-	});
-}
-
-type ActionAnswer = {
-	action_id: Id<'mcpPendingActions'>;
-	status: string;
-	draft_id?: string;
-	error?: string;
-};
-
-function structured(result: { body: { result: { structuredContent: unknown } } }) {
-	return result.body.result.structuredContent as ActionAnswer;
-}
-
-function last<T>(rows: T[]): T | undefined {
-	return rows[rows.length - 1];
-}
-
-async function pendingRows(t: Harness) {
-	return t.run((ctx) => ctx.db.query('mcpPendingActions').collect());
-}
-
-async function drafts(t: Harness) {
-	return t.run((ctx) => ctx.db.query('mailDrafts').collect());
-}
-
-/** The full review the approval card loads for one action. */
-async function cardOf(t: Harness, actionId: Id<'mcpPendingActions'>) {
-	const card = await t.query(api.mcp.actions.getReview, { actionId });
-	if (!card) throw new Error('no card for that action');
-	return card;
-}
-
-/** Approve an action as its card showed it. */
-async function approveShown(t: Harness, actionId: Id<'mcpPendingActions'>) {
-	return t.mutation(api.mcp.actions.approve, {
-		actionId,
-		reviewDigest: await digestOf(t, actionId),
-	});
-}
-
-async function digestOf(t: Harness, actionId: Id<'mcpPendingActions'>): Promise<string> {
-	const card = (await cardOf(t, actionId)) as { reviewDigest?: string | null };
-	if (!card.reviewDigest) throw new Error('the card carries no review digest');
-	return card.reviewDigest;
-}
-
 describe('write tools', () => {
 	it('are neither listed for nor callable by a read token', async () => {
 		const { t, orgId } = await harness();
@@ -565,7 +474,7 @@ describe('write tools', () => {
 		await approveShown(t, created.action_id);
 		const [draft] = await drafts(t);
 		const first = structured(await callTool(t, token, 'send_draft', { draft_id: draft!._id }));
-		const second = structured(await callTool(t, token, 'send_draft', { draft_id: draft!._id }));
+		const second = structured(await callTool(t, token, 'discard_draft', { draft_id: draft!._id }));
 		await approveShown(t, first.action_id);
 		const { undoToken } = (await drafts(t))[0]!;
 		expect(undoToken).toBeDefined();
@@ -577,7 +486,7 @@ describe('write tools', () => {
 		);
 		expect(status).toMatchObject({ status: 'failed', error: failed.failureMessage });
 		expect((await activity(t)).slice(-2)[0]).toMatchObject({
-			tool: 'send_draft',
+			tool: 'discard_draft',
 			outcome: 'error',
 		});
 	});
@@ -1063,6 +972,24 @@ describe('send approval binds what dispatch derives', () => {
 		});
 	});
 
+	it('sends unsealed once approved when the member’s own address has no signing key', async () => {
+		const { t, orgId } = await harness();
+		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');
+		await sealable(t, 'MIA-KEY-1');
+		await t.run(async (ctx) => {
+			const signer = await ctx.db.query('keyVault').first();
+			await ctx.db.patch(signer!._id, { isActive: false });
+		});
+		const { token } = await readWriteClient(t, [own]);
+		const { draftId, actionId } = await pendingSend(t, token, own);
+
+		expect((await cardOf(t, actionId)).details).toMatchObject({
+			sealing: { isSealed: false, reason: 'no_signing_key' },
+		});
+		expect(await approveShown(t, actionId)).toEqual({ status: 'approved' });
+		expect((await t.run((ctx) => ctx.db.get(draftId)))!.state).toBe('pending_send');
+	});
+
 	it('shows the text inside an interactive block of a designed send', async () => {
 		const { t, orgId } = await harness();
 		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');
@@ -1155,7 +1082,7 @@ describe('approval list', () => {
 		const large = 'x'.repeat(100_000);
 		// One client's request rate allows 15 calls in a burst, so four clients ask for the 50.
 		for (const count of [13, 13, 12, 12]) {
-			const { token } = await readWriteClient(t, [own]);
+			const { clientId, token } = await readWriteClient(t, [own]);
 			for (let index = 0; index < count; index++) {
 				const draftId = await t.run((ctx) =>
 					ctx.db.insert('mailDrafts', {
@@ -1168,6 +1095,7 @@ describe('approval list', () => {
 						bodyHtml: `<p>${index} ${large}</p>`,
 						bodyText: `${index} ${large}`,
 						attachments: [],
+						createdByMcpClientId: clientId,
 						state: 'draft',
 						lastEditedAt: 0,
 						createdAt: 0,
@@ -1200,7 +1128,7 @@ describe('approval list', () => {
 });
 
 describe('activity log', () => {
-	it('keeps the newest entries per client and drops the oldest', async () => {
+	it('trims to the newest entries per client, away from the calls that add them', async () => {
 		const { t, orgId } = await harness();
 		const own = await mailbox(t, orgId, 'user-a', 'a@owlat.test');
 		const { clientId, token } = await t.mutation(api.mcp.clients.create, {
@@ -1219,14 +1147,19 @@ describe('activity log', () => {
 				});
 				first ??= id;
 			}
-			await ctx.db.patch(clientId, { activityCount: 200 });
 			return first!;
 		});
+		const before = await t.run((ctx) => ctx.db.get(clientId));
 		await callTool(t, token, 'list_mailboxes');
+		// Two parallel calls would conflict on anything a call wrote on the client.
+		expect({ ...(await t.run((ctx) => ctx.db.get(clientId))), lastUsedAt: undefined }).toEqual({
+			...before,
+			lastUsedAt: undefined,
+		});
+		await t.mutation(internal.mcp.activity.trim, { clientId });
 		const rows = await activity(t);
 		expect(rows).toHaveLength(200);
 		expect(rows.some((row) => row._id === oldest)).toBe(false);
-		expect((await t.run((ctx) => ctx.db.get(clientId)))!.activityCount).toBe(200);
 		expect(await t.query(api.mcp.activity.list, { clientId })).toHaveLength(50);
 	});
 });

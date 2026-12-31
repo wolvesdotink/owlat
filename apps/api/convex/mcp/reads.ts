@@ -6,27 +6,45 @@
  * normalized here, so a malformed or foreign id is a refusal, not a throw. No
  * tool writes: reading a thread does not mark it read.
  *
- * Mail text leaves through `scrubForInjection`, the filter the in-app assistant
- * applies to retrieved content, and `mcp/protocol.ts` fences the whole result
- * as untrusted data.
+ * Mail text leaves through `mcp/mailText.ts`, which withholds what the
+ * connection may not see and filters the rest, and `mcp/protocol.ts` fences the
+ * whole result as untrusted data.
  */
 
 import { v } from 'convex/values';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
-import { htmlToPlainText } from '@owlat/shared/html';
 import { parseSearchQuery } from '@owlat/shared/mailSearch';
 import { scrubForInjection } from '../assistant/prompt';
 import { openStoredInlineBody } from '../lib/messageBodyStore';
 import { normalizeClause } from '../mail/mailbox/searchClause';
 import { searchMailbox, searchMailboxes } from '../mail/mailbox/search';
-import { resolveMcpAccess } from './access';
+import { SEARCH_LIMIT_MAX } from './readTools';
+import { accessRefusal, resolveMcpAccess, writeModesIn, type McpReach } from './access';
+import {
+	bodyFields,
+	isSealedMail,
+	plainBody,
+	scrubbed,
+	shownSubject,
+	withheldFor,
+} from './mailText';
+import type { McpScopes } from './permissions';
 import type { McpActivityOutcome } from '../lib/validators/mcp';
 
-/** Longest body one message returns; the rest is cut and flagged. */
-const BODY_MAX_CHARS = 20_000;
+/** A stored body larger than this stays out of the action that would load it. */
+const STORED_BODY_MAX_BYTES = 4 * 1024 * 1024;
 
 type Audit = { mailboxId?: Id<'mailboxes'>; threadId?: Id<'mailThreads'>; resultCount?: number };
+
+/** A body still to load, and what decides whether the client may see it. */
+export type StoredBody = {
+	index: number;
+	subject: string;
+	textBodyStorageId?: Id<'_storage'>;
+	htmlBodyStorageId?: Id<'_storage'>;
+	isSecurityShown: boolean;
+};
 
 export type ToolOutcome =
 	| {
@@ -37,53 +55,63 @@ export type ToolOutcome =
 			logAs?: McpActivityOutcome;
 			// Owlat's own words about an action, not mail: sent without the untrusted fence.
 			isAction?: true;
+			// Bodies kept in file storage, which a query cannot read: the HTTP action
+			// fills them into `payload.messages` (`mcp/storedBodies.ts`).
+			storedBodies?: StoredBody[];
 	  }
 	| { status: 'denied' | 'invalid'; message: string; audit: Audit };
 
-const NO_ACCESS = 'This connection no longer has access. Ask its owner to check it in Owlat.';
-const UNKNOWN_MAILBOX = 'No mailbox with that id is available to this connection.';
+export const UNKNOWN_MAILBOX = 'No mailbox with that id is available to this connection.';
 
-function denied(message: string, audit: Audit = {}): ToolOutcome {
+export function denied(message: string, audit: Audit = {}): ToolOutcome {
 	return { status: 'denied', message, audit };
 }
 
-function iso(ms: number): string {
+export function iso(ms: number): string {
 	return new Date(ms).toISOString();
 }
 
-function scrubbed(text: string | undefined): string {
-	return text ? scrubForInjection(text) : '';
-}
-
-function person(address: string, name: string | undefined) {
+export function person(address: string, name: string | undefined) {
 	return name ? { name: scrubForInjection(name), address } : { address };
 }
 
 /** The client's mailbox with this wire id, or null when it is not one of them. */
-async function pickMailbox(
+export async function pickMailbox(
 	ctx: QueryCtx,
 	clientId: Id<'mcpClients'>,
 	rawMailboxId: string
-): Promise<{ ok: true; mailbox: Doc<'mailboxes'> } | { ok: false; outcome: ToolOutcome }> {
+): Promise<
+	{ ok: true; mailbox: Doc<'mailboxes'>; access: McpReach } | { ok: false; outcome: ToolOutcome }
+> {
 	const access = await resolveMcpAccess(ctx, clientId);
-	if (!access.ok) return { ok: false, outcome: denied(NO_ACCESS) };
+	if (!access.ok) return { ok: false, outcome: denied(accessRefusal(access.reason)) };
 	const mailboxId = ctx.db.normalizeId('mailboxes', rawMailboxId);
 	const mailbox = mailboxId ? access.mailboxes.find((m) => m._id === mailboxId) : undefined;
 	if (!mailbox) return { ok: false, outcome: denied(UNKNOWN_MAILBOX) };
-	return { ok: true, mailbox };
+	return { ok: true, mailbox, access };
 }
 
 export const listMailboxes = internalQuery({
 	args: { clientId: v.id('mcpClients') },
 	handler: async (ctx, args): Promise<ToolOutcome> => {
 		const access = await resolveMcpAccess(ctx, args.clientId);
-		if (!access.ok) return denied(NO_ACCESS);
-		const mailboxes = access.mailboxes.map((mailbox) => ({
-			mailbox_id: mailbox._id,
-			address: mailbox.address,
-			name: mailbox.displayName?.trim() || mailbox.address,
-			kind: mailbox.scope === 'shared' ? 'team_inbox' : 'personal',
-		}));
+		if (!access.ok) return denied(accessRefusal(access.reason));
+		const mailboxes = [];
+		for (const mailbox of access.mailboxes) {
+			const modeOf = await writeModesIn(ctx, access, mailbox);
+			mailboxes.push({
+				mailbox_id: mailbox._id,
+				address: mailbox.address,
+				name: mailbox.displayName?.trim() || mailbox.address,
+				kind: mailbox.scope === 'shared' ? 'team_inbox' : 'personal',
+				may: {
+					organize: modeOf('postbox:organize'),
+					trash: modeOf('postbox:trash'),
+					draft: modeOf('postbox:draft'),
+					send: modeOf('postbox:send'),
+				},
+			});
+		}
 		return { status: 'ok', payload: { mailboxes }, audit: { resultCount: mailboxes.length } };
 	},
 });
@@ -134,20 +162,45 @@ export const listLabels = internalQuery({
 	},
 });
 
-function searchHit(message: Doc<'mailMessages'>) {
+/** A message as the lists show it, with the text the connection may see. */
+async function searchHit(ctx: QueryCtx, message: Doc<'mailMessages'>, scopes: McpScopes) {
+	const body = plainBody(await openStoredInlineBody(ctx.db, message));
+	const withheld = withheldFor(message, body, scopes);
 	return {
-		message_id: message._id,
-		thread_id: message.threadId,
-		mailbox_id: message.mailboxId,
-		from: person(message.fromAddress, message.fromName),
-		to: message.toAddresses,
-		subject: scrubbed(message.subject),
-		snippet: scrubbed(message.snippet),
-		received_at: iso(message.receivedAt),
-		unread: !message.flagSeen,
-		flagged: message.flagFlagged,
-		has_attachments: message.attachments.length > 0,
+		withheld,
+		hit: {
+			message_id: message._id,
+			thread_id: message.threadId,
+			mailbox_id: message.mailboxId,
+			folder_id: message.folderId,
+			from: person(message.fromAddress, message.fromName),
+			to: message.toAddresses,
+			subject: shownSubject(message.subject, withheld),
+			...(withheld ? { text_withheld: withheld } : { snippet: scrubbed(message.snippet) }),
+			received_at: iso(message.receivedAt),
+			unread: !message.flagSeen,
+			flagged: message.flagFlagged,
+			label_ids: message.labelIds,
+			has_attachments: message.attachments.length > 0,
+		},
 	};
+}
+
+/**
+ * Does the search compare text of the mail itself, or the names of its files? Then a hit on a withheld
+ * message would confirm a guess about them, code by code, so it is left out.
+ */
+function searchesText(clause: ReturnType<typeof normalizeClause>): boolean {
+	const { text, phrases, subject, filename, not } = clause;
+	return Boolean(
+		text ||
+		phrases?.length ||
+		subject ||
+		filename ||
+		not?.text?.length ||
+		not?.subject?.length ||
+		not?.filename?.length
+	);
 }
 
 export const searchMail = internalQuery({
@@ -160,7 +213,7 @@ export const searchMail = internalQuery({
 	},
 	handler: async (ctx, args): Promise<ToolOutcome> => {
 		const access = await resolveMcpAccess(ctx, args.clientId);
-		if (!access.ok) return denied(NO_ACCESS);
+		if (!access.ok) return denied(accessRefusal(access.reason));
 		let targets = access.mailboxes.map((mailbox) => mailbox._id);
 		if (args.mailboxId !== undefined) {
 			const wanted = ctx.db.normalizeId('mailboxes', args.mailboxId);
@@ -171,11 +224,19 @@ export const searchMail = internalQuery({
 		const clauses = [primary, ...(or ?? [])].map(normalizeClause);
 		// One mailbox pages natively, so free text reaches every match. Across
 		// several, free text gives one page per mailbox, as in the web app.
+		// A text search reads full pages whatever the limit: with a page of one, an
+		// empty page that has a next one would tell that a withheld message matched.
+		const isTextSearch = clauses.some(searchesText);
+		const limit = isTextSearch ? SEARCH_LIMIT_MAX : args.limit;
 		const page =
 			targets.length === 1
-				? await searchMailbox(ctx, targets[0]!, clauses, args.limit, args.cursor)
-				: await searchMailboxes(ctx, targets, clauses, args.limit, args.cursor);
-		const results = page.messages.map(searchHit);
+				? await searchMailbox(ctx, targets[0]!, clauses, limit, args.cursor)
+				: await searchMailboxes(ctx, targets, clauses, limit, args.cursor);
+		const results = [];
+		for (const message of page.messages) {
+			const { hit, withheld } = await searchHit(ctx, message, access.scopes);
+			if (!(isTextSearch && withheld)) results.push(hit);
+		}
 		return {
 			status: 'ok',
 			payload: { results, next_cursor: page.nextCursor },
@@ -187,29 +248,58 @@ export const searchMail = internalQuery({
 	},
 });
 
-async function threadMessage(ctx: QueryCtx, message: Doc<'mailMessages'>) {
-	const inline = await openStoredInlineBody(ctx.db, message);
-	const plain =
-		inline.text || (inline.html ? htmlToPlainText(inline.html, { preserveBreaks: true }) : '');
-	// Bodies over the inline threshold live in storage blobs, which a query
-	// cannot read; the snippet stands in and the flag says so.
+async function isStoredBodyLoadable(ctx: QueryCtx, message: Doc<'mailMessages'>): Promise<boolean> {
+	const storageId = message.textBodyStorageId ?? message.htmlBodyStorageId;
+	const file = storageId ? await ctx.db.system.get(storageId) : null;
+	return file !== null && file.size <= STORED_BODY_MAX_BYTES;
+}
+
+/**
+ * One message of a conversation. A body kept in file storage comes back as the
+ * snippet, with `stored` naming what the HTTP action still has to load.
+ */
+async function threadMessage(
+	ctx: QueryCtx,
+	message: Doc<'mailMessages'>,
+	scopes: McpScopes
+): Promise<{ shown: Record<string, unknown>; stored?: Omit<StoredBody, 'index'> }> {
+	const plain = plainBody(await openStoredInlineBody(ctx.db, message));
+	const withheld = withheldFor(message, plain, scopes);
 	const isStoredElsewhere = !plain && message.snippet !== '';
-	const isTruncated = plain.length > BODY_MAX_CHARS;
-	return {
+	const shown = {
 		message_id: message._id,
+		folder_id: message.folderId,
 		from: person(message.fromAddress, message.fromName),
 		to: message.toAddresses,
 		cc: message.ccAddresses,
 		date: iso(message.receivedAt),
-		subject: scrubbed(message.subject),
-		body: scrubbed(isStoredElsewhere ? message.snippet : plain.slice(0, BODY_MAX_CHARS)),
-		...(isTruncated ? { body_truncated: true } : {}),
-		...(isStoredElsewhere ? { body_is_snippet_only: true } : {}),
+		subject: shownSubject(message.subject, withheld),
+		unread: !message.flagSeen,
+		...(withheld
+			? { body: '', text_withheld: withheld }
+			: isStoredElsewhere
+				? { body: scrubbed(message.snippet), body_is_snippet_only: true }
+				: bodyFields(plain)),
 		...(message.flagDraft ? { draft: true } : {}),
-		attachments: message.attachments.map((attachment) => ({
-			filename: scrubForInjection(attachment.filename),
-			size: attachment.size,
-		})),
+		attachments:
+			isSealedMail(message) && withheld
+				? []
+				: message.attachments.map((attachment) => ({
+						filename: scrubForInjection(attachment.filename),
+						size: attachment.size,
+					})),
+	};
+	if (withheld || !isStoredElsewhere || !(await isStoredBodyLoadable(ctx, message))) {
+		return { shown };
+	}
+	return {
+		shown,
+		stored: {
+			subject: message.subject,
+			...(message.textBodyStorageId ? { textBodyStorageId: message.textBodyStorageId } : {}),
+			...(message.htmlBodyStorageId ? { htmlBodyStorageId: message.htmlBodyStorageId } : {}),
+			isSecurityShown: scopes.has('postbox:security-mail') || message.outbound !== undefined,
+		},
 	};
 }
 
@@ -263,7 +353,7 @@ export const readThread = internalQuery({
 	},
 	handler: async (ctx, args): Promise<ToolOutcome> => {
 		const access = await resolveMcpAccess(ctx, args.clientId);
-		if (!access.ok) return denied(NO_ACCESS);
+		if (!access.ok) return denied(accessRefusal(access.reason));
 		const seedId = ctx.db.normalizeId('mailMessages', args.messageId);
 		const seed = seedId ? await ctx.db.get(seedId) : null;
 		// A message outside the client's mailboxes reads exactly like a missing
@@ -290,7 +380,12 @@ export const readThread = internalQuery({
 			.filter((message) => message.mailboxId === seed.mailboxId)
 			.reverse();
 		const messages = [];
-		for (const message of inMailbox) messages.push(await threadMessage(ctx, message));
+		const storedBodies: StoredBody[] = [];
+		for (const message of inMailbox) {
+			const { shown, stored } = await threadMessage(ctx, message, access.scopes);
+			if (stored) storedBodies.push({ index: messages.length, ...stored });
+			messages.push(shown);
+		}
 		return {
 			status: 'ok',
 			payload: {
@@ -300,6 +395,7 @@ export const readThread = internalQuery({
 				has_older_messages: hasOlder,
 			},
 			audit: { mailboxId: seed.mailboxId, threadId: seed.threadId, resultCount: messages.length },
+			...(storedBodies.length > 0 ? { storedBodies } : {}),
 		};
 	},
 });

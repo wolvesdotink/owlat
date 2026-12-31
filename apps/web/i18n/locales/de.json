@@ -7838,27 +7838,99 @@
 				},
 				"undo": "Um das rückgängig zu machen, entferne Owlat in den Einstellungen deines Browsers: in Chrome oder Edge unter Website-Einstellungen → Protokoll-Handler, in Firefox unter Einstellungen → Allgemein → Anwendungen, neben mailto."
 			},
-			"mcpClientCreateDialog": {
+			"mcpClientDialog": {
 				"title": "KI-Programm verbinden",
+				"editTitle": "{name} ändern",
 				"nameLabel": "Bezeichnung",
 				"namePlaceholder": "Claude auf meinem Laptop",
-				"mailboxesLegend": "Postfächer, die es lesen darf",
+				"mailboxesLegend": "Postfächer, die es öffnen darf",
 				"noMailboxes": "Du hast noch kein Postfach, das du teilen kannst.",
-				"accessLegend": "Was es tun darf",
-				"readOption": "Nur lesen",
-				"readHint": "Mail in diesen Postfächern durchsuchen und lesen. Es kann nichts senden oder ändern.",
-				"readWriteOption": "Lesen und um Schreiben bitten",
-				"readWriteHint": "Außerdem darum bitten, Entwürfe anzulegen und zu senden und Unterhaltungen zu archivieren, zu verschieben oder zu labeln. Nichts passiert, bevor du es in Owlat freigibst.",
-				"submit": "Token erstellen"
+				"endLabel": "Endet am (optional)",
+				"endHint": "Nach diesem Tag funktioniert das Token nicht mehr. Lass das Feld leer, wenn die Verbindung kein Ende haben soll.",
+				"endPast": "Wähl heute oder einen späteren Tag.",
+				"submit": "Token erstellen",
+				"save": "Speichern"
+			},
+			"mcpPermissionFields": {
+				"legend": "Was es tun darf",
+				"readOnly": "Nur lesen",
+				"readOnlyHint": "Mail in diesen Postfächern durchsuchen und lesen. Es kann nichts senden oder ändern.",
+				"assistant": "Assistent, fragt jedes Mal",
+				"assistantHint": "Außerdem Mail ordnen, Entwürfe schreiben und senden. Nichts passiert, bevor du es in Owlat freigibst.",
+				"inboxManager": "Postfach-Manager",
+				"inboxManagerHint": "Ordnet Mail und schreibt Entwürfe, ohne zu fragen. Senden und Verschieben in den Papierkorb oder Spam warten auf dich.",
+				"custom": "Eigene Auswahl",
+				"customHint": "Entscheide für jede Art von Änderung einzeln.",
+				"customSendHint": "Entscheide für jede Art von Änderung einzeln, zum Beispiel dass es senden darf, ohne zu fragen.",
+				"sendsUnattended": "Es kann in deinem Namen an alle schreiben, bevor du es siehst, und gesendete Mail lässt sich nicht zurückholen. Eine Mail, die es liest, könnte versuchen, es dazu zu verleiten.",
+				"alwaysAsks": "Jede Änderung wartet auf deine Freigabe. Ein Admin kann erlauben, dass KI-Programme handeln, ohne zu fragen.",
+				"modes": {
+					"off": "Nicht erlaubt",
+					"ask": "Erst fragen",
+					"unattended": "Ohne zu fragen"
+				},
+				"scopes": {
+					"organize": "Ordnen",
+					"organizeHint": "Als gelesen markieren, mit Stern versehen, archivieren, verschieben, labeln, zurückstellen, anheften und stummschalten; Ordner und Labels anlegen.",
+					"trash": "Papierkorb und Spam",
+					"trashHint": "Unterhaltungen dorthin und zurück verschieben. Endgültig löschen kann es nie.",
+					"draft": "Entwürfe",
+					"draftHint": "Eigene Entwürfe schreiben, ändern und verwerfen. Deine kann es nicht anfassen.",
+					"send": "Senden",
+					"sendHint": "Eigene Entwürfe senden."
+				},
+				"sensitiveLegend": "Sensible Mail",
+				"sensitiveHint": "Ohne diese Erlaubnis sieht das Programm, wer wann geschrieben hat, aber nicht den Inhalt.",
+				"securityMail": "Anmeldecodes und Sicherheitsmails",
+				"securityMailHint": "Login-Codes, Links zum Zurücksetzen von Passwörtern und Kontowarnungen. Wer sie liest, kommt in deine anderen Konten.",
+				"sealedMail": "Ende-zu-Ende-verschlüsselte Mail",
+				"sealedMailHint": "Der Text verlässt die Verschlüsselung und geht an die KI-App und ihren Anbieter."
+			},
+			"mcpClientChanges": {
+				"heading": "Änderungen, die du rückgängig machen kannst",
+				"undoHour": "Letzte Stunde rückgängig machen",
+				"undoDay": "Letzten Tag rückgängig machen",
+				"conversations": "{count} Unterhaltung | {count} Unterhaltungen",
+				"undo": "Rückgängig",
+				"undoNamed": "Rückgängig machen: {change}, {time}",
+				"undone": "Rückgängig gemacht",
+				"partlyUndone": "Teilweise rückgängig gemacht",
+				"partial": "{restored} von {total} zurückgesetzt. Der Rest wurde seitdem geändert.",
+				"undoing": "Das Programm ist pausiert. Seine Änderungen werden rückgängig gemacht.",
+				"undoHourTitle": "Änderungen von {name} aus der letzten Stunde rückgängig machen?",
+				"undoDayTitle": "Änderungen von {name} vom letzten Tag rückgängig machen?",
+				"undoSinceDescription": "Das Programm wird zuerst pausiert. Mail, die seitdem geändert wurde, bleibt, wie sie ist. Gesendete Mail lässt sich nicht zurückholen.",
+				"undoSinceConfirm": "Pausieren und rückgängig machen",
+				"undoOperation": "Änderung des KI-Programms rückgängig machen",
+				"undoSinceOperation": "Änderungen des KI-Programms rückgängig machen"
 			},
 			"mcpPendingActionCard": {
 				"titles": {
 					"createDraft": "{client} möchte einen Entwurf anlegen",
+					"updateDraft": "{client} möchte einen Entwurf ändern",
+					"discardDraft": "{client} möchte einen Entwurf verwerfen",
 					"sendDraft": "{client} möchte eine E-Mail senden",
-					"archiveThread": "{client} möchte eine Unterhaltung archivieren",
-					"moveThread": "{client} möchte eine Unterhaltung verschieben",
-					"labelThread": "{client} möchte eine Unterhaltung labeln",
-					"unlabelThread": "{client} möchte ein Label entfernen"
+					"markRead": "{client} möchte eine Unterhaltung als gelesen markieren | {client} möchte {count} Unterhaltungen als gelesen markieren",
+					"markUnread": "{client} möchte eine Unterhaltung als ungelesen markieren | {client} möchte {count} Unterhaltungen als ungelesen markieren",
+					"star": "{client} möchte eine Unterhaltung mit einem Stern versehen | {client} möchte {count} Unterhaltungen mit einem Stern versehen",
+					"unstar": "{client} möchte einen Stern entfernen | {client} möchte den Stern von {count} Unterhaltungen entfernen",
+					"archive": "{client} möchte eine Unterhaltung archivieren | {client} möchte {count} Unterhaltungen archivieren",
+					"unarchive": "{client} möchte eine Unterhaltung zurück in den Posteingang verschieben | {client} möchte {count} Unterhaltungen zurück in den Posteingang verschieben",
+					"move": "{client} möchte eine Unterhaltung verschieben | {client} möchte {count} Unterhaltungen verschieben",
+					"label": "{client} möchte eine Unterhaltung labeln | {client} möchte {count} Unterhaltungen labeln",
+					"unlabel": "{client} möchte ein Label entfernen | {client} möchte ein Label von {count} Unterhaltungen entfernen",
+					"snooze": "{client} möchte eine Unterhaltung zurückstellen | {client} möchte {count} Unterhaltungen zurückstellen",
+					"unsnooze": "{client} möchte eine Zurückstellung beenden | {client} möchte die Zurückstellung von {count} Unterhaltungen beenden",
+					"pin": "{client} möchte eine Unterhaltung anheften | {client} möchte {count} Unterhaltungen anheften",
+					"unpin": "{client} möchte eine Unterhaltung lösen | {client} möchte {count} Unterhaltungen lösen",
+					"mute": "{client} möchte eine Unterhaltung stummschalten | {client} möchte {count} Unterhaltungen stummschalten",
+					"unmute": "{client} möchte die Stummschaltung einer Unterhaltung aufheben | {client} möchte die Stummschaltung von {count} Unterhaltungen aufheben",
+					"trash": "{client} möchte eine Unterhaltung in den Papierkorb verschieben | {client} möchte {count} Unterhaltungen in den Papierkorb verschieben",
+					"restore": "{client} möchte eine Unterhaltung aus dem Papierkorb wiederherstellen | {client} möchte {count} Unterhaltungen aus dem Papierkorb wiederherstellen",
+					"reportSpam": "{client} möchte eine Unterhaltung als Spam melden | {client} möchte {count} Unterhaltungen als Spam melden",
+					"notSpam": "{client} möchte eine Unterhaltung aus dem Spam holen | {client} möchte {count} Unterhaltungen aus dem Spam holen",
+					"createFolder": "{client} möchte einen Ordner anlegen",
+					"createLabel": "{client} möchte ein Label anlegen"
 				},
 				"asked": "Gefragt {time}",
 				"to": "An",
@@ -7866,7 +7938,7 @@
 				"bcc": "Bcc",
 				"subject": "Betreff",
 				"inReplyTo": "Antwort auf",
-				"conversation": "Unterhaltung",
+				"conversation": "Unterhaltung | Unterhaltungen",
 				"folder": "Ordner",
 				"label": "Label",
 				"noSubject": "(kein Betreff)",
@@ -7896,7 +7968,18 @@
 				"inaccessible": "Du hast keinen Zugriff mehr auf dieses Postfach, deshalb ist ausgeblendet, was diese Aktion ändern würde.",
 				"approve": "Freigeben",
 				"approveSend": "Freigeben und senden",
-				"reject": "Ablehnen"
+				"reject": "Ablehnen",
+				"name": "Bezeichnung",
+				"until": "Bis",
+				"sendAt": "Geht raus",
+				"draftChanged": "Du hast diesen Entwurf geändert, nachdem das Programm ihn gelesen hat. Seine Änderung passt nicht mehr. Lehn sie ab; das Programm kann den Entwurf neu lesen.",
+				"newRecipients": "An diese Adresse hast du noch nie geschrieben: {addresses} | An diese Adressen hast du noch nie geschrieben: {addresses}",
+				"notSealedReasons": {
+					"recipientNoKey": "Nicht versiegelt: Für einen Empfänger gibt es keinen Schlüssel. Geht als gewöhnliche E-Mail raus",
+					"keyChanged": "Nicht versiegelt: Der Schlüssel eines Empfängers hat sich geändert. Geht als gewöhnliche E-Mail raus",
+					"noSigningKey": "Nicht versiegelt: Deine Adresse hat keinen Schlüssel zum Signieren. Geht als gewöhnliche E-Mail raus"
+				},
+				"approveSchedule": "Freigeben und planen"
 			},
 			"mcpClientTokenReveal": {
 				"title": "Token für {name}",
@@ -7913,14 +7996,33 @@
 					"listMailboxes": "Postfächer aufgelistet",
 					"listFolders": "Ordner aufgelistet",
 					"listLabels": "Labels aufgelistet",
+					"listThreads": "Unterhaltungen aufgelistet",
 					"searchMail": "Gesucht",
 					"readThread": "Unterhaltung gelesen",
+					"listDrafts": "Entwürfe aufgelistet",
+					"readDraft": "Entwurf gelesen",
+					"listPendingActions": "Wartende Aktionen aufgelistet",
 					"getActionStatus": "Aktion geprüft",
+					"markThreads": "Gelesen oder ungelesen",
+					"starThreads": "Stern",
+					"archiveThreads": "Archivieren",
+					"unarchiveThreads": "Zurück in den Posteingang",
+					"moveThreads": "Verschieben",
+					"labelThreads": "Labeln",
+					"snoozeThreads": "Zurückstellen",
+					"unsnoozeThreads": "Zurückstellung beenden",
+					"pinThreads": "Anheften",
+					"muteThreads": "Stummschalten",
+					"trashThreads": "Papierkorb",
+					"restoreThreads": "Wiederherstellen",
+					"reportSpam": "Spam melden",
+					"notSpam": "Kein Spam",
+					"createFolder": "Neuer Ordner",
+					"createLabel": "Neues Label",
 					"createDraft": "Entwurf",
-					"sendDraft": "Senden",
-					"archiveThread": "Archivieren",
-					"moveThread": "Verschieben",
-					"labelThread": "Label"
+					"updateDraft": "Entwurf ändern",
+					"discardDraft": "Entwurf verwerfen",
+					"sendDraft": "Senden"
 				},
 				"outcomes": {
 					"ok": "Erledigt",
@@ -14998,13 +15100,13 @@
 			},
 			"aiClients": {
 				"pageTitle": "KI-Programme — Owlat",
-				"subheading": "Verbinde eine KI-App wie Claude Desktop, Claude Code oder Cursor, damit sie deine Mail durchsuchen und lesen kann. Jede Verbindung bekommt ein eigenes Token und sieht nur die Postfächer, die du auswählst.",
+				"subheading": "Verbinde eine KI-App wie Claude Desktop, Claude Code oder Cursor, damit sie deine Mail lesen und, wenn du es erlaubst, mit dir verwalten kann. Jede Verbindung bekommt ein eigenes Token und sieht nur die Postfächer, die du auswählst.",
 				"connect": "Programm verbinden",
 				"serverHeading": "Serveradresse",
-				"accessNote": "Eine lesende Verbindung kann Mail durchsuchen und lesen. Eine Verbindung mit Schreibrecht kann außerdem darum bitten, Entwürfe anzulegen und zu senden und Unterhaltungen zu archivieren, zu verschieben und zu labeln. Jede dieser Bitten wartet unten, bis du sie freigibst. Keine Verbindung kann Mail löschen. Mail, die du so teilst, verlässt Owlat und geht an die KI-App und ihren Anbieter.",
+				"accessNote": "Du entscheidest, was jede Verbindung darf: nur lesen, oder auch ordnen, Entwürfe schreiben und senden. Änderungen und E-Mails zum Senden warten auf dieser Seite, bis du sie freigibst, außer du erlaubst einer Verbindung, ohne Nachfrage zu handeln. Keine Verbindung kann Mail endgültig löschen. Mail, die du so teilst, verlässt Owlat und geht an die KI-App und ihren Anbieter.",
 				"clientsHeading": "Verbundene Programme",
 				"approvalsHeading": "Wartet auf deine Freigabe",
-				"approvalsEmpty": "Gerade wartet nichts. Wenn ein Programm mit Schreibrecht deine Mail ändern möchte, erscheint die Bitte hier.",
+				"approvalsEmpty": "Gerade wartet nichts. Wenn ein Programm deine Mail ändern möchte, erscheint die Bitte hier.",
 				"empty": "Noch keine KI-Programme. Verbinde eines, um ein Token zu bekommen.",
 				"revoked": "Widerrufen",
 				"readOnly": "Nur lesend",
@@ -15014,9 +15116,24 @@
 				"activity": "Aktivität",
 				"revoke": "Widerrufen",
 				"revokeDialogTitle": "Diese Verbindung widerrufen?",
-				"revokeDialogDescription": "Das KI-Programm verliert sofort den Zugriff. Seine Aktivität bleibt hier sichtbar.",
+				"revokeDialogDescription": "Das KI-Programm verliert sofort den Zugriff. Seine Aktivität bleibt hier sichtbar, und du kannst seine Änderungen weiter rückgängig machen.",
 				"revokeNamed": "{name} widerrufen",
-				"activityNamed": "Aktivität von {name}"
+				"activityNamed": "Aktivität von {name}",
+				"paused": "Pausiert",
+				"expired": "Beendet",
+				"unattended": "Handelt ohne zu fragen",
+				"sendsUnattended": "Sendet ohne zu fragen",
+				"seesSecurityMail": "Sieht Anmeldecodes",
+				"seesSealedMail": "Sieht verschlüsselte Mail",
+				"ends": "Endet am {date}",
+				"ended": "Endete am {date}",
+				"edit": "Ändern",
+				"editNamed": "{name} ändern",
+				"pause": "Pausieren",
+				"pauseNamed": "{name} pausieren",
+				"resume": "Fortsetzen",
+				"resumeNamed": "{name} fortsetzen",
+				"pauseAll": "Alle pausieren"
 			}
 		},
 		"send": {
@@ -20570,7 +20687,9 @@
 			"openSignInLink": "Neuesten Anmeldelink öffnen",
 			"checkForMail": "Nach neuer Mail suchen",
 			"checkForMailSubtitle": "Verbundene Konten",
-			"draftCampaignWithAi": "Kampagne mit KI entwerfen"
+			"draftCampaignWithAi": "Kampagne mit KI entwerfen",
+			"pauseAiClients": "Alle KI-Programme pausieren",
+			"pauseAiClientsSubtitle": "Zugriff auf deine Mail stoppen"
 		},
 		"useContactBulkOperations": {
 			"addContactsOperation": "Kontakte zum Thema hinzufügen",
@@ -21459,7 +21578,9 @@
 		},
 		"useMcpClients": {
 			"createOperation": "KI-Programm verbinden",
-			"revokeOperation": "KI-Programm widerrufen"
+			"revokeOperation": "KI-Programm widerrufen",
+			"updateOperation": "KI-Programm ändern",
+			"pauseOperation": "KI-Programm pausieren"
 		},
 		"useMcpPendingActions": {
 			"approveOperation": "Aktion des KI-Programms freigeben",
@@ -21467,7 +21588,7 @@
 			"failed": "Die Aktion konnte nicht ausgeführt werden: {reason}",
 			"failedUnknown": "unbekannter Fehler",
 			"expired": "Die Aktion ist abgelaufen, bevor du sie freigegeben hast.",
-			"changed": "Das hat sich geändert, nachdem du es geöffnet hast. Prüf die neuen Angaben und gib es dann erneut frei."
+			"changed": "Die Angaben haben sich geändert, nachdem du das geöffnet hast, zum Beispiel weil die Prüfung der Verschlüsselung fertig ist. Prüf sie und gib es dann erneut frei."
 		},
 		"campaignInUse": {
 			"domain": {
@@ -21678,6 +21799,11 @@
 				"posthogKey": "PostHog-Projekt-API-Schlüssel",
 				"posthogHost": "PostHog-Adresse"
 			}
+		},
+		"pauseMcpClients": {
+			"paused": "{count} KI-Programm pausiert | {count} KI-Programme pausiert",
+			"noneRunning": "Gerade läuft kein KI-Programm.",
+			"failed": "Die KI-Programme konnten nicht pausiert werden. Versuch es noch einmal."
 		}
 	},
 	"sharedPkg": {
@@ -22000,7 +22126,11 @@
 					},
 					"mcp": {
 						"label": "KI-Programme (MCP)",
-						"description": "Mitglieder verbinden ein KI-Programm wie Claude Desktop, Claude Code oder Cursor über MCP mit ihrer Mail, mit einem Token, das jedes Mitglied selbst erstellt und widerrufen kann. Jede Änderung, um die es bittet, wartet auf die Freigabe des Mitglieds."
+						"description": "Mitglieder verbinden ein KI-Programm wie Claude Desktop, Claude Code oder Cursor über MCP mit ihrer Mail, mit einem Token, das jedes Mitglied selbst erstellt und widerrufen kann. Jede Änderung, um die es bittet, wartet auf die Freigabe des Mitglieds, außer die Einstellung darunter ist auch an."
+					},
+					"mcpUnattended": {
+						"label": "KI-Programme dürfen handeln, ohne zu fragen",
+						"description": "Mitglieder können für jedes verbundene KI-Programm erlauben, dass es Mail ordnet, in den Papierkorb verschiebt, Entwürfe schreibt und sendet, ohne jedes Mal zu fragen. Mitglieder können 30 Tage lang rückgängig machen, was ein Programm geändert hat, aber nicht, was es gesendet hat."
 					}
 				},
 				"multiTenancy": {

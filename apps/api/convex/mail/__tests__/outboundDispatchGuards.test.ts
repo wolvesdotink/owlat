@@ -183,6 +183,41 @@ describe('mail/outbound · dispatch guards', () => {
 	});
 });
 
+describe('mail/outbound · an AI client that may no longer send', () => {
+	beforeEach(() => {
+		vi.stubEnv('INSTANCE_SECRET', 'unit-test-instance-secret-value');
+		vi.stubEnv('MTA_INTERNAL_URL', 'https://mta.test');
+		vi.stubEnv('MTA_API_KEY', 'mta-key');
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
+
+	it('gets its email put back before anything is requested for it', async () => {
+		const t = convexTest(schema, modules);
+		const draftId = await seedDraft(t);
+		// Reading an attachment is the first request of a dispatch (the scan).
+		await t.run(async (ctx) => {
+			const storageId = await ctx.storage.store(new Blob(['notes']));
+			await ctx.db.patch(draftId, {
+				isUnattendedSend: true,
+				attachments: [
+					{ storageId, filename: 'a.txt', contentType: 'text/plain', size: 5, isInline: false },
+				],
+			});
+		});
+		const fetchSpy = vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(async () => Response.json({}));
+		const { draft, sent } = await dispatch(t, draftId);
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(draft?.state).toBe('draft');
+		expect(draft?.isUnattendedSend).toBeUndefined();
+		expect(sent).toHaveLength(0);
+	});
+});
+
 describe('mail/outbound · the MTA intake', () => {
 	beforeEach(() => {
 		vi.stubEnv('INSTANCE_SECRET', 'unit-test-instance-secret-value');

@@ -7838,27 +7838,99 @@
 				},
 				"undo": "To stop, remove Owlat in your browser's settings: in Chrome or Edge under Site settings → Protocol handlers, in Firefox under Settings → General → Applications, next to mailto."
 			},
-			"mcpClientCreateDialog": {
+			"mcpClientDialog": {
 				"title": "Connect an AI client",
+				"editTitle": "Change {name}",
 				"nameLabel": "Name",
 				"namePlaceholder": "Claude on my laptop",
-				"mailboxesLegend": "Mailboxes it may read",
+				"mailboxesLegend": "Mailboxes it may open",
 				"noMailboxes": "You have no mailbox to share yet.",
-				"accessLegend": "What it may do",
-				"readOption": "Read only",
-				"readHint": "Search and read mail in these mailboxes. It cannot send or change anything.",
-				"readWriteOption": "Read, and ask to write",
-				"readWriteHint": "Also ask to create and send drafts and to archive, move or label conversations. Nothing happens until you approve it in Owlat.",
-				"submit": "Create token"
+				"endLabel": "Ends on (optional)",
+				"endHint": "After this day the token stops working. Leave it empty for no end date.",
+				"endPast": "Choose today or a later day.",
+				"submit": "Create token",
+				"save": "Save"
+			},
+			"mcpPermissionFields": {
+				"legend": "What it may do",
+				"readOnly": "Read only",
+				"readOnlyHint": "Search and read mail in these mailboxes. It cannot send or change anything.",
+				"assistant": "Assistant, asks every time",
+				"assistantHint": "Also organize mail, write drafts and send them. Nothing happens until you approve it in Owlat.",
+				"inboxManager": "Inbox manager",
+				"inboxManagerHint": "Organizes mail and writes drafts without asking. Sending and moving mail to Trash or Spam wait for you.",
+				"custom": "Custom",
+				"customHint": "Decide for each kind of change.",
+				"customSendHint": "Decide for each kind of change, for example let it send without asking.",
+				"sendsUnattended": "It can email anyone in your name before you see it, and sent mail cannot be taken back. An email it reads could try to trick it into that.",
+				"alwaysAsks": "Every change waits for your approval. An admin can allow AI clients to act without asking.",
+				"modes": {
+					"off": "Not allowed",
+					"ask": "Ask me first",
+					"unattended": "Without asking"
+				},
+				"scopes": {
+					"organize": "Organize",
+					"organizeHint": "Mark, star, archive, move, label, snooze, pin and mute; create folders and labels.",
+					"trash": "Trash and Spam",
+					"trashHint": "Move conversations there and back. It can never delete mail for good.",
+					"draft": "Drafts",
+					"draftHint": "Write, change and discard its own drafts. It cannot touch yours.",
+					"send": "Send",
+					"sendHint": "Send its own drafts."
+				},
+				"sensitiveLegend": "Sensitive mail",
+				"sensitiveHint": "Without these, the client sees who wrote and when, but not what it says.",
+				"securityMail": "Sign-in codes and security mail",
+				"securityMailHint": "Login codes, password resets and account alerts. Whoever reads these can get into your other accounts.",
+				"sealedMail": "End-to-end encrypted mail",
+				"sealedMailHint": "The text leaves the encryption and goes to the AI app and its provider."
+			},
+			"mcpClientChanges": {
+				"heading": "Changes you can undo",
+				"undoHour": "Undo the last hour",
+				"undoDay": "Undo the last day",
+				"conversations": "{count} conversation | {count} conversations",
+				"undo": "Undo",
+				"undoNamed": "Undo: {change}, {time}",
+				"undone": "Undone",
+				"partlyUndone": "Partly undone",
+				"partial": "Put back {restored} of {total}. The rest has changed since.",
+				"undoing": "The client is paused. Its changes are being undone.",
+				"undoHourTitle": "Undo what {name} changed in the last hour?",
+				"undoDayTitle": "Undo what {name} changed in the last day?",
+				"undoSinceDescription": "The client is paused first. Mail that has changed since stays as it is, and sent mail cannot be taken back.",
+				"undoSinceConfirm": "Pause and undo",
+				"undoOperation": "Undo AI client change",
+				"undoSinceOperation": "Undo AI client changes"
 			},
 			"mcpPendingActionCard": {
 				"titles": {
 					"createDraft": "{client} wants to create a draft",
+					"updateDraft": "{client} wants to change a draft",
+					"discardDraft": "{client} wants to discard a draft",
 					"sendDraft": "{client} wants to send an email",
-					"archiveThread": "{client} wants to archive a conversation",
-					"moveThread": "{client} wants to move a conversation",
-					"labelThread": "{client} wants to label a conversation",
-					"unlabelThread": "{client} wants to remove a label"
+					"markRead": "{client} wants to mark a conversation as read | {client} wants to mark {count} conversations as read",
+					"markUnread": "{client} wants to mark a conversation as unread | {client} wants to mark {count} conversations as unread",
+					"star": "{client} wants to star a conversation | {client} wants to star {count} conversations",
+					"unstar": "{client} wants to remove a star | {client} wants to remove the star from {count} conversations",
+					"archive": "{client} wants to archive a conversation | {client} wants to archive {count} conversations",
+					"unarchive": "{client} wants to move a conversation back to the inbox | {client} wants to move {count} conversations back to the inbox",
+					"move": "{client} wants to move a conversation | {client} wants to move {count} conversations",
+					"label": "{client} wants to label a conversation | {client} wants to label {count} conversations",
+					"unlabel": "{client} wants to remove a label | {client} wants to remove a label from {count} conversations",
+					"snooze": "{client} wants to snooze a conversation | {client} wants to snooze {count} conversations",
+					"unsnooze": "{client} wants to end a snooze | {client} wants to end the snooze of {count} conversations",
+					"pin": "{client} wants to pin a conversation | {client} wants to pin {count} conversations",
+					"unpin": "{client} wants to unpin a conversation | {client} wants to unpin {count} conversations",
+					"mute": "{client} wants to mute a conversation | {client} wants to mute {count} conversations",
+					"unmute": "{client} wants to unmute a conversation | {client} wants to unmute {count} conversations",
+					"trash": "{client} wants to move a conversation to Trash | {client} wants to move {count} conversations to Trash",
+					"restore": "{client} wants to restore a conversation from Trash | {client} wants to restore {count} conversations from Trash",
+					"reportSpam": "{client} wants to report a conversation as spam | {client} wants to report {count} conversations as spam",
+					"notSpam": "{client} wants to take a conversation out of Spam | {client} wants to take {count} conversations out of Spam",
+					"createFolder": "{client} wants to create a folder",
+					"createLabel": "{client} wants to create a label"
 				},
 				"asked": "Asked {time}",
 				"to": "To",
@@ -7866,7 +7938,7 @@
 				"bcc": "Bcc",
 				"subject": "Subject",
 				"inReplyTo": "Reply to",
-				"conversation": "Conversation",
+				"conversation": "Conversation | Conversations",
 				"folder": "Folder",
 				"label": "Label",
 				"noSubject": "(no subject)",
@@ -7896,7 +7968,18 @@
 				"inaccessible": "You no longer have access to this mailbox, so what this action would change is hidden.",
 				"approve": "Approve",
 				"approveSend": "Approve and send",
-				"reject": "Reject"
+				"reject": "Reject",
+				"name": "Name",
+				"until": "Until",
+				"sendAt": "Goes out",
+				"draftChanged": "You changed this draft after the client read it, so its change no longer fits. Reject it; the client can read the draft again.",
+				"newRecipients": "You have never written to this address: {addresses} | You have never written to these addresses: {addresses}",
+				"notSealedReasons": {
+					"recipientNoKey": "Not sealed: a recipient has no encryption key. Goes out as ordinary email",
+					"keyChanged": "Not sealed: a recipient's encryption key has changed. Goes out as ordinary email",
+					"noSigningKey": "Not sealed: your address has no key to sign with. Goes out as ordinary email"
+				},
+				"approveSchedule": "Approve and schedule"
 			},
 			"mcpClientTokenReveal": {
 				"title": "Token for {name}",
@@ -7913,14 +7996,33 @@
 					"listMailboxes": "Listed mailboxes",
 					"listFolders": "Listed folders",
 					"listLabels": "Listed labels",
+					"listThreads": "Listed conversations",
 					"searchMail": "Searched",
 					"readThread": "Read a conversation",
+					"listDrafts": "Listed drafts",
+					"readDraft": "Read a draft",
+					"listPendingActions": "Listed waiting actions",
 					"getActionStatus": "Checked an action",
+					"markThreads": "Read or unread",
+					"starThreads": "Star",
+					"archiveThreads": "Archive",
+					"unarchiveThreads": "Back to inbox",
+					"moveThreads": "Move",
+					"labelThreads": "Label",
+					"snoozeThreads": "Snooze",
+					"unsnoozeThreads": "End snooze",
+					"pinThreads": "Pin",
+					"muteThreads": "Mute",
+					"trashThreads": "Trash",
+					"restoreThreads": "Restore",
+					"reportSpam": "Report spam",
+					"notSpam": "Not spam",
+					"createFolder": "New folder",
+					"createLabel": "New label",
 					"createDraft": "Draft",
-					"sendDraft": "Send",
-					"archiveThread": "Archive",
-					"moveThread": "Move",
-					"labelThread": "Label"
+					"updateDraft": "Change draft",
+					"discardDraft": "Discard draft",
+					"sendDraft": "Send"
 				},
 				"outcomes": {
 					"ok": "Done",
@@ -14998,13 +15100,13 @@
 			},
 			"aiClients": {
 				"pageTitle": "AI clients — Owlat",
-				"subheading": "Connect an AI app such as Claude Desktop, Claude Code or Cursor so it can search and read your mail. Each connection gets its own token and sees only the mailboxes you choose.",
+				"subheading": "Connect an AI app such as Claude Desktop, Claude Code or Cursor so it can read your mail and, if you allow it, help you manage it. Each connection gets its own token and sees only the mailboxes you choose.",
 				"connect": "Connect a client",
 				"serverHeading": "Server address",
-				"accessNote": "A read-only connection can search and read mail. A read-write connection can also ask to create and send drafts, archive, move and label conversations, and each of those waits below until you approve it. No connection can delete mail. Mail you share this way leaves Owlat for the AI app and its provider.",
+				"accessNote": "You choose what each connection may do: only read, or also organize, draft and send. Changes and emails to send wait on this page until you approve them, unless you let a connection act without asking. No connection can delete mail for good. Mail you share this way leaves Owlat for the AI app and its provider.",
 				"clientsHeading": "Connected clients",
 				"approvalsHeading": "Waiting for your approval",
-				"approvalsEmpty": "Nothing is waiting. When a read-write client asks to change your mail, it shows up here.",
+				"approvalsEmpty": "Nothing is waiting. When a client asks to change your mail, it shows up here.",
 				"empty": "No AI clients yet. Connect one to get a token.",
 				"revoked": "Revoked",
 				"readOnly": "Read-only",
@@ -15014,9 +15116,24 @@
 				"activity": "Activity",
 				"revoke": "Revoke",
 				"revokeDialogTitle": "Revoke this connection?",
-				"revokeDialogDescription": "The AI client loses access right away. Its activity stays listed here.",
+				"revokeDialogDescription": "The AI client loses access right away. Its activity stays listed here, and you can still undo its changes.",
 				"revokeNamed": "Revoke {name}",
-				"activityNamed": "Activity of {name}"
+				"activityNamed": "Activity of {name}",
+				"paused": "Paused",
+				"expired": "Ended",
+				"unattended": "Acts without asking",
+				"sendsUnattended": "Sends without asking",
+				"seesSecurityMail": "Sees sign-in codes",
+				"seesSealedMail": "Sees encrypted mail",
+				"ends": "Ends {date}",
+				"ended": "Ended {date}",
+				"edit": "Change",
+				"editNamed": "Change {name}",
+				"pause": "Pause",
+				"pauseNamed": "Pause {name}",
+				"resume": "Resume",
+				"resumeNamed": "Resume {name}",
+				"pauseAll": "Pause all"
 			}
 		},
 		"send": {
@@ -20570,7 +20687,9 @@
 			"openSignInLink": "Open latest sign-in link",
 			"checkForMail": "Check for mail",
 			"checkForMailSubtitle": "Connected accounts",
-			"draftCampaignWithAi": "Draft a campaign with AI"
+			"draftCampaignWithAi": "Draft a campaign with AI",
+			"pauseAiClients": "Pause all AI clients",
+			"pauseAiClientsSubtitle": "Stop their access to your mail"
 		},
 		"useContactBulkOperations": {
 			"addContactsOperation": "Add contacts to topic",
@@ -21459,7 +21578,9 @@
 		},
 		"useMcpClients": {
 			"createOperation": "Connect AI client",
-			"revokeOperation": "Revoke AI client"
+			"revokeOperation": "Revoke AI client",
+			"updateOperation": "Change AI client",
+			"pauseOperation": "Pause AI client"
 		},
 		"useMcpPendingActions": {
 			"approveOperation": "Approve AI client action",
@@ -21467,7 +21588,7 @@
 			"failed": "The action could not run: {reason}",
 			"failedUnknown": "unknown error",
 			"expired": "The action expired before you approved it.",
-			"changed": "This changed after you opened it. Check the updated details, then approve again."
+			"changed": "The details changed after you opened this, for example because the encryption check has finished. Check them, then approve again."
 		},
 		"campaignInUse": {
 			"domain": {
@@ -21678,6 +21799,11 @@
 				"posthogKey": "PostHog project API key",
 				"posthogHost": "PostHog address"
 			}
+		},
+		"pauseMcpClients": {
+			"paused": "{count} AI client paused | {count} AI clients paused",
+			"noneRunning": "No AI client is running.",
+			"failed": "The AI clients could not be paused. Try again."
 		}
 	},
 	"sharedPkg": {
@@ -22000,7 +22126,11 @@
 					},
 					"mcp": {
 						"label": "AI clients (MCP)",
-						"description": "Let members connect an AI client such as Claude Desktop, Claude Code or Cursor to their mail over MCP, with a token each member creates and can revoke. Any write it asks for waits for the member’s approval."
+						"description": "Let members connect an AI client such as Claude Desktop, Claude Code or Cursor to their mail over MCP, with a token each member creates and can revoke. Any write it asks for waits for the member’s approval, unless the setting below is on too."
+					},
+					"mcpUnattended": {
+						"label": "AI clients may act without asking",
+						"description": "Let members choose, per connected AI client, that it may organize mail, move it to Trash, write drafts and send them without asking each time. Members can undo what a client changed for 30 days, but not mail it sent."
 					}
 				},
 				"multiTenancy": {

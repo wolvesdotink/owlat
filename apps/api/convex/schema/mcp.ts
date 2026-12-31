@@ -1,9 +1,12 @@
 import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import {
+	mailAgentScopeValidator,
+	mailAgentWriteScopeValidator,
 	mcpActionStatusValidator,
 	mcpActionValidator,
 	mcpActivityOutcomeValidator,
+	mcpChangeValidator,
 	mcpClientAccessValidator,
 	mcpToolNameValidator,
 } from '../lib/validators/mcp';
@@ -28,10 +31,20 @@ export const mcpTables = {
 		// The first characters of the token, so the member can tell tokens apart.
 		tokenPrefix: v.string(),
 		access: mcpClientAccessValidator,
+		// What the client may do. Absent on a row made before scopes, whose
+		// `access` then says it (`mcp/permissions.ts`).
+		scopes: v.optional(v.array(mailAgentScopeValidator)),
+		// The subset of `scopes` that runs without the owner approving each call,
+		// while the `mail.mcpUnattended` flag is on.
+		unattendedScopes: v.optional(v.array(mailAgentWriteScopeValidator)),
 		mailboxIds: v.array(v.id('mailboxes')),
-		// Rows in `mcpClientActivity` for this client; the oldest is dropped
-		// once it passes the cap in `mcp/activity.ts`.
+		// Unused. Counting on the row made every two parallel calls of one client
+		// conflict; `mcp/activity.ts` trims the log on its own.
 		activityCount: v.number(),
+		// The owner stopped the client for now; its token and settings stay.
+		pausedAt: v.optional(v.number()),
+		// The client stops working at this time.
+		expiresAt: v.optional(v.number()),
 		createdAt: v.number(),
 		lastUsedAt: v.optional(v.number()),
 		revokedAt: v.optional(v.number()),
@@ -72,6 +85,9 @@ export const mcpTables = {
 		decidedAt: v.optional(v.number()),
 		// What an approved `create_draft` made, for `get_action_status`.
 		resultDraftId: v.optional(v.id('mailDrafts')),
+		// When approving this send made the server look its recipients' keys up; the
+		// next approval then goes ahead with what was found.
+		keysLookedUpAt: v.optional(v.number()),
 		// Why an approved action could not run, as the client and the owner read it.
 		failureMessage: v.optional(v.string()),
 	})
@@ -79,5 +95,22 @@ export const mcpTables = {
 		.index('by_user_org_and_status', ['userId', 'organizationId', 'status', 'createdAt'])
 		.index('by_status_and_expires', ['status', 'expiresAt'])
 		.index('by_decided_at', ['decidedAt'])
+		.index('by_user', ['userId']),
+
+	// One write that ran, with what it changed, so its owner can undo it
+	// (`mcp/undo.ts`). One call changes at most a hundred messages, which bounds
+	// `changes`. Kept as long as it can be undone, then swept.
+	mcpOperations: defineTable({
+		clientId: v.id('mcpClients'),
+		userId: v.string(),
+		mailboxId: v.id('mailboxes'),
+		tool: mcpToolNameValidator,
+		threadCount: v.number(),
+		changes: v.array(mcpChangeValidator),
+		undoneAt: v.optional(v.number()),
+		// How many of `changes` the undo put back; the rest had changed since.
+		restoredCount: v.optional(v.number()),
+	})
+		.index('by_client', ['clientId'])
 		.index('by_user', ['userId']),
 };

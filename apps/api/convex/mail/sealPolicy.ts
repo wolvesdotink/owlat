@@ -63,7 +63,7 @@ export interface RecipientKeyState {
 }
 
 /** Not answered yet, or answered so long ago that dispatch asks again. */
-function lookupPending(recipient: RecipientKeyState): boolean {
+export function lookupPending(recipient: RecipientKeyState): boolean {
 	return recipient.outcome === 'missing' || recipient.lookupStale === true;
 }
 
