@@ -4,6 +4,7 @@ import {
 	CircleWarningIcon,
 	PaperPlaneIcon,
 	RobotIcon,
+	SettingsIcon,
 	Slider1Icon,
 	UsersIcon,
 } from '@coolicons/vue';
@@ -31,6 +32,7 @@ const base = 'dashboard.admin.team.api.index';
 
 const PURPOSES = [
 	{ value: 'agent', icon: RobotIcon },
+	{ value: 'manage', icon: SettingsIcon },
 	{ value: 'send', icon: PaperPlaneIcon },
 	{ value: 'contacts', icon: UsersIcon },
 	{ value: 'custom', icon: Slider1Icon },

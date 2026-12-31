@@ -10,9 +10,9 @@
 # is added to EnvKey but not to that list, a self-hoster who sets it would find
 # it silently never reaches the backend (the feature stays off with no error).
 #
-# CONVEX_SITE_URL is a Convex BUILT-IN (the backend derives it and `convex env
-# set` rejects overriding it), so it is intentionally excluded from the push
-# list — this guard accounts for that.
+# CONVEX_SITE_URL and CONVEX_CLOUD_URL are Convex BUILT-INS (the backend derives
+# them and `convex env set` rejects overriding them), so they are intentionally
+# excluded from the push list — this guard accounts for that.
 #
 set -euo pipefail
 
@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 ENV_TS="$ROOT/apps/api/convex/lib/env.ts"
 # CONVEX_RUNTIME_ENV_KEYS is the shared SSOT (re-exported by convexDeploy.ts).
 DEPLOY_TS="$ROOT/packages/shared/src/convexRuntimeEnv.ts"
-BUILTIN="CONVEX_SITE_URL"
+BUILTINS='CONVEX_SITE_URL|CONVEX_CLOUD_URL'
 
 # Extract single-quoted UPPER_SNAKE tokens, with // line comments stripped first
 # (a comment in convexDeploy.ts literally quotes 'CONVEX_SITE_URL').
@@ -35,8 +35,8 @@ envkeys=$(awk '{sub(/\/\/.*/, "")} /export type EnvKey =/{f=1} f{print} f&&/;[[:
 # Runtime push list members: from `CONVEX_RUNTIME_ENV_KEYS = [` to `] as const;`.
 runtime=$(awk '/CONVEX_RUNTIME_ENV_KEYS = \[/{f=1} f{print} f&&/\] as const;/{exit}' "$DEPLOY_TS" | extract)
 
-# Expected push list = EnvKey minus the Convex built-in.
-expected=$(printf '%s\n' "$envkeys" | grep -vx "$BUILTIN" | sort -u)
+# Expected push list = EnvKey minus the Convex built-ins.
+expected=$(printf '%s\n' "$envkeys" | grep -vxE "$BUILTINS" | sort -u)
 
 if [ "$runtime" != "$expected" ]; then
 	echo "check-env-keys-sync: CONVEX_RUNTIME_ENV_KEYS is out of sync with EnvKey." >&2

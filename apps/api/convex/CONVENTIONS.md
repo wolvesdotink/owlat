@@ -163,6 +163,17 @@ them. Never reach for the bare `query`/`mutation`/`action` builders from
   the pre-auth setup page). Every use **must** carry a `// public: <reason>`
   comment.
 
+### Agents reach public functions through a catalog
+
+An API key with an admin scope runs public functions as the person who created
+it (`agentAccess/`). A new public function therefore needs a decision, and
+`agentAccess/__tests__/catalog.test.ts` fails without one: add it to the catalog
+of its area in `agentAccess/catalog/`, or name it with a reason in
+`agentAccess/__tests__/notExposed.ts`. Leave out what sends to people, grants
+access or answers with a secret. List each argument that takes a secret under
+`secretArgs`. After a change to the arguments of a listed function, run that test
+with `-u`.
+
 ### The floor's session is threaded into the handler
 
 The org-scoped builders (`authedQuery`, `authedMutation`, `adminQuery`,

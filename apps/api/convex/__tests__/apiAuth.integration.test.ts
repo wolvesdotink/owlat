@@ -6,6 +6,7 @@ import { jsonResponse, errorResponse } from '../auth/apiResponses';
 import { requireScope, type AuthenticatedContext } from '../auth/apiHandlers';
 import {
 	API_SCOPES,
+	ADMIN_SCOPES,
 	ENDPOINT_SCOPES,
 	TIER2_ONLY_SCOPES,
 	isApiScope,
@@ -409,9 +410,12 @@ describe('apiScopes vocabulary', () => {
 		}
 	});
 
-	it('partitions the vocabulary into endpoint-backed and Tier-2-only halves', () => {
-		// The two partitions are disjoint and together are the whole vocabulary.
-		expect([...ENDPOINT_SCOPES, ...TIER2_ONLY_SCOPES].sort()).toEqual([...API_SCOPES].sort());
+	it('partitions the vocabulary into endpoint-backed, Tier-2-only and admin scopes', () => {
+		// The partitions are disjoint and together are the whole vocabulary.
+		expect([...ENDPOINT_SCOPES, ...TIER2_ONLY_SCOPES, ...ADMIN_SCOPES].sort()).toEqual(
+			[...API_SCOPES].sort()
+		);
+		expect(new Set(API_SCOPES).size).toBe(API_SCOPES.length);
 		for (const scope of ENDPOINT_SCOPES) expect(isTier2OnlyScope(scope)).toBe(false);
 		for (const scope of TIER2_ONLY_SCOPES) expect(isTier2OnlyScope(scope)).toBe(true);
 	});

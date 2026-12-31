@@ -11649,6 +11649,14 @@
 							"accessLabel": "Access",
 							"adjust": "Adjust",
 							"areas": {
+								"aiSettings": {
+									"description": "Providers, assistant and budgets",
+									"label": "AI and knowledge"
+								},
+								"audienceSettings": {
+									"description": "Contacts, segments, forms and blocklist",
+									"label": "Audience management"
+								},
 								"brandKit": {
 									"description": "Colours, fonts and footer",
 									"label": "Brand kit"
@@ -11669,9 +11677,41 @@
 									"description": "Can trigger automations",
 									"label": "Events"
 								},
+								"integrations": {
+									"description": "Webhooks, channels, apps and plugins",
+									"label": "Integrations"
+								},
+								"mailboxes": {
+									"description": "Addresses, aliases and who has access",
+									"label": "Mailboxes"
+								},
+								"marketingSettings": {
+									"description": "Can switch on automations that send",
+									"label": "Automations and campaigns"
+								},
 								"media": {
 									"description": "Images and files",
 									"label": "Media"
+								},
+								"reports": {
+									"description": "Results, deliverability and activity",
+									"label": "Reports and audit log"
+								},
+								"secrets": {
+									"description": "API keys and passwords of your providers",
+									"label": "Secrets"
+								},
+								"sendingSettings": {
+									"description": "Domains, providers, limits and IPs",
+									"label": "Domains and delivery"
+								},
+								"system": {
+									"description": "Backups, updates and migrations",
+									"label": "Maintenance"
+								},
+								"teamInbox": {
+									"description": "Conversations with your customers",
+									"label": "Team inbox"
 								},
 								"templates": {
 									"description": "Emails and saved blocks",
@@ -11684,11 +11724,16 @@
 								"transactional": {
 									"description": "Send them and see their delivery",
 									"label": "Transactional emails"
+								},
+								"workspaceSettings": {
+									"description": "Features, branding and general settings",
+									"label": "Workspace settings"
 								}
 							},
 							"creating": "Creating...",
 							"groups": {
 								"audience": "Audience",
+								"configuration": "Configuration",
 								"content": "Emails and content",
 								"sending": "Sending"
 							},
@@ -11708,6 +11753,10 @@
 									"description": "Choose exactly what the key can do.",
 									"label": "Custom"
 								},
+								"manage": {
+									"description": "An AI agent that changes settings, sets secrets and reads your data, as you. It never sees a secret.",
+									"label": "Manage Owlat"
+								},
 								"send": {
 									"description": "Order confirmations, password resets and other transactional emails.",
 									"label": "Send emails from your app"
@@ -11719,6 +11768,7 @@
 								"publish": "Publish",
 								"read": "Read",
 								"send": "Send",
+								"set": "Set",
 								"write": "Write"
 							}
 						},
@@ -11754,6 +11804,22 @@
 							"title": "Revoke API key"
 						},
 						"scopes": {
+							"aiSettingsRead": {
+								"description": "Read the AI providers, routing, agent settings, knowledge and spend.",
+								"label": "AI and knowledge — read"
+							},
+							"aiSettingsWrite": {
+								"description": "Change the AI providers, routing, budgets and what the agent may do on its own.",
+								"label": "AI and knowledge — write"
+							},
+							"audienceSettingsRead": {
+								"description": "Read contacts, properties, segments, topics, forms and the blocklist.",
+								"label": "Audience management — read"
+							},
+							"audienceSettingsWrite": {
+								"description": "Change contacts, properties, segments, topics, forms and the blocklist.",
+								"label": "Audience management — write"
+							},
 							"brandKitRead": {
 								"description": "Read the brand kit: colours, fonts, button style, footer and logos.",
 								"label": "Brand kit — read"
@@ -11786,6 +11852,30 @@
 								"description": "Ingest events that can trigger automations.",
 								"label": "Events — write"
 							},
+							"integrationsRead": {
+								"description": "Read webhooks, channels, connected apps, imports and plugins.",
+								"label": "Integrations — read"
+							},
+							"integrationsWrite": {
+								"description": "Change webhooks, channels, connected apps, imports and plugins.",
+								"label": "Integrations — write"
+							},
+							"mailboxesRead": {
+								"description": "Read mailboxes, aliases, their members and connected accounts. Not the mail in them.",
+								"label": "Mailboxes — read"
+							},
+							"mailboxesWrite": {
+								"description": "Create and change mailboxes, aliases, their members and connected accounts.",
+								"label": "Mailboxes — write"
+							},
+							"marketingSettingsRead": {
+								"description": "Read automations, campaigns and their tests.",
+								"label": "Automations and campaigns — read"
+							},
+							"marketingSettingsWrite": {
+								"description": "Build automations and switch them on, which sends to contacts. Set up campaign tests. It cannot schedule or send a campaign.",
+								"label": "Automations and campaigns — write"
+							},
 							"mediaRead": {
 								"description": "List the images and files in the media library.",
 								"label": "Media — read"
@@ -11794,9 +11884,41 @@
 								"description": "Upload images to the media library and delete files no email uses.",
 								"label": "Media — write"
 							},
+							"reportsRead": {
+								"description": "Read analytics, deliverability reports, sends and the audit log.",
+								"label": "Reports and audit log — read"
+							},
+							"secretsWrite": {
+								"description": "Set provider keys, passwords and other secrets, together with write access to the area they belong to. No key can read a secret.",
+								"label": "Secrets — set"
+							},
+							"sendingSettingsRead": {
+								"description": "Read domains, DNS records, providers, sending limits and IP pools.",
+								"label": "Domains and delivery — read"
+							},
+							"sendingSettingsWrite": {
+								"description": "Add domains and change providers, sending limits and IP pools.",
+								"label": "Domains and delivery — write"
+							},
 							"statusRead": {
 								"description": "See whether this instance can send, why not, and which DNS records each sending domain still needs.",
 								"label": "Status — read"
+							},
+							"systemRead": {
+								"description": "Read the state of backups, updates, workers and migrations.",
+								"label": "Maintenance — read"
+							},
+							"systemWrite": {
+								"description": "Run data migrations, record backups and choose the desktop app version. It cannot start an update.",
+								"label": "Maintenance — write"
+							},
+							"teamInboxRead": {
+								"description": "Read team inbox conversations and response-time targets.",
+								"label": "Team inbox — read"
+							},
+							"teamInboxWrite": {
+								"description": "Sort team inbox conversations, add notes and set response-time targets. It cannot send a reply.",
+								"label": "Team inbox — write"
 							},
 							"templatesPublish": {
 								"description": "Publish and unpublish emails, and change or delete ones that are live. Without it, a key works on drafts only.",
@@ -11821,6 +11943,14 @@
 							"transactionalSend": {
 								"description": "Send transactional emails, and list the sends with their recipients and delivery status.",
 								"label": "Transactional — send"
+							},
+							"workspaceSettingsRead": {
+								"description": "Read the workspace settings, features, branding and members.",
+								"label": "Workspace settings — read"
+							},
+							"workspaceSettingsWrite": {
+								"description": "Change the workspace settings, features and branding. Roles and invitations stay with a person.",
+								"label": "Workspace settings — write"
 							}
 						},
 						"secureNotice": {
@@ -20170,6 +20300,7 @@
 				"failed": "Failed",
 				"imported": "Imported",
 				"invited": "Invited",
+				"operationRun": "Change by API key",
 				"paused": "Paused",
 				"published": "Published",
 				"rebuildCancelled": "Rebuild cancelled",

@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { components } from '../_generated/api';
 import { internalQuery } from '../_generated/server';
 import { adminQuery } from '../lib/authedFunctions';
 import { requireOrgMember, requireOrgPermission } from '../lib/sessionOrganization';
@@ -56,4 +57,43 @@ export const assertOrganizationManage = adminQuery({
 	args: {},
 	returns: v.null(),
 	handler: async () => null,
+});
+
+interface MemberRow {
+	userId: string;
+	role: string;
+}
+
+interface UserRow {
+	_id: string;
+	name: string;
+	email: string;
+}
+
+/** The deployment allows 50 members (`auth/auth.ts` membershipLimit). */
+const MEMBER_PAGE = 200;
+
+/** The members of the workspace, for a caller that has to name one by user id. */
+export const listMembers = adminQuery({
+	args: {},
+	handler: async (ctx, _args, session) => {
+		const members = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
+			model: 'member',
+			where: [{ field: 'organizationId', value: session.activeOrganizationId }],
+			paginationOpts: { cursor: null, numItems: MEMBER_PAGE },
+		})) as { page: MemberRow[] };
+		if (members.page.length === 0) return [];
+		const users = (await ctx.runQuery(components.betterAuth.adapter.findMany, {
+			model: 'user',
+			where: [{ field: '_id', operator: 'in', value: members.page.map((row) => row.userId) }],
+			paginationOpts: { cursor: null, numItems: MEMBER_PAGE },
+		})) as { page: UserRow[] };
+		const byId = new Map(users.page.map((user) => [user._id, user]));
+		return members.page.map(({ userId, role }) => ({
+			userId,
+			role,
+			name: byId.get(userId)?.name ?? null,
+			email: byId.get(userId)?.email ?? null,
+		}));
+	},
 });

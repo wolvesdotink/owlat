@@ -6,6 +6,9 @@
  * unchanged. The key is authenticated once per message and spends one request
  * of its rate limit.
  *
+ * A key with admin scopes gets four more tools, which reach the settings of the
+ * app as the person who created the key (`mcp/adminTools.ts`).
+ *
  * Like `/mcp/postbox` it is stateless, refuses requests from web pages and
  * answers no CORS preflight (`mcp/transport.ts`).
  */
@@ -69,6 +72,7 @@ import { addContactToTopic, listTopics, removeContactFromTopic } from '../topics
 import { sendTransactional } from '../transactional/api';
 import { dryRunTransactional } from '../transactional/dryRunHttp';
 import { getTransactionalSend, listTransactionalSends } from '../transactional/sendStatusHttp';
+import { adminToolsFor, callAdminTool } from './adminTools';
 import {
 	RPC_INTERNAL_ERROR,
 	RPC_INVALID_PARAMS,
@@ -177,6 +181,8 @@ async function callTool(
 				: toolError(`type must be one of ${BLOCK_TYPES.join(', ')}.`),
 		};
 	}
+	const adminAnswer = await callAdminTool(ctx, auth, name, args as Record<string, unknown>);
+	if (adminAnswer !== null) return { ok: true, result: adminAnswer };
 	const operation = operationOfTool(name);
 	if (!operation) return { ok: false, message: `Unknown tool: ${name}` };
 
@@ -214,7 +220,11 @@ export const workspaceMcp = httpAction(async (ctx, request) => {
 		case 'ping':
 			return json(rpcResult(message.id, {}));
 		case 'tools/list':
-			return json(rpcResult(message.id, { tools: workspaceToolsFor(auth.scopes) }));
+			return json(
+				rpcResult(message.id, {
+					tools: [...workspaceToolsFor(auth.scopes), ...adminToolsFor(auth.scopes)],
+				})
+			);
 		case 'tools/call': {
 			try {
 				const outcome = await callTool(ctx, auth, message.params, new URL(request.url).origin);

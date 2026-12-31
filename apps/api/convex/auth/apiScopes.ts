@@ -16,7 +16,7 @@
  * is re-derived on every request so disabling the plugin or revoking the grant
  * takes effect immediately (see `plugins/apiKeyBinding.ts`).
  *
- * The vocabulary is partitioned in two:
+ * The vocabulary is partitioned in three:
  *
  * - `ENDPOINT_SCOPES` — one scope per real v1 HTTP endpoint. These are the only
  *   scopes a standalone (operator-managed, unbound) key may carry. `contacts:*`,
@@ -28,6 +28,11 @@
  *   plugin-bound keys. These have no standalone-key meaning; a key must be bound
  *   to a plugin (manifest ceiling + operator grant) to carry any of them, so
  *   `create` rejects them on an unbound key (fail closed at mint).
+ * - `ADMIN_SCOPES` — what a standalone key may do in the settings through the
+ *   workspace MCP server (`agentAccess/`), one read and one write scope per
+ *   area. Such a call runs as the person who created the key. `secrets:write`
+ *   is needed on top of the area's scope to set a credential; no scope reads
+ *   one. A plugin can never hold them.
  */
 
 /** Scopes backed by a real v1 HTTP endpoint; usable on standalone keys. */
@@ -63,12 +68,37 @@ export const TIER2_ONLY_SCOPES = [
 	'plugin-storage:write',
 ] as const;
 
-export const API_SCOPES = [...ENDPOINT_SCOPES, ...TIER2_ONLY_SCOPES] as const;
+/** Settings access through the workspace MCP server. Never valid on a plugin-bound key. */
+export const ADMIN_SCOPES = [
+	'workspace:read',
+	'workspace:write',
+	'delivery:read',
+	'delivery:write',
+	'audience:read',
+	'audience:write',
+	'marketing:read',
+	'marketing:write',
+	'ai:read',
+	'ai:write',
+	'integrations:read',
+	'integrations:write',
+	'mailboxes:read',
+	'mailboxes:write',
+	'inbox:read',
+	'inbox:write',
+	'reports:read',
+	'system:read',
+	'system:write',
+	'secrets:write',
+] as const;
+
+export const API_SCOPES = [...ENDPOINT_SCOPES, ...TIER2_ONLY_SCOPES, ...ADMIN_SCOPES] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
 
 const API_SCOPE_SET: ReadonlySet<string> = new Set(API_SCOPES);
 const TIER2_ONLY_SCOPE_SET: ReadonlySet<string> = new Set(TIER2_ONLY_SCOPES);
+const ADMIN_SCOPE_SET: ReadonlySet<string> = new Set(ADMIN_SCOPES);
 
 /** True iff `value` is a known API scope. */
 export function isApiScope(value: string): value is ApiScope {
@@ -81,6 +111,11 @@ export function isApiScope(value: string): value is ApiScope {
  */
 export function isTier2OnlyScope(value: string): value is (typeof TIER2_ONLY_SCOPES)[number] {
 	return TIER2_ONLY_SCOPE_SET.has(value);
+}
+
+/** True iff `value` reaches the settings, which only a standalone key may do. */
+export function isAdminScope(value: string): value is (typeof ADMIN_SCOPES)[number] {
+	return ADMIN_SCOPE_SET.has(value);
 }
 
 /**

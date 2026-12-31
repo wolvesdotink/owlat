@@ -68,6 +68,12 @@ type AuthMailOptions = {
 	pageLocale?: AppLocale;
 };
 
+/** The claims of a Convex token: the user row, and the organization they work in. */
+export function convexTokenClaims(user: Record<string, unknown>, activeOrganizationId: unknown) {
+	const { id: _id, image: _image, ...claims } = user;
+	return { ...claims, activeOrganizationId };
+}
+
 // Factory function to create auth options. The betterAuth component does not load
 // it: a plugin that adds a unique field also goes into `uniquenessOptions` in
 // betterAuth/schema.ts.
@@ -364,14 +370,8 @@ export const createAuthOptions = (
 			convex({
 				authConfig,
 				jwt: {
-					definePayload: ({ user, session }) => {
-						const { id: _id, image: _image, ...claims } = user;
-
-						return {
-							...claims,
-							activeOrganizationId: session['activeOrganizationId'] ?? null,
-						};
-					},
+					definePayload: ({ user, session }) =>
+						convexTokenClaims(user, session['activeOrganizationId'] ?? null),
 					// REVOCATION WINDOW (accepted): the payload carries
 					// `activeOrganizationId`, so lib/sessionOrganization's claims path
 					// serves calls from the token WITHOUT re-reading the BetterAuth

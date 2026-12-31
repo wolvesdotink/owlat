@@ -177,6 +177,7 @@ export const AUDIT_ACTION_LITERALS = [
 	// API + webhooks
 	action('api_key.created'),
 	action('api_key.revoked'),
+	action('api_key.operation_run'),
 	action('webhook.created'),
 	action('webhook.updated'),
 	action('webhook.secret_rotated'),

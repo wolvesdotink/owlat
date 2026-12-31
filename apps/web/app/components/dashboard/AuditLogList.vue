@@ -104,6 +104,11 @@ const presentedLogs = computed(() =>
 						<template v-else-if="parseDetails(entry.log.details)['name']">
 							<span class="font-medium">"{{ parseDetails(entry.log.details)['name'] }}"</span>
 						</template>
+						<template v-else-if="entry.log.action === 'api_key.operation_run'">
+							<span class="font-mono text-xs">{{
+								parseDetails(entry.log.details)['operation']
+							}}</span>
+						</template>
 						<template v-else-if="parseDetails(entry.log.details)['email']">
 							<span class="font-medium">{{ parseDetails(entry.log.details)['email'] }}</span>
 						</template>

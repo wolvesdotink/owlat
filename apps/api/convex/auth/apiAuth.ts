@@ -90,6 +90,9 @@ export const validateAndCheckRateLimit = internalMutation({
 	},
 });
 
+/** How exact `lastUsedAt` is. Writing it on every call makes parallel calls of one key conflict. */
+const LAST_USED_PRECISION_MS = 60_000;
+
 /**
  * Internal mutation to update last used timestamp
  */
@@ -103,8 +106,8 @@ export const updateKeyLastUsed = internalMutation({
 			return;
 		}
 
-		await ctx.db.patch(args.keyId, {
-			lastUsedAt: Date.now(),
-		});
+		const now = Date.now();
+		if (key.lastUsedAt !== undefined && now - key.lastUsedAt < LAST_USED_PRECISION_MS) return;
+		await ctx.db.patch(args.keyId, { lastUsedAt: now });
 	},
 });

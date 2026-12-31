@@ -38,6 +38,8 @@ export type EnvKey =
 	| 'SITE_URL'
 	| 'ADMIN_SITE_URL'
 	| 'CONVEX_SITE_URL'
+	// Where this deployment's functions are called over HTTP. Set by Convex itself.
+	| 'CONVEX_CLOUD_URL'
 	| 'CONTROL_PLANE_URL'
 	| 'ALLOWED_ORIGINS'
 	// Email defaults

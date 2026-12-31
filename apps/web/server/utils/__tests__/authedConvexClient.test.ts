@@ -52,6 +52,18 @@ describe('authedConvexClient', () => {
 		expect(init).toEqual({ method: 'GET', headers: { cookie: COOKIE } });
 	});
 
+	it('takes a bearer token when there is no session, without an exchange', async () => {
+		const setAuth = vi.spyOn(ConvexHttpClient.prototype, 'setAuth');
+
+		await authedConvexClient(
+			requestEvent({ cookie: '__Host-csrf=c1', authorization: 'Bearer jwt-of-an-api-key' })
+		);
+
+		expect(setAuth).toHaveBeenCalledWith('jwt-of-an-api-key');
+		expect(fetchMock).not.toHaveBeenCalled();
+		setAuth.mockRestore();
+	});
+
 	it('answers 503 before touching the network when Convex is not configured', async () => {
 		installNitroGlobals({ convexUrl: '', siteUrl: SITE_URL });
 
