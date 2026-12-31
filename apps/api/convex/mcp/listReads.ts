@@ -8,15 +8,16 @@ import { v } from 'convex/values';
 import { internalQuery, type QueryCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { openMailDraftBody } from '../lib/messageBody';
+import { openStoredInlineBody } from '../lib/messageBodyStore';
 import { isMessageSnoozed } from '../lib/mailSnooze';
 import { accessRefusal, resolveMcpAccess } from './access';
 import {
 	bodyFields,
-	isSealedMail,
-	isSecurityRow,
+	looksLikeSecurityMail,
 	plainBody,
 	scrubbed,
 	shownSubject,
+	withheldFor,
 } from './mailText';
 import type { McpScopes } from './permissions';
 import { denied, iso, person, pickMailbox, type ToolOutcome } from './reads';
@@ -41,13 +42,14 @@ async function pickFolder(
 }
 
 /** One conversation, described by its newest message on the page. */
-function threadRow(thread: Doc<'mailThreads'>, message: Doc<'mailMessages'>, scopes: McpScopes) {
-	const withheld =
-		isSealedMail(message) && !scopes.has('postbox:sealed-mail')
-			? 'sealed_mail'
-			: !scopes.has('postbox:security-mail') && isSecurityRow(message)
-				? 'security_mail'
-				: null;
+async function threadRow(
+	ctx: QueryCtx,
+	thread: Doc<'mailThreads'>,
+	message: Doc<'mailMessages'>,
+	scopes: McpScopes
+) {
+	const body = plainBody(await openStoredInlineBody(ctx.db, message));
+	const withheld = withheldFor(message, body, scopes);
 	return {
 		thread_id: thread._id,
 		message_id: message._id,
@@ -86,12 +88,12 @@ export const listThreads = internalQuery({
 			.order('desc')
 			.paginate({ cursor: args.cursor ?? null, numItems: args.limit });
 		const now = Date.now();
-		const threads = new Map<Id<'mailThreads'>, ReturnType<typeof threadRow>>();
+		const threads = new Map<Id<'mailThreads'>, Awaited<ReturnType<typeof threadRow>>>();
 		for (const message of page.page) {
 			if (threads.has(message.threadId) || isMessageSnoozed(message, now)) continue;
 			const thread = await ctx.db.get(message.threadId);
 			if (!thread || (args.isUnreadOnly && thread.unreadCount === 0)) continue;
-			threads.set(thread._id, threadRow(thread, message, picked.access.scopes));
+			threads.set(thread._id, await threadRow(ctx, thread, message, picked.access.scopes));
 		}
 		return {
 			status: 'ok',
@@ -106,30 +108,60 @@ export const listThreads = internalQuery({
 	},
 });
 
+/** The quoted original the composer puts under a reply or forward. */
+const QUOTED_ORIGINAL = /<div[^>]*class=["'][^"']*gmail_quote/i;
+
+/** The messages a draft answers, forwards or was started from, as far as the row tells. */
+function sourceMessageIds(draft: Doc<'mailDrafts'>): Set<Id<'mailMessages'>> {
+	const ids = [draft.inReplyToMessageId, draft.copiedFromMessageId];
+	for (const { source } of draft.expectedAttachments ?? []) {
+		if (source.kind !== 'generated') ids.push(source.messageId);
+	}
+	return new Set(ids.filter((id) => id !== undefined));
+}
+
 /**
- * A draft of the member's own may quote mail whose text this connection may not
- * see, so its body follows the message it answers. The connection's own drafts
- * hold only what it wrote.
+ * The draft's text, or null when this connection may not see it. A member's
+ * draft may hold mail whose text is withheld, in its subject as well as in the
+ * quote, so it is shown only while every message it came from is, and while it
+ * does not read like security mail itself. A quote whose message is not known, or
+ * gone, may have been encrypted. What the connection wrote and nobody changed
+ * since holds only its own words.
  */
-async function isDraftTextShown(
+async function shownDraftText(
 	ctx: QueryCtx,
 	draft: Doc<'mailDrafts'>,
 	clientId: Id<'mcpClients'>,
 	scopes: McpScopes
-): Promise<boolean> {
-	if (draft.createdByMcpClientId === clientId || !draft.inReplyToMessageId) return true;
-	const original = await ctx.db.get(draft.inReplyToMessageId);
-	if (!original) return true;
-	if (isSealedMail(original) && !scopes.has('postbox:sealed-mail')) return false;
-	return scopes.has('postbox:security-mail') || !isSecurityRow(original);
+): Promise<string | null> {
+	const { bodyHtml, bodyText } = await openMailDraftBody(draft);
+	const text = plainBody({ html: bodyHtml, text: bodyText });
+	if (draft.createdByMcpClientId === clientId && draft.humanTouchedAt === undefined) return text;
+	const seesSealed = scopes.has('postbox:sealed-mail');
+	const sources = sourceMessageIds(draft);
+	if (!seesSealed && sources.size === 0 && QUOTED_ORIGINAL.test(bodyHtml)) return null;
+	for (const id of sources) {
+		const source = await ctx.db.get(id);
+		if (!source) {
+			if (!seesSealed) return null;
+			continue;
+		}
+		const body = plainBody(await openStoredInlineBody(ctx.db, source));
+		if (withheldFor(source, body, scopes)) return null;
+	}
+	const isShown =
+		scopes.has('postbox:security-mail') ||
+		!looksLikeSecurityMail(draft.subject, `${bodyText ?? ''}\n${plainBody({ html: bodyHtml })}`);
+	return isShown ? text : null;
 }
 
-function draftHead(draft: Doc<'mailDrafts'>, clientId: Id<'mcpClients'>) {
+function draftHead(draft: Doc<'mailDrafts'>, clientId: Id<'mcpClients'>, isShown: boolean) {
 	return {
 		draft_id: draft._id,
 		to: draft.toAddresses,
 		cc: draft.ccAddresses,
-		subject: scrubbed(draft.subject),
+		subject: isShown ? scrubbed(draft.subject) : '',
+		...(isShown ? {} : { text_withheld: 'quotes_withheld_mail' }),
 		edited_at: iso(draft.lastEditedAt),
 		state:
 			draft.state === 'draft' ? 'draft' : draft.state === 'scheduled' ? 'scheduled' : 'sending',
@@ -153,7 +185,11 @@ export const listDrafts = internalQuery({
 			)
 			.order('desc')
 			.take(DRAFTS_MAX);
-		const drafts = rows.map((draft) => draftHead(draft, args.clientId));
+		const drafts = [];
+		for (const draft of rows) {
+			const text = await shownDraftText(ctx, draft, args.clientId, picked.access.scopes);
+			drafts.push(draftHead(draft, args.clientId, text !== null));
+		}
 		return {
 			status: 'ok',
 			payload: { mailbox_id: mailboxId, drafts },
@@ -176,20 +212,21 @@ export const readDraft = internalQuery({
 		) {
 			return denied('No draft with that id is available to this connection.');
 		}
-		const isShown = await isDraftTextShown(ctx, draft, args.clientId, access.scopes);
-		const opened = isShown ? await openMailDraftBody(draft) : null;
+		const text = await shownDraftText(ctx, draft, args.clientId, access.scopes);
 		return {
 			status: 'ok',
 			payload: {
-				...draftHead(draft, args.clientId),
+				...draftHead(draft, args.clientId, text !== null),
 				version: draft.lastEditedAt,
-				...(opened
-					? bodyFields(plainBody({ html: opened.bodyHtml, text: opened.bodyText }))
-					: { body: '', text_withheld: 'quotes_withheld_mail' }),
-				attachments: draft.attachments.map((file) => ({
-					filename: scrubbed(file.filename),
-					size: file.size,
-				})),
+				...(text !== null ? bodyFields(text) : { body: '' }),
+				// A forward carries the files of the mail it forwards.
+				attachments:
+					text === null
+						? []
+						: draft.attachments.map((file) => ({
+								filename: scrubbed(file.filename),
+								size: file.size,
+							})),
 			},
 			audit: {
 				mailboxId: draft.mailboxId,

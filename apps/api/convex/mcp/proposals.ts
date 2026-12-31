@@ -153,13 +153,14 @@ async function securityThreads(
 
 /**
  * Whether a send waits for the owner even where the client may send without
- * asking: they edited the draft themselves, so it may be half written; it goes to
+ * asking: they edited the draft themselves, so it may be half written; it does not
+ * name the client that wrote it, which dispatch could then not check; it goes to
  * more people than the limit lets through; or it would lose encryption that was
  * within reach, which takes their consent.
  */
 async function isSendForOwner(ctx: QueryCtx, draftId: Id<'mailDrafts'>): Promise<boolean> {
 	const draft = await ctx.db.get(draftId);
-	if (!draft || draft.humanTouchedAt !== undefined) return true;
+	if (!draft?.createdByMcpClientId || draft.humanTouchedAt !== undefined) return true;
 	if (dedupedRecipients(draft).length > UNATTENDED_RECIPIENTS_MAX) return true;
 	const sealState = await ctx.runQuery(internal.mail.draftLifecycle.getSealState, { draftId });
 	if (canSendWithSealState(sealState, false)) return false;
@@ -241,7 +242,11 @@ export async function proposeWrite(
 	const { client } = access;
 	if (!isToolAllowed(access.scopes, args.request.tool)) return denied(NOT_ALLOWED);
 	const mailboxIds = new Set(access.mailboxes.map((mailbox) => mailbox._id));
-	const checked = await checkRequest(ctx, { client, mailboxIds }, args.request);
+	const checked = await checkRequest(
+		ctx,
+		{ client, mailboxIds, scopes: access.scopes },
+		args.request
+	);
 	if (!checked.ok) return { status: checked.status, message: checked.message, audit: {} };
 	const mailbox = access.mailboxes.find((candidate) => candidate._id === checked.mailboxId);
 	if (!mailbox) return denied(UNKNOWN_MAILBOX);

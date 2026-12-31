@@ -261,10 +261,14 @@ export const pauseAll = mcpMutation({
 				q.eq('userId', session.userId).eq('organizationId', session.activeOrganizationId)
 			)
 			.collect(); // bounded: one member's connections
+		const now = Date.now();
 		const running = rows.filter(
-			(client) => client.revokedAt === undefined && client.pausedAt === undefined
+			(client) =>
+				client.revokedAt === undefined &&
+				client.pausedAt === undefined &&
+				!isClientExpired(client, now)
 		);
-		for (const client of running) await ctx.db.patch(client._id, { pausedAt: Date.now() });
+		for (const client of running) await ctx.db.patch(client._id, { pausedAt: now });
 		return { paused: running.length };
 	},
 });

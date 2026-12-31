@@ -85,7 +85,12 @@ async function handleSetPaused(id: Id<'mcpClients'>, isPaused: boolean) {
 }
 
 const hasRunningClient = computed(() =>
-	clients.value.some((client) => client.revokedAt === undefined && client.pausedAt === undefined)
+	clients.value.some(
+		(client) =>
+			client.revokedAt === undefined &&
+			client.pausedAt === undefined &&
+			(client.expiresAt === undefined || client.expiresAt > Date.now())
+	)
 );
 const isPausingAll = ref(false);
 

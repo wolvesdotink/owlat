@@ -14,7 +14,10 @@ import type { QueryCtx } from '../_generated/server';
 import { isValidEmail, normalizeEmail } from '../lib/inputGuards';
 import { literalUnion } from '../lib/literalUnion';
 import { MCP_THREAD_TOOL_NAMES, type McpCurrentAction } from '../lib/validators/mcp';
+import { openStoredInlineBody } from '../lib/messageBodyStore';
 import { isAllowedHookTarget } from '../mail/filterValidation';
+import { plainBody, withheldFor } from './mailText';
+import type { McpScopes } from './permissions';
 import { UNKNOWN_MAILBOX } from './reads';
 import { SNOOZE_DAYS_MAX } from './writeTools';
 
@@ -106,7 +109,11 @@ async function isOwnDraft(
 	return approved.some((action) => action.resultDraftId === draft._id);
 }
 
-type Reach = { client: Doc<'mcpClients'>; mailboxIds: ReadonlySet<Id<'mailboxes'>> };
+type Reach = {
+	client: Doc<'mcpClients'>;
+	mailboxIds: ReadonlySet<Id<'mailboxes'>>;
+	scopes: McpScopes;
+};
 
 /** A draft this client may write: reachable, its own and still being composed. */
 async function ownDraft(
@@ -144,6 +151,17 @@ async function checkCreateDraft(
 	const message = messageId ? await ctx.db.get(messageId) : null;
 	if (!message || message.mailboxId !== mailboxId) {
 		return refuse('denied', 'No message with that id is in this mailbox.');
+	}
+	// An empty subject takes over the message's own (`mcp/draftWrites.ts`), which
+	// the client could then read back, or mail to anyone.
+	if (request.subject === '') {
+		const body = plainBody(await openStoredInlineBody(ctx.db, message));
+		if (withheldFor(message, body, reach.scopes)) {
+			return refuse(
+				'invalid',
+				'The text of that message is withheld from this connection, so its subject cannot be taken over. Pass a subject.'
+			);
+		}
 	}
 	return {
 		ok: true,

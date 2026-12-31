@@ -45,6 +45,7 @@ import { logError } from '../lib/runtimeLog';
 import { isFeatureEnabled } from '../lib/featureFlags';
 import { hasActiveSigningKey, loadRecipientKeyStates } from './outboundQueries';
 import { deriveSealState, type SealState } from './sealPolicy';
+import { isUnattendedSendAllowed } from '../mcp/access';
 import { dispatch } from './draftLifecycle/effects';
 import {
 	transitionInputValidator,
@@ -147,6 +148,20 @@ export const commitSent = internalMutation({
 			});
 		}
 		return outcome;
+	},
+});
+
+/**
+ * Did an AI client start this send that may no longer make it? Asked by the
+ * dispatch hop before it builds the message, because that looks up the
+ * recipients' keys on servers whose names the client chose. {@link commitSent}
+ * asks again, in the transaction that decides.
+ */
+export const isAgentSendRefused = internalQuery({
+	args: { draftId: v.id('mailDrafts') },
+	handler: async (ctx, args): Promise<boolean> => {
+		const draft = await ctx.db.get(args.draftId);
+		return draft?.isUnattendedSend === true && !(await isUnattendedSendAllowed(ctx, draft));
 	},
 });
 

@@ -24,13 +24,16 @@
  */
 
 import { v } from 'convex/values';
-import { internalAction } from '../_generated/server';
+import { internalAction, type ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { logError, logInfo } from '../lib/runtimeLog';
-import type { Doc } from '../_generated/dataModel';
+import type { Doc, Id } from '../_generated/dataModel';
 import { readSealedBlobBytes, storeSealedBlob } from '../lib/sealedBlob';
 import { getMtaConfig } from './mtaClient';
-import type { TransitionOutcome as DraftTransitionOutcome } from './draftLifecycle/types';
+import type {
+	TransitionInput as DraftTransitionInput,
+	TransitionOutcome as DraftTransitionOutcome,
+} from './draftLifecycle/types';
 import type { DraftRow } from './rfc822';
 import {
 	BlockedAttachmentError,
@@ -57,6 +60,21 @@ function writeLog(log: DispatchLog): void {
 	else logError(log.message);
 }
 
+type Hop = { draftId: Id<'mailDrafts'>; undoToken: string };
+
+/** Return this hop's draft to the composer instead of sending it. */
+async function putBack(
+	ctx: ActionCtx,
+	hop: Hop,
+	why: Pick<Extract<DraftTransitionInput, { to: 'draft' }>, 'reason' | 'blockedAttachment'>
+): Promise<void> {
+	await ctx.runMutation(internal.mail.draftLifecycle.transition, {
+		draftId: hop.draftId,
+		expectedUndoToken: hop.undoToken,
+		input: { to: 'draft', at: Date.now(), ...why },
+	});
+}
+
 export const dispatchDraft = internalAction({
 	args: { draftId: v.id('mailDrafts'), undoToken: v.string() },
 	handler: async (ctx, args) => {
@@ -75,6 +93,13 @@ export const dispatchDraft = internalAction({
 			return;
 		}
 		const { draft } = start;
+		const isRefused: boolean = await ctx.runQuery(internal.mail.draftLifecycle.isAgentSendRefused, {
+			draftId: args.draftId,
+		});
+		if (isRefused) {
+			await putBack(ctx, args, { reason: 'agent_stopped' });
+			return;
+		}
 
 		// Fetch attachment bytes — and scan each one through MTA's ClamAV
 		// endpoint before letting it ship. On confirmed malware we abort the
@@ -89,17 +114,7 @@ export const dispatchDraft = internalAction({
 		} catch (err) {
 			if (err instanceof BlockedAttachmentError) {
 				logError(`[Outbound] Aborting draft ${args.draftId}: ${err.message}`);
-				const { blocked } = err;
-				await ctx.runMutation(internal.mail.draftLifecycle.transition, {
-					draftId: args.draftId,
-					expectedUndoToken: args.undoToken,
-					input: {
-						to: 'draft',
-						at: Date.now(),
-						reason: 'scan_blocked',
-						blockedAttachment: blocked,
-					},
-				});
+				await putBack(ctx, args, { reason: 'scan_blocked', blockedAttachment: err.blocked });
 				return;
 			}
 			throw err;
@@ -117,11 +132,7 @@ export const dispatchDraft = internalAction({
 			logError(
 				`[Outbound] Refusing dispatch for draft ${args.draftId}: sealing differs from the approved send`
 			);
-			await ctx.runMutation(internal.mail.draftLifecycle.transition, {
-				draftId: args.draftId,
-				expectedUndoToken: args.undoToken,
-				input: { to: 'draft', at: Date.now(), reason: 'seal_consent_required' },
-			});
+			await putBack(ctx, args, { reason: 'seal_consent_required' });
 			return;
 		}
 		if (
@@ -134,11 +145,7 @@ export const dispatchDraft = internalAction({
 			logError(
 				`[Outbound] Refusing unsealed dispatch for draft ${args.draftId}: explicit consent missing`
 			);
-			await ctx.runMutation(internal.mail.draftLifecycle.transition, {
-				draftId: args.draftId,
-				expectedUndoToken: args.undoToken,
-				input: { to: 'draft', at: Date.now(), reason: 'seal_consent_required' },
-			});
+			await putBack(ctx, args, { reason: 'seal_consent_required' });
 			return;
 		}
 

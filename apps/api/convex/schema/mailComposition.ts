@@ -65,6 +65,10 @@ export const mailCompositionTables = {
 		// Reply context for threading on send
 		inReplyToMessageId: v.optional(v.id('mailMessages')),
 		threadId: v.optional(v.id('mailThreads')),
+		// The message whose text the draft was opened with, to forward it or to send
+		// it again. An AI client sees the draft only if it may see that message
+		// (`mcp/listReads.ts`).
+		copiedFromMessageId: v.optional(v.id('mailMessages')),
 
 		toAddresses: v.array(v.string()),
 		ccAddresses: v.array(v.string()),

@@ -96,20 +96,42 @@ describe('what an edit sends', () => {
 	};
 
 	it('renames without touching a past end date or a mailbox out of reach', () => {
-		expect(mcpSettingsChanges(client, { ...same, label: 'Laptop' })).toEqual({ label: 'Laptop' });
+		expect(mcpSettingsChanges(client, { ...same, label: 'Laptop' }, true)).toEqual({
+			label: 'Laptop',
+		});
 	});
 
 	it('sends both permission lists together, and null to remove the end date', () => {
 		expect(
-			mcpSettingsChanges(client, {
-				...same,
-				scopes: ['postbox:read', 'postbox:draft'],
-				expiresAt: null,
-			})
+			mcpSettingsChanges(
+				client,
+				{
+					...same,
+					scopes: ['postbox:read', 'postbox:draft'],
+					expiresAt: null,
+				},
+				true
+			)
 		).toEqual({
 			scopes: ['postbox:read', 'postbox:draft'],
 			unattendedScopes: [],
 			expiresAt: null,
+		});
+	});
+
+	it('keeps what runs without asking through a rename while the workspace does not allow it', () => {
+		const stored = {
+			...client,
+			scopes: ['postbox:read' as const, 'postbox:draft' as const],
+			unattendedScopes: ['postbox:draft' as const],
+		};
+		// What the dialog shows, and so submits: asking first.
+		const shown = { ...same, scopes: stored.scopes, label: 'Laptop' };
+		expect(mcpSettingsChanges(stored, shown, false)).toEqual({ label: 'Laptop' });
+		expect(mcpSettingsChanges(stored, shown, true)).toEqual({
+			label: 'Laptop',
+			scopes: stored.scopes,
+			unattendedScopes: [],
 		});
 	});
 });

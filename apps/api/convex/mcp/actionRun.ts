@@ -102,7 +102,11 @@ async function write(ctx: MutationCtx, args: WriteArgs<McpCurrentAction>): Promi
 	}
 }
 
-/** Send a draft nobody approved. Never passes the consent to send unsealed: only the owner gives that. */
+/**
+ * Send a draft nobody approved. Never passes the consent to send unsealed: only
+ * the owner gives that. A time the client names cannot shorten the wait that lets
+ * the owner stop it.
+ */
 async function sendUnattended(
 	ctx: MutationCtx,
 	args: WriteArgs<Extract<McpCurrentAction, { tool: 'send_draft' }>>
@@ -110,13 +114,15 @@ async function sendUnattended(
 	const { client, mailboxId, action } = args;
 	const draft = await openDraft(ctx, mailboxId, action.draftId);
 	const mailbox = await getOrThrow(ctx, mailboxId, 'Mailbox');
+	const isLater =
+		action.sendAt !== undefined && action.sendAt > Date.now() + UNATTENDED_SEND_DELAY_MS;
 	const { sendAt } = await startSend(
 		ctx,
 		draft,
 		{ userId: client.userId, mailbox },
 		{
 			isUnattended: true,
-			...(action.sendAt !== undefined
+			...(isLater
 				? { scheduledSendAt: action.sendAt }
 				: { undoSendDelayMs: UNATTENDED_SEND_DELAY_MS }),
 		}

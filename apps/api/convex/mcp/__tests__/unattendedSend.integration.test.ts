@@ -136,6 +136,16 @@ describe('a client allowed to send without asking', () => {
 		});
 	});
 
+	it('keeps the minute even when it names an earlier time', async () => {
+		const { t, write, send } = await sender();
+		const answer = await send(await write(), { send_at: new Date(NOW + 1000).toISOString() });
+		expect(structured(answer)).toEqual({
+			status: 'done',
+			sends_at: new Date(NOW + 60_000).toISOString(),
+		});
+		expect((await drafts(t))[0]!.scheduledSendAt).toBe(NOW + 60_000);
+	});
+
 	it('does not ask about a recipient whose key nobody has looked up, and claims no consent', async () => {
 		const { t, write, send } = await sender();
 		await enableFeatures(t, ['sealedMail']);
@@ -175,6 +185,29 @@ describe('a send still waits for the owner', () => {
 		await expectWaiting(t, await send(draftId));
 	});
 
+	it('when the draft does not name the client that wrote it', async () => {
+		const { t, clientId, write, send } = await sender();
+		const draftId = await write();
+		// As the previous release left it: known only by the approved action.
+		await t.run(async (ctx) => {
+			const draft = (await ctx.db.get(draftId))!;
+			const client = (await ctx.db.get(clientId))!;
+			await ctx.db.patch(draftId, { createdByMcpClientId: undefined });
+			await ctx.db.insert('mcpPendingActions', {
+				organizationId: client.organizationId,
+				clientId,
+				userId: client.userId,
+				mailboxId: draft.mailboxId,
+				action: { tool: 'create_draft', to: [], cc: [], subject: 'Terms', body: 'Net 30' },
+				status: 'approved',
+				resultDraftId: draftId,
+				createdAt: NOW,
+				expiresAt: NOW,
+			});
+		});
+		await expectWaiting(t, await send(draftId));
+	});
+
 	it('when it has more recipients than the limit ever lets through', async () => {
 		const { t, write, send } = await sender();
 		const draftId = await write(recipients(50));
@@ -202,6 +235,15 @@ describe('a send still waits for the owner', () => {
 			await expectWaiting(t, await send(await write()));
 		}
 	);
+});
+
+describe('pausing every client', () => {
+	it('leaves one that has already ended as it is', async () => {
+		const { t, asOwner, clientId } = await sender();
+		await t.run((ctx) => ctx.db.patch(clientId, { expiresAt: NOW }));
+		expect(await asOwner(() => t.mutation(api.mcp.clients.pauseAll, {}))).toEqual({ paused: 0 });
+		expect((await t.run((ctx) => ctx.db.get(clientId)))!.pausedAt).toBeUndefined();
+	});
 });
 
 describe('an email on its way goes back to Drafts', () => {
@@ -252,6 +294,16 @@ describe('an email on its way goes back to Drafts', () => {
 		const draft = (await drafts(setup.t))[0]!;
 		expect(draft.state).toBe('draft');
 		expect(draft.isUnattendedSend).toBeUndefined();
+	});
+
+	it('and dispatch learns it before it contacts a recipient’s server', async () => {
+		const { t, asOwner, clientId, write, send } = await sender();
+		const draftId = await write();
+		await send(draftId);
+		const isRefused = () => t.query(internal.mail.draftLifecycle.isAgentSendRefused, { draftId });
+		expect(await isRefused()).toBe(false);
+		await asOwner(() => t.mutation(api.mcp.clients.setPaused, { clientId, isPaused: true }));
+		expect(await isRefused()).toBe(true);
 	});
 
 	it('but one the owner approved leaves after a pause', async () => {

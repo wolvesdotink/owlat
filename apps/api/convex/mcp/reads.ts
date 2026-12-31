@@ -187,12 +187,20 @@ async function searchHit(ctx: QueryCtx, message: Doc<'mailMessages'>, scopes: Mc
 }
 
 /**
- * Does the search compare text of the mail itself? Then a hit on a withheld
- * message would confirm a guess about its text, code by code, so it is left out.
+ * Does the search compare text of the mail itself, or the names of its files? Then a hit on a withheld
+ * message would confirm a guess about them, code by code, so it is left out.
  */
 function searchesText(clause: ReturnType<typeof normalizeClause>): boolean {
-	const { text, phrases, subject, not } = clause;
-	return Boolean(text || phrases?.length || subject || not?.text?.length || not?.subject?.length);
+	const { text, phrases, subject, filename, not } = clause;
+	return Boolean(
+		text ||
+		phrases?.length ||
+		subject ||
+		filename ||
+		not?.text?.length ||
+		not?.subject?.length ||
+		not?.filename?.length
+	);
 }
 
 export const searchMail = internalQuery({

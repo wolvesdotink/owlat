@@ -21,6 +21,7 @@ export function useMcpClients() {
 	const runtimeConfig = useRuntimeConfig();
 	const convex = useConvex();
 	const { showToast } = useToast();
+	const { isEnabled } = useFeatureFlag();
 	const { data, isLoading, error, refetch } = useConvexQuery(api.mcp.clients.list, () => ({}));
 	const clients = computed(() => data.value ?? []);
 
@@ -54,7 +55,7 @@ export function useMcpClients() {
 	function update(client: McpClient, settings: McpClientSettings) {
 		return updateOperation.run({
 			clientId: client._id,
-			...mcpSettingsChanges(client, settings),
+			...mcpSettingsChanges(client, settings, isEnabled('mail.mcpUnattended')),
 		});
 	}
 

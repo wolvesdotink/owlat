@@ -113,20 +113,24 @@ function isSameSet(a: readonly string[], b: readonly string[]): boolean {
 /**
  * What an edit changes. Only that is sent: the backend checks every field it
  * gets, so an end date already past, or a mailbox the member lost, would refuse
- * a plain rename.
+ * a plain rename. Permissions are compared with what the dialog showed: while the
+ * workspace does not allow unattended writes it shows asking first, and saving
+ * that unchanged must not drop the member's stored choice.
  */
 export function mcpSettingsChanges(
 	client: Pick<McpClient, 'label' | 'mailboxes' | 'scopes' | 'unattendedScopes' | 'expiresAt'>,
-	settings: McpClientSettings
+	settings: McpClientSettings,
+	isUnattendedAllowed: boolean
 ): Partial<McpClientSettings> {
 	const available = client.mailboxes.filter((mailbox) => mailbox.isAvailable);
 	const isSameMailboxes = isSameSet(
 		available.map((mailbox) => mailbox.mailboxId),
 		settings.mailboxIds
 	);
+	const shown = mcpPermissionsOf(mcpChoiceOf(client, isUnattendedAllowed));
 	const isSamePermissions =
-		isSameSet(client.scopes, settings.scopes) &&
-		isSameSet(client.unattendedScopes, settings.unattendedScopes);
+		isSameSet(shown.scopes, settings.scopes) &&
+		isSameSet(shown.unattendedScopes, settings.unattendedScopes);
 	return {
 		...(client.label !== settings.label ? { label: settings.label } : {}),
 		...(isSameMailboxes ? {} : { mailboxIds: settings.mailboxIds }),

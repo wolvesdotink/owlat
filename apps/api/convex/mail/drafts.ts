@@ -164,7 +164,12 @@ export const create = postboxMutation({
 		await scheduleRecipientDiscovery(ctx, toAddresses);
 		if (args.expectedAttachments?.length) {
 			const expectedAttachments = await expectedAttachmentsFor(ctx, args.expectedAttachments);
-			if (expectedAttachments.length > 0) await ctx.db.patch(draftId, { expectedAttachments });
+			// Kept beside the debts: a forwarded message without files leaves none.
+			const forwarded = args.expectedAttachments.find((request) => request.kind === 'forward');
+			await ctx.db.patch(draftId, {
+				...(expectedAttachments.length > 0 ? { expectedAttachments } : {}),
+				...(forwarded ? { copiedFromMessageId: forwarded.messageId } : {}),
+			});
 		}
 
 		if (args.requestNonce !== undefined) {

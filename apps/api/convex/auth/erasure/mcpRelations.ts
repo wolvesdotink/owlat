@@ -1,7 +1,7 @@
 /**
- * Member erasure policy for the writes a member's own AI clients asked for
- * (`mcpPendingActions`, mcp/actions.ts) and made (`mcpOperations`,
- * mcp/undo.ts), spread into `DESCENDANT_RELATIONS`
+ * Member erasure policy for a member's own AI clients (`mcpClients`), their log
+ * (`mcpClientActivity`) and the writes they asked for (`mcpPendingActions`,
+ * mcp/actions.ts) and made (`mcpOperations`, mcp/undo.ts), spread into `DESCENDANT_RELATIONS`
  * (descendantRelations.ts). Every reference either holds goes with
  * the member, whatever it points at.
  */
@@ -35,6 +35,14 @@ const OPERATION_REFERENCES: ReadonlyArray<readonly [TableNames, string]> = [
 	['mailFolders', 'changes[].after'],
 ];
 
+const MCP_ACTIVITY = 'The log of the member’s own AI clients; it goes with them.';
+
+const ACTIVITY_REFERENCES: ReadonlyArray<readonly [TableNames, string]> = [
+	['mailboxes', 'mailboxId'],
+	['mcpClients', 'clientId'],
+	['mailThreads', 'threadId'],
+];
+
 function deletedWith(
 	table: TableNames,
 	why: string,
@@ -44,6 +52,14 @@ function deletedWith(
 }
 
 export const MCP_MEMBER_DESCENDANTS: readonly DescendantRelation[] = [
+	{
+		parent: 'mailboxes',
+		table: 'mcpClients',
+		field: 'mailboxIds[]',
+		action: 'delete',
+		why: 'A member’s AI client tokens go with the member, whichever mailboxes they name.',
+	},
+	...deletedWith('mcpClientActivity', MCP_ACTIVITY, ACTIVITY_REFERENCES),
 	...deletedWith('mcpPendingActions', MCP_ACTION, REFERENCES),
 	...deletedWith('mcpOperations', MCP_OPERATION, OPERATION_REFERENCES),
 	{
