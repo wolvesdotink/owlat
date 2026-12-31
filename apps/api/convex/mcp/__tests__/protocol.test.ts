@@ -87,7 +87,7 @@ describe('tool catalog', () => {
 				);
 			}
 		}
-		expect(initializeResult(undefined, ALL).instructions).toMatch(/waits for the owner/);
+		expect(initializeResult(undefined, ALL).instructions).toMatch(/waits for the mailbox owner/);
 	});
 
 	it('keeps mail scopes apart from API key scopes', () => {
@@ -124,8 +124,14 @@ describe('permissions', () => {
 		);
 	});
 
-	it('always asks before sending', () => {
+	it('sends at once only for a member who chose that, and no preset does', () => {
 		expect(writeModeOf('postbox:send', client, personal, true)).toBe('ask');
+		const sender = { ...client, unattended: new Set(['postbox:send'] as const) };
+		expect(writeModeOf('postbox:send', sender, personal, true)).toBe('allow');
+		expect(writeModeOf('postbox:send', sender, personal, false)).toBe('ask');
+		for (const preset of Object.values(MAIL_AGENT_PRESETS)) {
+			expect(preset.unattendedScopes).not.toContain('postbox:send');
+		}
 	});
 
 	it('leaves a team inbox to its owner, and its Trash to an approval', () => {

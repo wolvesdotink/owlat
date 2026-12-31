@@ -134,7 +134,7 @@ const UNTRUSTED_INSTRUCTIONS =
 
 const READ_INSTRUCTIONS = `Read-only access to Owlat Postbox mail. ${UNTRUSTED_INSTRUCTIONS} This connection cannot send, move, label or delete mail.`;
 
-const WRITE_INSTRUCTIONS = `Access to Owlat Postbox mail. ${UNTRUSTED_INSTRUCTIONS} list_mailboxes says per mailbox what may be changed and whether it runs at once ("allow") or waits for the mailbox owner ("ask"). A write that waits answers with an action_id; get_action_status tells you how it ended. Prefer one call for many conversations over many calls. Sending always waits for the owner. Nothing can be deleted for good, and the owner can undo what you change.`;
+const WRITE_INSTRUCTIONS = `Access to Owlat Postbox mail. ${UNTRUSTED_INSTRUCTIONS} list_mailboxes says per mailbox what may be changed and whether it runs at once ("allow") or waits for the mailbox owner ("ask"). A write that waits answers with an action_id; get_action_status tells you how it ended. Prefer one call for many conversations over many calls. Nothing can be deleted for good, and the owner can undo what you change, except mail that was sent.`;
 
 export function initializeResult(
 	requestedVersion: unknown,

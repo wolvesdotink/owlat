@@ -94,7 +94,7 @@ describe('connecting an AI client', () => {
 		expect(wrapper.text()).toContain('Every change waits for your approval');
 	});
 
-	it('takes one kind of change at a time, and never sending without asking', async () => {
+	it('takes one kind of change at a time, and warns before sending without asking', async () => {
 		isUnattendedAllowed = true;
 		const wrapper = mountDialog();
 		await wrapper.get('#mcp-client-label').setValue('Claude');
@@ -107,8 +107,11 @@ describe('connecting an AI client', () => {
 		expect(send.findAll('option').map((option) => option.text())).toEqual([
 			'Not allowed',
 			'Ask me first',
+			'Without asking',
 		]);
-		await send.setValue('ask');
+		expect(wrapper.find('[data-test="sends-unattended"]').exists()).toBe(false);
+		await send.setValue('unattended');
+		expect(wrapper.find('[data-test="sends-unattended"]').exists()).toBe(true);
 		await item(wrapper, 'End-to-end encrypted mail')!.trigger('click');
 		expect(await submit(wrapper)).toMatchObject({
 			scopes: [
@@ -118,7 +121,7 @@ describe('connecting an AI client', () => {
 				'postbox:draft',
 				'postbox:send',
 			],
-			unattendedScopes: ['postbox:organize'],
+			unattendedScopes: ['postbox:organize', 'postbox:send'],
 		});
 	});
 });

@@ -315,7 +315,7 @@ const FEATURE_FLAG_DETAILS: { readonly [Key in CoreFeatureFlagKey]: CoreFeatureF
 		category: 'integrations',
 		label: 'AI clients may act without asking',
 		description:
-			'Let members choose, per connected AI client, that it may organize mail, move it to Trash and write drafts without asking each time. Sending always waits for the member. Members can undo what a client changed for 30 days.',
+			'Let members choose, per connected AI client, that it may organize mail, move it to Trash, write drafts and send them without asking each time. Members can undo what a client changed for 30 days, but not mail it sent.',
 	},
 
 	'scan.files': {

@@ -6,9 +6,10 @@
  * Each is one transaction: a step that throws undoes the steps before it, so a
  * draft is never left half written.
  *
- * Sending is the one write that keeps going through the public mutation, in the
- * session of the owner who approves it: `drafts.send` applies its own mailbox
- * gate, the sending limit and the attribution to that person.
+ * An approved send goes through the public mutation, in the session of the owner
+ * who approves it. One the owner allowed without asking has no session: it starts
+ * behind that mutation's gate, under the client's own checked reach, and is
+ * attributed to the owner as well.
  */
 
 import { v } from 'convex/values';
@@ -23,12 +24,14 @@ import {
 	type McpThreadAction,
 } from '../lib/validators/mcp';
 import { newestThreadMessageCreation } from '../mail/flagWrites';
+import { startSend } from '../mail/draftSend';
 import { insertFolder } from '../mail/folders';
 import { insertLabel } from '../mail/labelsTree';
 import { approvedSendOf, canReach, sendInputs } from './actionReview';
 import { createDraft, discardDraft, openDraft, updateDraft } from './draftWrites';
 import { applyThreadChange } from './threadChanges';
 import { currentAction, isThreadAction } from './currentAction';
+import { UNATTENDED_SEND_DELAY_MS } from './limits';
 
 /** What a write came to, for the answer to the client and the pending row. */
 export type WriteResult = {
@@ -38,6 +41,8 @@ export type WriteResult = {
 	operationId?: Id<'mcpOperations'>;
 	changedThreads?: number;
 	remainingThreadIds?: Id<'mailThreads'>[];
+	/** When an email sent without asking leaves. */
+	sendAt?: number;
 };
 
 type WriteArgs<A> = {
@@ -76,7 +81,7 @@ async function writeThreads(
 	};
 }
 
-/** Every write but a send, under the client's own checked reach. */
+/** A write under the client's own checked reach. */
 async function write(ctx: MutationCtx, args: WriteArgs<McpCurrentAction>): Promise<WriteResult> {
 	const { client, mailboxId, action } = args;
 	if (isThreadAction(action)) return writeThreads(ctx, { ...args, action });
@@ -92,9 +97,31 @@ async function write(ctx: MutationCtx, args: WriteArgs<McpCurrentAction>): Promi
 			return { folderId: await insertFolder(ctx, { mailboxId, name: action.name }) };
 		case 'create_label':
 			return { labelId: await insertLabel(ctx, { mailboxId, name: action.name }) };
-		default:
-			throwInvalidState('Sending needs an approval.');
+		case 'send_draft':
+			return { sendAt: await sendUnattended(ctx, { client, mailboxId, action }) };
 	}
+}
+
+/** Send a draft nobody approved. Never passes the consent to send unsealed: only the owner gives that. */
+async function sendUnattended(
+	ctx: MutationCtx,
+	args: WriteArgs<Extract<McpCurrentAction, { tool: 'send_draft' }>>
+): Promise<number> {
+	const { client, mailboxId, action } = args;
+	const draft = await openDraft(ctx, mailboxId, action.draftId);
+	const mailbox = await getOrThrow(ctx, mailboxId, 'Mailbox');
+	const { sendAt } = await startSend(
+		ctx,
+		draft,
+		{ userId: client.userId, mailbox },
+		{
+			isUnattended: true,
+			...(action.sendAt !== undefined
+				? { scheduledSendAt: action.sendAt }
+				: { undoSendDelayMs: UNATTENDED_SEND_DELAY_MS }),
+		}
+	);
+	return sendAt;
 }
 
 /** Run a write its owner allows without asking. The caller checked that and spent the limit. */

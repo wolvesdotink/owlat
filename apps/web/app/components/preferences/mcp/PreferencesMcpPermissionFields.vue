@@ -6,7 +6,6 @@
  */
 import type { MailAgentPreset, MailAgentWriteScope } from '@owlat/shared/mailAgentScopes';
 import {
-	isUnattendedScope,
 	mcpPresetModes,
 	mcpPresetOf,
 	type McpPermissionChoice,
@@ -32,7 +31,11 @@ const presets = computed(() => [
 				},
 			]
 		: []),
-	{ value: 'custom', label: t(`${KEY}.custom`), hint: t(`${KEY}.customHint`) },
+	{
+		value: 'custom',
+		label: t(`${KEY}.custom`),
+		hint: props.isUnattendedAllowed ? t(`${KEY}.customSendHint`) : t(`${KEY}.customHint`),
+	},
 ]);
 
 // Stays on "custom" once picked, also while the choice happens to equal a preset.
@@ -68,13 +71,17 @@ const scopeRows = computed(() => {
 			options: [
 				{ value: 'off' as const, label: t(`${KEY}.modes.off`) },
 				{ value: 'ask' as const, label: t(`${KEY}.modes.ask`) },
-				...(props.isUnattendedAllowed && isUnattendedScope(row.scope)
+				...(props.isUnattendedAllowed
 					? [{ value: 'unattended' as const, label: t(`${KEY}.modes.unattended`) }]
 					: []),
 			],
 		};
 	});
 });
+
+const sendsUnattended = computed(() =>
+	scopeRows.value.some((row) => row.scope === 'postbox:send' && row.mode === 'unattended')
+);
 
 function setMode(scope: MailAgentWriteScope, mode: McpScopeMode | null) {
 	if (!mode) return;
@@ -120,6 +127,14 @@ function setMode(scope: MailAgentWriteScope, mode: McpScopeMode | null) {
 					/>
 				</li>
 			</ul>
+			<p
+				v-if="selected === 'custom' && sendsUnattended"
+				class="mt-3 text-xs text-warning"
+				role="status"
+				data-test="sends-unattended"
+			>
+				{{ t(`${KEY}.sendsUnattended`) }}
+			</p>
 			<p v-if="!isUnattendedAllowed" class="mt-2 text-xs text-text-tertiary">
 				{{ t(`${KEY}.alwaysAsks`) }}
 			</p>

@@ -5,7 +5,7 @@
  * None of this looks up the recipients' encryption keys, as the composer does
  * while a person types: the lookup asks the server of an address the client
  * chose, which would let a steered client send a signal out through a draft
- * nobody has approved. The approval of the send looks them up instead.
+ * nobody has sent. Sending it, or approving the send, looks them up instead.
  *
  * Not a Convex function module. The caller has checked that the client may
  * write in this mailbox.

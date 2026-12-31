@@ -298,6 +298,7 @@ export const AUDIT_ACTION_LITERALS = [
 	action('postbox_draft.sent'),
 	action('postbox_draft.cancelled'),
 	action('postbox_draft.from_revoked'),
+	action('postbox_draft.agent_stopped'),
 	action('postbox_draft.scan_blocked'),
 	action('postbox_draft.seal_consent_required'),
 	action('postbox_draft.mailbox_limit'),

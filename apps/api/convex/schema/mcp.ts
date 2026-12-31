@@ -2,7 +2,7 @@ import { defineTable } from 'convex/server';
 import { v } from 'convex/values';
 import {
 	mailAgentScopeValidator,
-	mailAgentUnattendedScopeValidator,
+	mailAgentWriteScopeValidator,
 	mcpActionStatusValidator,
 	mcpActionValidator,
 	mcpActivityOutcomeValidator,
@@ -36,7 +36,7 @@ export const mcpTables = {
 		scopes: v.optional(v.array(mailAgentScopeValidator)),
 		// The subset of `scopes` that runs without the owner approving each call,
 		// while the `mail.mcpUnattended` flag is on.
-		unattendedScopes: v.optional(v.array(mailAgentUnattendedScopeValidator)),
+		unattendedScopes: v.optional(v.array(mailAgentWriteScopeValidator)),
 		mailboxIds: v.array(v.id('mailboxes')),
 		// Unused. Counting on the row made every two parallel calls of one client
 		// conflict; `mcp/activity.ts` trims the log on its own.

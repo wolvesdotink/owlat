@@ -7,13 +7,11 @@ import type { Id } from '@owlat/api/dataModel';
 import type { FunctionReturnType } from 'convex/server';
 import {
 	MAIL_AGENT_PRESETS,
-	MAIL_AGENT_UNATTENDED_SCOPES,
 	MAIL_AGENT_WRITE_SCOPES,
 	mailAgentPresetOf,
 	type MailAgentPermissions,
 	type MailAgentPreset,
 	type MailAgentScope,
-	type MailAgentUnattendedScope,
 	type MailAgentWriteScope,
 } from '@owlat/shared/mailAgentScopes';
 
@@ -24,7 +22,7 @@ export interface McpClientSettings {
 	label: string;
 	mailboxIds: Id<'mailboxes'>[];
 	scopes: MailAgentScope[];
-	unattendedScopes: MailAgentUnattendedScope[];
+	unattendedScopes: MailAgentWriteScope[];
 	/** When the connection ends; `null` for never. */
 	expiresAt: number | null;
 }
@@ -38,10 +36,6 @@ export interface McpPermissionChoice {
 	seesSealedMail: boolean;
 }
 
-export function isUnattendedScope(scope: MailAgentScope): scope is MailAgentUnattendedScope {
-	return (MAIL_AGENT_UNATTENDED_SCOPES as readonly string[]).includes(scope);
-}
-
 /**
  * The choice these permissions stand for. While the workspace does not allow
  * unattended writes the backend asks first, so that is what the choice says.
@@ -52,9 +46,7 @@ export function mcpChoiceOf(
 ): McpPermissionChoice {
 	const modeOf = (scope: MailAgentWriteScope): McpScopeMode => {
 		if (!scopes.includes(scope)) return 'off';
-		const isUnattended =
-			isUnattendedAllowed && isUnattendedScope(scope) && unattendedScopes.includes(scope);
-		return isUnattended ? 'unattended' : 'ask';
+		return isUnattendedAllowed && unattendedScopes.includes(scope) ? 'unattended' : 'ask';
 	};
 	return {
 		modes: {
@@ -75,7 +67,7 @@ function effectiveModes(modes: McpPermissionChoice['modes']): McpPermissionChoic
 
 export function mcpPermissionsOf(choice: McpPermissionChoice): {
 	scopes: MailAgentScope[];
-	unattendedScopes: MailAgentUnattendedScope[];
+	unattendedScopes: MailAgentWriteScope[];
 } {
 	const modes = effectiveModes(choice.modes);
 	return {
@@ -85,7 +77,7 @@ export function mcpPermissionsOf(choice: McpPermissionChoice): {
 			...(choice.seesSealedMail ? (['postbox:sealed-mail'] as const) : []),
 			...MAIL_AGENT_WRITE_SCOPES.filter((scope) => modes[scope] !== 'off'),
 		],
-		unattendedScopes: MAIL_AGENT_UNATTENDED_SCOPES.filter((scope) => modes[scope] === 'unattended'),
+		unattendedScopes: MAIL_AGENT_WRITE_SCOPES.filter((scope) => modes[scope] === 'unattended'),
 	};
 }
 

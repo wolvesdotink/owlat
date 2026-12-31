@@ -8,7 +8,6 @@
 import {
 	MAIL_AGENT_WRITE_SCOPES,
 	type MailAgentScope,
-	type MailAgentUnattendedScope,
 	type MailAgentWriteScope,
 } from '@owlat/shared/mailAgentScopes';
 import type { Doc } from '../_generated/dataModel';
@@ -87,13 +86,12 @@ export type WriteMode = 'off' | 'ask' | 'allow';
  */
 export function writeModeOf(
 	scope: MailAgentWriteScope,
-	client: { scopes: McpScopes; unattended: ReadonlySet<MailAgentUnattendedScope> },
+	client: { scopes: McpScopes; unattended: ReadonlySet<MailAgentWriteScope> },
 	mailbox: { isTeamInbox: boolean; isOwner: boolean },
 	isUnattendedEnabled: boolean
 ): WriteMode {
 	if (!client.scopes.has(scope)) return 'off';
-	if (!isUnattendedEnabled || scope === 'postbox:send') return 'ask';
-	if (!client.unattended.has(scope)) return 'ask';
+	if (!isUnattendedEnabled || !client.unattended.has(scope)) return 'ask';
 	if (mailbox.isTeamInbox && (!mailbox.isOwner || scope === 'postbox:trash')) return 'ask';
 	return 'allow';
 }

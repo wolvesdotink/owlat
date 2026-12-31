@@ -3,7 +3,7 @@
  * what runs without asking, what is held back, and how the owner takes it back.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MailAgentScope, MailAgentUnattendedScope } from '@owlat/shared/mailAgentScopes';
+import type { MailAgentScope, MailAgentWriteScope } from '@owlat/shared/mailAgentScopes';
 import { api } from '../../_generated/api';
 import type { Id } from '../../_generated/dataModel';
 import { enableFeatures } from '../../__tests__/factories';
@@ -81,7 +81,7 @@ const ALL_WRITES: MailAgentScope[] = [
 async function manager(
 	t: Harness,
 	mailboxIds: Id<'mailboxes'>[],
-	unattendedScopes: MailAgentUnattendedScope[] = ['postbox:organize', 'postbox:draft'],
+	unattendedScopes: MailAgentWriteScope[] = ['postbox:organize', 'postbox:draft'],
 	scopes: MailAgentScope[] = ALL_WRITES
 ) {
 	await enableFeatures(t, ['mail.mcpUnattended']);
@@ -340,23 +340,6 @@ describe('writes without asking', () => {
 		const refused = await callTool(t, token, 'restore_threads', { thread_ids: threadIds });
 		expect(isError(refused)).toBe(true);
 		expect(refused.body.result.content[0].text).toMatch(/reached its limit/);
-	});
-
-	it('never include sending', async () => {
-		const { t, orgId } = await harness();
-		const { mailboxId } = await fullMailbox(t, orgId);
-		const { token } = await manager(t, [mailboxId]);
-		const { draft_id: draftId } = done(
-			await callTool(t, token, 'create_draft', {
-				mailbox_id: mailboxId,
-				to: ['mia@example.com'],
-				subject: 'Hi',
-				body: 'Hello',
-			})
-		);
-		const sent = done(await callTool(t, token, 'send_draft', { draft_id: draftId }));
-		expect(sent.status).toBe('pending');
-		expect((await drafts(t))[0]!.state).toBe('draft');
 	});
 
 	it('ask in a team inbox the member does not own', async () => {

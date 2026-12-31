@@ -68,6 +68,9 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
 	mcpTrashDaily: { kind: 'token bucket', rate: 100, period: 24 * HOUR, capacity: 100 },
 	mcpDraft: { kind: 'token bucket', rate: 30, period: 10 * MINUTE, capacity: 30 },
 	mcpDraftDaily: { kind: 'token bucket', rate: 200, period: 24 * HOUR, capacity: 200 },
+	// In recipients, not emails: one email to fifty people reaches as many as fifty.
+	mcpSend: { kind: 'token bucket', rate: 50, period: HOUR, capacity: 50 },
+	mcpSendDaily: { kind: 'token bucket', rate: 200, period: 24 * HOUR, capacity: 200 },
 
 	// Form submissions: strict spam prevention (5 per minute per IP)
 	formSubmission: {

@@ -7861,6 +7861,8 @@
 				"inboxManagerHint": "Ordnet Mail und schreibt Entwürfe, ohne zu fragen. Senden und Verschieben in den Papierkorb oder Spam warten auf dich.",
 				"custom": "Eigene Auswahl",
 				"customHint": "Entscheide für jede Art von Änderung einzeln.",
+				"customSendHint": "Entscheide für jede Art von Änderung einzeln, zum Beispiel dass es senden darf, ohne zu fragen.",
+				"sendsUnattended": "Es kann in deinem Namen an alle schreiben, bevor du es siehst, und gesendete Mail lässt sich nicht zurückholen. Eine Mail, die es liest, könnte versuchen, es dazu zu verleiten.",
 				"alwaysAsks": "Jede Änderung wartet auf deine Freigabe. Ein Admin kann erlauben, dass KI-Programme handeln, ohne zu fragen.",
 				"modes": {
 					"off": "Nicht erlaubt",
@@ -7875,7 +7877,7 @@
 					"draft": "Entwürfe",
 					"draftHint": "Eigene Entwürfe schreiben, ändern und verwerfen. Deine kann es nicht anfassen.",
 					"send": "Senden",
-					"sendHint": "Eigene Entwürfe senden. Du gibst jeden einzeln frei."
+					"sendHint": "Eigene Entwürfe senden."
 				},
 				"sensitiveLegend": "Sensible Mail",
 				"sensitiveHint": "Ohne diese Erlaubnis sieht das Programm, wer wann geschrieben hat, aber nicht den Inhalt.",
@@ -15101,7 +15103,7 @@
 				"subheading": "Verbinde eine KI-App wie Claude Desktop, Claude Code oder Cursor, damit sie deine Mail lesen und, wenn du es erlaubst, mit dir verwalten kann. Jede Verbindung bekommt ein eigenes Token und sieht nur die Postfächer, die du auswählst.",
 				"connect": "Programm verbinden",
 				"serverHeading": "Serveradresse",
-				"accessNote": "Du entscheidest, was jede Verbindung darf: nur lesen, oder auch ordnen, Entwürfe schreiben und senden. Änderungen warten auf dieser Seite, bis du sie freigibst, außer du erlaubst einer Verbindung, sie ohne Nachfrage zu machen. Senden wartet immer auf dich, und keine Verbindung kann Mail endgültig löschen. Mail, die du so teilst, verlässt Owlat und geht an die KI-App und ihren Anbieter.",
+				"accessNote": "Du entscheidest, was jede Verbindung darf: nur lesen, oder auch ordnen, Entwürfe schreiben und senden. Änderungen und E-Mails zum Senden warten auf dieser Seite, bis du sie freigibst, außer du erlaubst einer Verbindung, ohne Nachfrage zu handeln. Keine Verbindung kann Mail endgültig löschen. Mail, die du so teilst, verlässt Owlat und geht an die KI-App und ihren Anbieter.",
 				"clientsHeading": "Verbundene Programme",
 				"approvalsHeading": "Wartet auf deine Freigabe",
 				"approvalsEmpty": "Gerade wartet nichts. Wenn ein Programm deine Mail ändern möchte, erscheint die Bitte hier.",
@@ -15120,6 +15122,7 @@
 				"paused": "Pausiert",
 				"expired": "Beendet",
 				"unattended": "Handelt ohne zu fragen",
+				"sendsUnattended": "Sendet ohne zu fragen",
 				"seesSecurityMail": "Sieht Anmeldecodes",
 				"seesSealedMail": "Sieht verschlüsselte Mail",
 				"ends": "Endet am {date}",
@@ -22127,7 +22130,7 @@
 					},
 					"mcpUnattended": {
 						"label": "KI-Programme dürfen handeln, ohne zu fragen",
-						"description": "Mitglieder können für jedes verbundene KI-Programm erlauben, dass es Mail ordnet, in den Papierkorb verschiebt und Entwürfe schreibt, ohne jedes Mal zu fragen. Senden wartet immer auf das Mitglied. Mitglieder können 30 Tage lang rückgängig machen, was ein Programm geändert hat."
+						"description": "Mitglieder können für jedes verbundene KI-Programm erlauben, dass es Mail ordnet, in den Papierkorb verschiebt, Entwürfe schreibt und sendet, ohne jedes Mal zu fragen. Mitglieder können 30 Tage lang rückgängig machen, was ein Programm geändert hat, aber nicht, was es gesendet hat."
 					}
 				},
 				"multiTenancy": {

@@ -40,22 +40,16 @@ export const MAIL_AGENT_WRITE_SCOPES = [
 
 export type MailAgentWriteScope = (typeof MAIL_AGENT_WRITE_SCOPES)[number];
 
-/** The write scopes a member may let run without approving each call. Sending never is one. */
-export const MAIL_AGENT_UNATTENDED_SCOPES = [
-	'postbox:organize',
-	'postbox:trash',
-	'postbox:draft',
-] as const satisfies readonly MailAgentWriteScope[];
-
-export type MailAgentUnattendedScope = (typeof MAIL_AGENT_UNATTENDED_SCOPES)[number];
-
 export interface MailAgentPermissions {
 	scopes: readonly MailAgentScope[];
 	/** The subset of `scopes` that runs without asking. */
-	unattendedScopes: readonly MailAgentUnattendedScope[];
+	unattendedScopes: readonly MailAgentWriteScope[];
 }
 
-/** The starting points the connect dialog offers. None of them opens security or encrypted mail. */
+/**
+ * The starting points the connect dialog offers. None of them opens security or
+ * encrypted mail, and none sends without asking: a member picks those themselves.
+ */
 export const MAIL_AGENT_PRESETS = {
 	readOnly: { scopes: ['postbox:read'], unattendedScopes: [] },
 	assistant: {

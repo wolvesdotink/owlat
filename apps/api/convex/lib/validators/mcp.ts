@@ -1,5 +1,5 @@
 import { v, type Infer } from 'convex/values';
-import { MAIL_AGENT_SCOPES, MAIL_AGENT_UNATTENDED_SCOPES } from '@owlat/shared/mailAgentScopes';
+import { MAIL_AGENT_SCOPES, MAIL_AGENT_WRITE_SCOPES } from '@owlat/shared/mailAgentScopes';
 import { literalUnion } from '../literalUnion';
 
 /**
@@ -12,7 +12,7 @@ export type McpClientAccess = (typeof MCP_CLIENT_ACCESS)[number];
 export const mcpClientAccessValidator = literalUnion(MCP_CLIENT_ACCESS);
 
 export const mailAgentScopeValidator = literalUnion(MAIL_AGENT_SCOPES);
-export const mailAgentUnattendedScopeValidator = literalUnion(MAIL_AGENT_UNATTENDED_SCOPES);
+export const mailAgentWriteScopeValidator = literalUnion(MAIL_AGENT_WRITE_SCOPES);
 
 /** The tools that change nothing. */
 export const MCP_READ_TOOL_NAMES = [

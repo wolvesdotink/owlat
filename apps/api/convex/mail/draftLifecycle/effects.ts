@@ -14,6 +14,7 @@
  * over `dispatch`.
  */
 
+import { isUnattendedSendAllowed } from '../../mcp/access';
 import type { MutationCtx } from '../../_generated/server';
 import { deleteAskSessionsForDraft } from '../ai/composeDraftStore';
 import { applyNonSentEffects } from './nonSentEffects';
@@ -379,6 +380,9 @@ export async function dispatch(
 				from,
 				to: input.to,
 			};
+		}
+		if (draft.isUnattendedSend && !(await isUnattendedSendAllowed(ctx, draft))) {
+			return { ok: false, reason: 'agent_stopped', draftId: draft._id, from, to: input.to };
 		}
 		// Counted here, in the transaction that makes the draft sent mail: the
 		// MTA uploads that follow can be retried and must not count again.

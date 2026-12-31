@@ -7861,6 +7861,8 @@
 				"inboxManagerHint": "Organizes mail and writes drafts without asking. Sending and moving mail to Trash or Spam wait for you.",
 				"custom": "Custom",
 				"customHint": "Decide for each kind of change.",
+				"customSendHint": "Decide for each kind of change, for example let it send without asking.",
+				"sendsUnattended": "It can email anyone in your name before you see it, and sent mail cannot be taken back. An email it reads could try to trick it into that.",
 				"alwaysAsks": "Every change waits for your approval. An admin can allow AI clients to act without asking.",
 				"modes": {
 					"off": "Not allowed",
@@ -7875,7 +7877,7 @@
 					"draft": "Drafts",
 					"draftHint": "Write, change and discard its own drafts. It cannot touch yours.",
 					"send": "Send",
-					"sendHint": "Send its own drafts. You always approve each one."
+					"sendHint": "Send its own drafts."
 				},
 				"sensitiveLegend": "Sensitive mail",
 				"sensitiveHint": "Without these, the client sees who wrote and when, but not what it says.",
@@ -15101,7 +15103,7 @@
 				"subheading": "Connect an AI app such as Claude Desktop, Claude Code or Cursor so it can read your mail and, if you allow it, help you manage it. Each connection gets its own token and sees only the mailboxes you choose.",
 				"connect": "Connect a client",
 				"serverHeading": "Server address",
-				"accessNote": "You choose what each connection may do: only read, or also organize, draft and send. Changes wait on this page until you approve them, unless you let a connection make them without asking. Sending always waits for you, and no connection can delete mail for good. Mail you share this way leaves Owlat for the AI app and its provider.",
+				"accessNote": "You choose what each connection may do: only read, or also organize, draft and send. Changes and emails to send wait on this page until you approve them, unless you let a connection act without asking. No connection can delete mail for good. Mail you share this way leaves Owlat for the AI app and its provider.",
 				"clientsHeading": "Connected clients",
 				"approvalsHeading": "Waiting for your approval",
 				"approvalsEmpty": "Nothing is waiting. When a client asks to change your mail, it shows up here.",
@@ -15120,6 +15122,7 @@
 				"paused": "Paused",
 				"expired": "Ended",
 				"unattended": "Acts without asking",
+				"sendsUnattended": "Sends without asking",
 				"seesSecurityMail": "Sees sign-in codes",
 				"seesSealedMail": "Sees encrypted mail",
 				"ends": "Ends {date}",
@@ -22127,7 +22130,7 @@
 					},
 					"mcpUnattended": {
 						"label": "AI clients may act without asking",
-						"description": "Let members choose, per connected AI client, that it may organize mail, move it to Trash and write drafts without asking each time. Sending always waits for the member. Members can undo what a client changed for 30 days."
+						"description": "Let members choose, per connected AI client, that it may organize mail, move it to Trash, write drafts and send them without asking each time. Members can undo what a client changed for 30 days, but not mail it sent."
 					}
 				},
 				"multiTenancy": {

@@ -11,7 +11,7 @@
 import { v } from 'convex/values';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
-import type { MailAgentScope, MailAgentUnattendedScope } from '@owlat/shared/mailAgentScopes';
+import type { MailAgentScope, MailAgentWriteScope } from '@owlat/shared/mailAgentScopes';
 import { internal } from '../_generated/api';
 import { internalMutation } from '../lib/writeFence';
 import { isFeatureEnabled } from '../lib/featureFlags';
@@ -28,7 +28,7 @@ import { cancelOutOfReach, cancelPendingForClient } from './actions';
 import { accessLevelOf, scopesOf } from './permissions';
 import {
 	mailAgentScopeValidator,
-	mailAgentUnattendedScopeValidator,
+	mailAgentWriteScopeValidator,
 	mcpClientAccessValidator,
 } from '../lib/validators/mcp';
 
@@ -129,8 +129,8 @@ async function checkedMailboxes(
  */
 async function checkedPermissions(
 	ctx: MutationCtx,
-	wanted: { scopes: readonly MailAgentScope[]; unattended: readonly MailAgentUnattendedScope[] },
-	current: readonly MailAgentUnattendedScope[] = []
+	wanted: { scopes: readonly MailAgentScope[]; unattended: readonly MailAgentWriteScope[] },
+	current: readonly MailAgentWriteScope[] = []
 ) {
 	const scopes = [...new Set(wanted.scopes)];
 	if (!scopes.includes('postbox:read')) throwInvalidInput('A connection must be able to read mail');
@@ -159,7 +159,7 @@ export const create = mcpMutation({
 		// neither, the client only reads.
 		access: v.optional(mcpClientAccessValidator),
 		scopes: v.optional(v.array(mailAgentScopeValidator)),
-		unattendedScopes: v.optional(v.array(mailAgentUnattendedScopeValidator)),
+		unattendedScopes: v.optional(v.array(mailAgentWriteScopeValidator)),
 		expiresAt: v.optional(v.number()),
 	},
 	handler: async (ctx, args, session) => {
@@ -210,7 +210,7 @@ export const update = mcpMutation({
 		label: v.optional(v.string()),
 		mailboxIds: v.optional(v.array(v.id('mailboxes'))),
 		scopes: v.optional(v.array(mailAgentScopeValidator)),
-		unattendedScopes: v.optional(v.array(mailAgentUnattendedScopeValidator)),
+		unattendedScopes: v.optional(v.array(mailAgentWriteScopeValidator)),
 		// `null` removes the end date.
 		expiresAt: v.optional(v.union(v.number(), v.null())),
 	},

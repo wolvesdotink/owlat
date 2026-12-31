@@ -119,8 +119,8 @@ export const transition = internalMutation({
 
 /**
  * The dispatch hop's commit (`mail/outbound.ts dispatchDraft`): the `→ sent`
- * transition, and when the From is no longer allowed or the mailbox has reached
- * its sending limit, the revert to the composer in the same transaction, so a
+ * transition, and when the From is no longer allowed, the AI client that sent it
+ * may no longer do so or the mailbox has reached its sending limit, the revert to the composer in the same transaction, so a
  * refused send never leaves the draft in `pending_send` with nothing left to
  * move it. Returns the `→ sent` outcome either way; the hop reads the refusal
  * from it.
@@ -133,7 +133,12 @@ export const commitSent = internalMutation({
 	},
 	handler: async (ctx, args): Promise<TransitionOutcome> => {
 		const outcome = await applyTransition(ctx, args);
-		if (!outcome.ok && (outcome.reason === 'from_revoked' || outcome.reason === 'mailbox_limit')) {
+		if (
+			!outcome.ok &&
+			(outcome.reason === 'from_revoked' ||
+				outcome.reason === 'agent_stopped' ||
+				outcome.reason === 'mailbox_limit')
+		) {
 			const { reason, sendLimitHit } = outcome;
 			await applyTransition(ctx, {
 				draftId: args.draftId,

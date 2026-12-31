@@ -11,13 +11,21 @@ import { internal } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
 import type { McpCurrentAction, McpThreadToolName, McpWriteToolName } from '../lib/validators/mcp';
+import { dedupedRecipients } from '../mail/draftLifecycle/reducers';
+import { loadRecipientKeyStates } from '../mail/outboundQueries';
+import { canSendWithSealState, lookupPending } from '../mail/sealPolicy';
 import { enqueuePush } from '../push/events';
 import { accessRefusal, resolveMcpAccess, writeModesIn } from './access';
 import { checkRequest, type WriteRequest } from './actionRequests';
 import type { WriteResult } from './actionRun';
 import { appendActivity, type ActivityEntry } from './activity';
 import { isThreadAction } from './currentAction';
-import { PENDING_ACTION_TTL_MS, PENDING_PER_CLIENT_MAX, spendUnattended } from './limits';
+import {
+	PENDING_ACTION_TTL_MS,
+	PENDING_PER_CLIENT_MAX,
+	spendUnattended,
+	UNATTENDED_RECIPIENTS_MAX,
+} from './limits';
 import { isSecurityRow } from './mailText';
 import { isToolAllowed, scopeOfTool } from './permissions';
 import { denied, iso, UNKNOWN_MAILBOX, type ToolOutcome } from './reads';
@@ -143,6 +151,34 @@ async function securityThreads(
 	return held;
 }
 
+/**
+ * Whether a send waits for the owner even where the client may send without
+ * asking: they edited the draft themselves, so it may be half written; it goes to
+ * more people than the limit lets through; or it would lose encryption that was
+ * within reach, which takes their consent.
+ */
+async function isSendForOwner(ctx: QueryCtx, draftId: Id<'mailDrafts'>): Promise<boolean> {
+	const draft = await ctx.db.get(draftId);
+	if (!draft || draft.humanTouchedAt !== undefined) return true;
+	if (dedupedRecipients(draft).length > UNATTENDED_RECIPIENTS_MAX) return true;
+	const sealState = await ctx.runQuery(internal.mail.draftLifecycle.getSealState, { draftId });
+	if (canSendWithSealState(sealState, false)) return false;
+	if (sealState.kind === 'keyChanged') return true;
+	// Nobody has looked the recipients' keys up yet: no composer was open to do it.
+	// Most have none, so asking now would ask about nearly every new recipient.
+	// Dispatch looks them up and puts the draft back if it does need consent.
+	const keys = await loadRecipientKeyStates(ctx, dedupedRecipients(draft));
+	return !keys.some(lookupPending);
+}
+
+/** How much a write takes from the client's limit: conversations, recipients or one. */
+async function costOf(ctx: QueryCtx, action: McpCurrentAction): Promise<number> {
+	if (isThreadAction(action)) return action.threadIds.length;
+	if (action.tool !== 'send_draft') return 1;
+	const draft = await ctx.db.get(action.draftId);
+	return draft ? dedupedRecipients(draft).length : 1;
+}
+
 function limitMessage(retryAfterMs: number): string {
 	const minutes = Math.max(1, Math.ceil(retryAfterMs / 60_000));
 	return `This connection reached its limit for changes without approval. Try again in ${minutes} min. Do not work around it.`;
@@ -159,7 +195,7 @@ async function runUnattended(
 		clientId: client._id,
 		mailboxId: write.mailboxId,
 		scope: scopeOfTool(write.action.tool),
-		count: isThreadAction(write.action) ? write.action.threadIds.length : 1,
+		count: await costOf(ctx, write.action),
 	});
 	if (!spent.ok) return { status: 'invalid', message: limitMessage(spent.retryAfterMs), audit };
 	let result: WriteResult;
@@ -184,6 +220,7 @@ async function runUnattended(
 			...(result.changedThreads !== undefined ? { changed_threads: result.changedThreads } : {}),
 			...(remaining.length > 0 ? { remaining_thread_ids: remaining } : {}),
 			...(draft ? { draft_id: draft._id, version: draft.lastEditedAt } : {}),
+			...(result.sendAt !== undefined ? { sends_at: iso(result.sendAt) } : {}),
 			...(result.folderId ? { folder_id: result.folderId } : {}),
 			...(result.labelId ? { label_id: result.labelId } : {}),
 		},
@@ -210,6 +247,9 @@ export async function proposeWrite(
 	if (!mailbox) return denied(UNKNOWN_MAILBOX);
 	const modeOf = await writeModesIn(ctx, access, mailbox);
 	if (modeOf(scopeOfTool(checked.action.tool)) !== 'allow') {
+		return requestApproval(ctx, client, checked);
+	}
+	if (checked.action.tool === 'send_draft' && (await isSendForOwner(ctx, checked.action.draftId))) {
 		return requestApproval(ctx, client, checked);
 	}
 	const held = await securityThreads(ctx, checked.action);

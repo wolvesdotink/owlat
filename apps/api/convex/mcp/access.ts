@@ -151,3 +151,20 @@ export async function writeModesIn(
 	};
 	return (scope) => writeModeOf(scope, client, { isTeamInbox, isOwner }, isUnattendedEnabled);
 }
+
+/**
+ * May a send its client started without asking still leave? Asked again when it
+ * leaves: a pause, a revoked token, a narrower permission or the feature switched
+ * off in between stops mail that is queued or scheduled too.
+ */
+export async function isUnattendedSendAllowed(
+	ctx: QueryCtx,
+	draft: Pick<Doc<'mailDrafts'>, 'createdByMcpClientId' | 'mailboxId'>
+): Promise<boolean> {
+	if (!draft.createdByMcpClientId) return false;
+	const access = await resolveMcpAccess(ctx, draft.createdByMcpClientId);
+	if (!access.ok) return false;
+	const mailbox = access.mailboxes.find((candidate) => candidate._id === draft.mailboxId);
+	if (!mailbox) return false;
+	return (await writeModesIn(ctx, access, mailbox))('postbox:send') === 'allow';
+}

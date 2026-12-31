@@ -17,9 +17,22 @@ export const PENDING_ACTION_TTL_MS = 24 * 60 * 60 * 1000;
 /** Actions one client may have waiting at once; past it, new writes are refused. */
 export const PENDING_PER_CLIENT_MAX = 20;
 
+/** Recipients one email may have to leave without asking: what `mcpSend` holds at most. */
+export const UNATTENDED_RECIPIENTS_MAX = 50;
+/**
+ * How long an email sent without asking waits before it leaves. Longer than the
+ * member's own undo window: they have to notice it first, then pause the client.
+ */
+export const UNATTENDED_SEND_DELAY_MS = 60_000;
+
 type LimitPair = readonly [
-	burst: 'mcpOrganize' | 'mcpOrganizeExternal' | 'mcpTrash' | 'mcpDraft',
-	daily: 'mcpOrganizeDaily' | 'mcpOrganizeExternalDaily' | 'mcpTrashDaily' | 'mcpDraftDaily',
+	burst: 'mcpOrganize' | 'mcpOrganizeExternal' | 'mcpTrash' | 'mcpDraft' | 'mcpSend',
+	daily:
+		| 'mcpOrganizeDaily'
+		| 'mcpOrganizeExternalDaily'
+		| 'mcpTrashDaily'
+		| 'mcpDraftDaily'
+		| 'mcpSendDaily',
 ];
 
 async function limitsFor(
@@ -27,6 +40,7 @@ async function limitsFor(
 	scope: MailAgentWriteScope,
 	mailboxId: Id<'mailboxes'>
 ): Promise<LimitPair> {
+	if (scope === 'postbox:send') return ['mcpSend', 'mcpSendDaily'];
 	if (scope === 'postbox:draft') return ['mcpDraft', 'mcpDraftDaily'];
 	if (scope === 'postbox:trash') return ['mcpTrash', 'mcpTrashDaily'];
 	return (await liveAccountFor(ctx, mailboxId)) === null

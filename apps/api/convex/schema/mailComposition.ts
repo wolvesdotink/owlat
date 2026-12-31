@@ -159,6 +159,10 @@ export const mailCompositionTables = {
 		// approval run after `drafts.send`, cleared by `drafts.send` and on every
 		// revert, so it only ever describes the send in flight.
 		approvedSend: v.optional(mailApprovedSendValidator),
+		// The AI client that wrote this draft sent it without its owner approving it.
+		// Dispatch then checks that the client may still do so. Per send: set or
+		// cleared when a send starts, cleared on every revert.
+		isUnattendedSend: v.optional(v.boolean()),
 		// The sender chose "send and mark done" for this send of a reply. The cutoff
 		// is when they chose it: once the reply is sent, the conversation's Inbox
 		// mail up to then is archived (mail/replyDone.ts) and anything newer stays.

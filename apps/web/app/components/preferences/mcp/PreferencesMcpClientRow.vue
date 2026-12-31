@@ -32,11 +32,11 @@ const isReadOnly = computed(() => props.client.access === 'read');
 /** What deserves a second look, while the connection can still do it. */
 const warnings = computed(() => {
 	if (isRevoked.value) return [];
-	const { scopes, unattendedScopes } = props.client;
+	const { scopes } = props.client;
+	const unattended = isEnabled('mail.mcpUnattended') ? props.client.unattendedScopes : [];
 	return [
-		...(unattendedScopes.length > 0 && isEnabled('mail.mcpUnattended')
-			? [t(`${KEY}.unattended`)]
-			: []),
+		...(unattended.some((scope) => scope !== 'postbox:send') ? [t(`${KEY}.unattended`)] : []),
+		...(unattended.includes('postbox:send') ? [t(`${KEY}.sendsUnattended`)] : []),
 		...(scopes.includes('postbox:security-mail') ? [t(`${KEY}.seesSecurityMail`)] : []),
 		...(scopes.includes('postbox:sealed-mail') ? [t(`${KEY}.seesSealedMail`)] : []),
 	];

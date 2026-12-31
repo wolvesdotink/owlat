@@ -8,7 +8,7 @@
  * (`mcp/undo.ts`). Otherwise it becomes a pending action that the token's owner
  * approves or rejects in Owlat. Approval checks the reach again, because
  * membership, a team inbox or the token may have gone in between, and runs in
- * the owner's session (`mcp/actionRun.ts`). A send always waits.
+ * the owner's session (`mcp/actionRun.ts`).
  *
  * The owner approves what the card showed them, not an id. The card carries a
  * digest of everything the run will act on (for a send: recipients, subject,
