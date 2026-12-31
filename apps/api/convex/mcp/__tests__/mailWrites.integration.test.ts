@@ -327,6 +327,42 @@ describe('writes without asking', () => {
 		expect((await message(t, alert)).role).toBe('archive');
 	});
 
+	it('hold back security mail that only says further down what it is', async () => {
+		const { t, orgId } = await harness();
+		const { mailboxId } = await fullMailbox(t, orgId);
+		const alert = await seedMessage(t, mailboxId, {
+			subject: 'Hello',
+			snippet: 'Hi.',
+			textBodyInline: `${'Hi. '.repeat(100)}Your sign-in code is 481920. It expires in 10 minutes.`,
+			receivedAt: NOW,
+		});
+		const { token } = await manager(t, [mailboxId]);
+		const thread_ids = [await threadOf(t, alert)];
+		expect(done(await callTool(t, token, 'archive_threads', { thread_ids })).status).toBe(
+			'pending'
+		);
+		expect((await message(t, alert)).role).toBe('inbox');
+	});
+
+	it('hold back recent mail that is too long to look through in one call', async () => {
+		const { t, orgId } = await harness();
+		const { mailboxId } = await fullMailbox(t, orgId);
+		const seedLong = async (receivedAt: number) => {
+			const textBodyInline = 'Hi. '.repeat(150_000);
+			const id = await seedMessage(t, mailboxId, { subject: 'News', textBodyInline, receivedAt });
+			return threadOf(t, id);
+		};
+		const fresh: string[] = [];
+		for (let i = 0; i < 5; i++) fresh.push(await seedLong(NOW));
+		const old = await seedLong(NOW - 8 * 24 * 60 * 60 * 1000);
+		const { token } = await manager(t, [mailboxId]);
+		const answer = done(
+			await callTool(t, token, 'archive_threads', { thread_ids: [...fresh, old] })
+		);
+		expect(answer).toMatchObject({ status: 'done', changed_threads: 5 });
+		expect(answer.held_back!.thread_ids).toEqual(fresh.slice(4));
+	});
+
 	it('stop at the limit for changes without approval', async () => {
 		const { t, orgId } = await harness();
 		const { mailboxId } = await fullMailbox(t, orgId);
