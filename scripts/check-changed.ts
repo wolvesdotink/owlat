@@ -18,17 +18,21 @@
  *   4. the root `lint:*` gates whose inputs changed (scripts/ci/gates.ts, the
  *      list CI's lint job runs in full);
  *   5. per affected workspace, `vitest related` on the changed files; the API
- *      suite gets its changed and neighbouring test files instead, and a change
- *      `related` cannot follow (a deleted file, the workspace's test config or
- *      manifest, the lockfile, a root test config) runs the whole suite.
+ *      suite gets its changed and neighbouring test files and the tests that
+ *      read the whole backend instead, and a change `related` cannot follow (a
+ *      deleted file, the workspace's test config or manifest, the lockfile, a
+ *      root test config) runs the whole suite.
  *
  * Every step runs even after one fails; the exit status is non-zero if any
- * failed. TURBO_CONCURRENCY bounds the typecheck (default 4) and
- * VITEST_MAX_WORKERS each vitest run (default 4). The typecheck and the larger
- * test runs wait their turn with every other checkout's (scripts/heavy.ts).
+ * failed. It ends with the checks for this change that it leaves to you, each
+ * with its command: a pass here says nothing about those. TURBO_CONCURRENCY
+ * bounds the typecheck (default 4) and VITEST_MAX_WORKERS each vitest run
+ * (default 4). The typecheck, the dead-code gate and the larger test runs wait
+ * their turn with every other checkout's (scripts/heavy.ts).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { totalmem } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -51,6 +55,7 @@ import {
 	type DockerImage,
 	type TestWorkspace,
 	type TurboTaskConfig,
+	TEST_FILE,
 } from './ci/selection';
 import { readDockerImages } from './ci/docker-images';
 import { readPackageManifest } from './package-manifest';
@@ -71,6 +76,13 @@ const NO_RELATED = new Set(['@owlat/api']);
 /** What the oxlint step and the warnings gate lint. */
 const LINT_ROOTS = /^(apps|packages|scripts|examples)\//;
 const LINTABLE = /\.([cm]?[jt]sx?|vue)$/;
+/** Root gates that take gigabytes, like the typecheck. */
+const HEAVY_GATES = new Set(['deadcode']);
+/** What can end up in the web bundle or change a component: the app itself and the packages it imports. */
+const WEB_SOURCE = /^(apps\/web\/(app|i18n)|packages\/[^/]+)\/.*\.([cm]?[jt]s|vue|css|json)$/;
+
+/** What the web typecheck peaks at, or the most a small machine can be asked for. */
+export const webTypecheckMb = (totalMb: number) => Math.min(9_000, Math.floor(totalMb * 0.6));
 
 export class CheckChangedError extends Error {}
 
@@ -100,6 +112,8 @@ export interface PlanInput {
 	images: DockerImage[];
 	listDirectory: (directory: string) => string[];
 	vitestBin: (directory: string) => string;
+	/** Memory of this machine. */
+	totalMb: number;
 	env: Record<string, string | undefined>;
 }
 
@@ -109,6 +123,8 @@ export interface Plan {
 	skipped: string[];
 	/** Workspaces whose tests were narrowed to nothing, with why. */
 	notes: string[];
+	/** Checks this change needs that the plan leaves out, with the command for each. */
+	leftToYou: string[];
 	ci: CiSelection;
 }
 
@@ -217,6 +233,7 @@ export function buildPlan(input: PlanInput): Plan {
 		...(gate.baseEnv && {
 			env: { [gate.baseEnv]: input.mergeBase, GITHUB_BASE_REF: undefined },
 		}),
+		...(HEAVY_GATES.has(gate.name) && { heavy: true as const }),
 	});
 
 	const steps: Step[] = [];
@@ -237,6 +254,7 @@ export function buildPlan(input: PlanInput): Plan {
 
 	const turboStep = (task: string, extra: string[], heavy?: true) => {
 		const targets = selected(task);
+		const web = heavy && targets.some((w) => w.name === '@owlat/web');
 		if (targets.length)
 			steps.push({
 				name: `${task} (${targets.length} workspaces)`,
@@ -248,6 +266,9 @@ export function buildPlan(input: PlanInput): Plan {
 					...targets.map((w) => `--filter=${w.name}`),
 				],
 				...(heavy && { heavy }),
+				...(web && {
+					env: { HEAVY_MB: input.env['HEAVY_MB'] || String(webTypecheckMb(input.totalMb)) },
+				}),
 			});
 	};
 	turboStep('lint', []);
@@ -298,7 +319,7 @@ export function buildPlan(input: PlanInput): Plan {
 			});
 		else if (test.files.length)
 			steps.push({
-				name: `test ${name} (${test.files.length} changed and neighbouring test files)`,
+				name: `test ${name} (${test.files.length} changed, neighbouring and whole-tree test files)`,
 				command: [vitest, 'run', workers, ...test.files.map((file) => relative(directory, file))],
 				cwd: directory,
 			});
@@ -326,7 +347,15 @@ export function buildPlan(input: PlanInput): Plan {
 		affected: [...affected],
 		images: input.images,
 	});
-	return { steps, skipped, notes, ci };
+	const reachesWeb =
+		ci.web && present.some((file) => WEB_SOURCE.test(file) && !TEST_FILE.test(file));
+	const leftToYou = reachesWeb
+		? [
+				'bundle budgets: bun run ci:bundle',
+				'component tests in Chrome: bun run heavy -- bun run --cwd apps/web test:browser',
+			]
+		: [];
+	return { steps, skipped, notes, leftToYou, ci };
 }
 
 /** The jobs CI runs for this change and what each covers beyond this run. */
@@ -442,6 +471,7 @@ export function main(argv: string[], root = ROOT): number {
 			existsSync(join(root, directory, 'node_modules/.bin/vitest'))
 				? join(directory, 'node_modules/.bin/vitest')
 				: 'node_modules/.bin/vitest',
+		totalMb: totalmem() / 1024 / 1024,
 		env: process.env,
 	});
 
@@ -460,6 +490,10 @@ export function main(argv: string[], root = ROOT): number {
 	for (const note of plan.notes) console.info(`  note  ${note}`);
 	console.info('  CI also runs:');
 	for (const line of ciAlsoRuns(plan)) console.info(`    ${line}`);
+	if (plan.leftToYou.length) {
+		console.info('  NOT CHECKED. This change can fail these in CI, so run them before you push:');
+		for (const line of plan.leftToYou) console.info(`    ${line}`);
+	}
 	return results.every((result) => result.ok) ? 0 : 1;
 }
 

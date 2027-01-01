@@ -241,13 +241,15 @@ page and lazily loaded chunk in
 page or lazy feature whose static imports grow trips them, and so does a new
 page or lazy chunk, which needs a line of its own (the failure prints it). They
 need a production build, so only the **Docker Build (web)** job checks them, and
-`ci:lint` and `ci:verify` pass without them. Before pushing a web change, run:
+`ci:lint` and `ci:verify` pass without them. Before pushing a change to the web app
+or to a package it imports, run:
 
 ```bash
 bun run ci:bundle
 ```
 
-It builds the web app the way its image does, runs both checks, prints what is
+It waits for its turn in the machine-wide queue (`scripts/heavy.ts`), builds the
+web app the way its image does, runs both checks, prints what is
 over budget last and removes the build output again. The build needs about
 5 GiB of free memory, and the command refuses to start with less. A closure over
 its budget loads the new code lazily (`import()`, `defineAsyncComponent`) or
