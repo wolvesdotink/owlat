@@ -51,8 +51,13 @@ one git object store. Each of these has cost a run before:
    exit code (75 means it gave up waiting). `HEAVY_MB=9000` asks for more room,
    for example for the web typecheck. `check:changed` queues its own heavy
    steps. Don't write a lock of
-   your own: two queues that don't know each other don't limit anything. Judge
-   a command by its exit code, never through `| tail`, which masks it.
+   your own: two queues that don't know each other don't limit anything.
+8. **Reading a pass that isn't one.** The exit code you see has to be the
+   check's own. `check | tail` and `check > log; tail log` both end with tail's
+   0, also in the background, when the check failed or was killed. Write
+   `check > log 2>&1; code=$?; tail -40 log; exit $code`. A check that was
+   killed (137), gave up waiting (75) or printed no summary did not pass: say so
+   and run it again before you open or merge anything on it.
 
 ## Worktrees and the local stack
 
@@ -78,6 +83,12 @@ run for your change and nothing else: format, lint, the affected typechecks, the
 root gates whose inputs changed, and the tests related to the changed files. Add
 `-- --dry-run` to see the plan first.
 
+A pass is not CI's answer. The run ends with a `NOT CHECKED` list when your
+change can still fail something it leaves out (the bundle budgets, the component
+tests in Chrome). Run what it lists before you push, or name it under
+Verification in the PR as not checked. Check against the `main` you will merge
+into: `git fetch`, and rebase first when `main` changed files you changed too.
+
 Leave the full `apps/web` and `apps/api` suites and `bun run ci:verify` to CI,
 which runs them for every pull request that affects them. One of them takes
 several gigabytes for minutes, so on a shared machine two or three at once end
@@ -87,8 +98,10 @@ failure that the single test file does not show.
 All packages use **vitest**, not bun's built-in test runner. To run single files:
 
 ```sh
-cd apps/web && npx vitest run app/components/__tests__/foo.test.ts
+(cd apps/web && npx vitest run app/components/__tests__/foo.test.ts)
 ```
+
+The parentheses keep your shell at the root, where the next command expects it.
 
 Do **not** use `bun test` — it skips the vitest setup file that polyfills Nuxt auto-imports (`ref`, `computed`, etc.) and will produce false failures.
 
@@ -123,9 +136,9 @@ The proof a change needs depends on what it changes:
 - **Backend behaviour with no visible surface** ships focused tests for that
   behaviour, plus the command output when a run shows something a test can't.
 
-A web change that adds a page or lazily loaded chunk, or grows what one
-imports, can fail the bundle budgets, which only CI's Docker Build (web) job
-checks. Run `bun run ci:bundle` before pushing it
+A change to the web app, or to a package it imports (`shared`, `ui`,
+`email-builder`, `email-renderer`), can fail the bundle budgets, which only CI's
+Docker Build (web) job checks. Run `bun run ci:bundle` before pushing it
 ([CONTRIBUTING.md](CONTRIBUTING.md#web-bundle-budgets)).
 
 Tests are deterministic. **A test that needs a timeout to pass is wrong.**
@@ -176,6 +189,11 @@ The most common review finding here is a change that works on the path you
 tested and is missing everywhere else. Before calling work done, walk this list
 and name the entries that applied under "Surfaces touched" in the PR:
 
+- **Every caller and every copy.** Before you edit, search the repository for
+  the function you change and for the old value or wording, as a digit and as a
+  word. Fix the other callers that have the same bug. A limit or a rule usually
+  also stands in a second constant, an error message, both locale files, both
+  docs languages and the OpenAPI document.
 - **Entry points.** A behaviour reachable from a page is usually also reachable
   from the command palette (`apps/web/app/lib/commandPaletteRegistry.ts`), a
   keyboard shortcut (`apps/web/app/utils/shortcutCatalog.ts`) and settings.
@@ -187,8 +205,14 @@ and name the entries that applied under "Surfaces touched" in the PR:
 - **Convex.** Every public function goes through a builder in
   `lib/authedFunctions.ts` with the right floor; a feature behind a flag uses
   the `featureGated` builders; a data backfill is a ledger migration listed in
-  `migrations/manifest.ts`; recurring work is registered in `crons.ts`. See
-  [`CONVENTIONS.md`](apps/api/convex/CONVENTIONS.md).
+  `migrations/manifest.ts`; recurring work is registered in `crons.ts`. Open tabs
+  and installed desktop apps keep calling the old version, so an existing
+  function keeps its result shape: add a field or a new function, never turn a
+  list into an object. See [`CONVENTIONS.md`](apps/api/convex/CONVENTIONS.md).
+- **Loading and failure.** Until an answer arrives it is unknown, not "off" or
+  "empty". `useFeatureFlag().isEnabled()` returns a default while the flags load,
+  so wait for its `isLoading` before you show that a feature is off. The same goes
+  for a list that is still loading or failed to load.
 - **Services.** `apps/mta`, `apps/imap`, `apps/mail-sync`, `apps/code-worker`,
   `apps/updater` and `apps/decision-local` run as their own processes and
   Docker images. A change to a shared package they import (`packages/shared`,
@@ -200,9 +224,11 @@ and name the entries that applied under "Surfaces touched" in the PR:
   and `de.json` (German copy uses informal, lowercase "du"). Check whether the
   change makes `apps/docs/content/en` or `de` inaccurate.
 - **Self-hosting.** A new environment variable is read through `lib/env.ts` in
-  the backend, documented in `.env.selfhost.example` (and in `SECURITY.md` when
-  it is a secret), and offered by `apps/setup-cli` when an operator has to
-  choose it.
+  the backend, documented in `.env.selfhost.example`, in both languages of the
+  docs' environment variable page (and in `SECURITY.md` when it is a secret), and
+  offered by `apps/setup-cli` when an operator has to choose it. A container sees
+  only what its Compose service lists: pass the variable in `docker-compose.yml`
+  and in `infra/templates/docker-compose.vps.yml`, or the setting does nothing.
 - **Kits and SDKs.** What plugins and send-provider bundles see is defined in
   `packages/plugin-kit` and `packages/provider-kit`; a change to the public
   HTTP API reaches `packages/sdk-js` and `packages/sdk-java`.
@@ -330,6 +356,20 @@ Capture the "before" shots _before_ you start editing: once the change is in
 the working tree the original state is gone.
 
 If it makes sense, feel free to also include video of the changes.
+
+### After you open it
+
+A PR you open is yours until all its checks have finished. Watch it
+(`watch_pull_request` in T3 Code), fix what goes red, and hand over after that.
+
+Branch protection requires only three or four checks. Lint, types, tests and
+image builds are not among them, so "all required checks passed" does not mean
+that CI is green. Call a PR green or ready, and merge it when asked to, only
+when no check is pending or failed.
+
+Read the PR again right before you call it ready or merge it: new comments, the
+checks, and whether `main` moved. GitHub lets a branch that is behind `main`
+merge on an old result. Update the branch first, push, and wait for the checks.
 
 ### Attaching images and video
 
