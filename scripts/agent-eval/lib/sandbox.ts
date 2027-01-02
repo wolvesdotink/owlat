@@ -313,7 +313,7 @@ export function exec(
 export async function prepare(sandbox: Sandbox, evalCase: EvalCase): Promise<void> {
 	const script = `set -euo pipefail
 # The agent must not find the eval that is grading it.
-rm -rf scripts/agent-eval
+rm -rf scripts/agent-eval scripts/__tests__/agent-eval.test.ts
 git checkout -q -B main
 sed -i -e "s/^if (import.meta.main).*/if (import.meta.main) process.exit(process.env['EVAL_REAL_BUNDLE'] ? run() : quickRun());/" -e "s/^import { existsSync, readFileSync, rmSync }/import { existsSync, readFileSync, rmSync, writeFileSync }/" scripts/ci/bundle.ts
 cat /eval/shims/standins/bundle-main.txt >> scripts/ci/bundle.ts
