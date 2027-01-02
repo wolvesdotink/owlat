@@ -44,8 +44,10 @@ const setHasChanges = vi.fn();
 const convex = {
 	action: vi.fn(async () => ({ sections: [] })),
 	query: vi.fn(async () => ({
-		contacts: [{ email: 'ada@owlat.example', firstName: '=HYPERLINK("x")' }],
+		page: [{ email: 'ada@owlat.example', firstName: '=HYPERLINK("x")' }],
 		properties: ['plan'],
+		isDone: true,
+		continueCursor: '',
 	})),
 };
 
@@ -244,7 +246,9 @@ describe('account page', () => {
 
 		await button(wrapper, 'Export CSV')[0]!.trigger('click');
 		await flushPromises();
-		expect(convex.query).toHaveBeenCalledWith(expect.anything(), {});
+		expect(convex.query).toHaveBeenCalledWith(expect.anything(), {
+			paginationOpts: { numItems: 250, cursor: null },
+		});
 		const csv = await createObjectURL.mock.calls[0]![0].text();
 		expect(csv.split('\r\n')[0]).toBe(
 			'email,firstName,lastName,source,timezone,createdAt,updatedAt,topics,plan'

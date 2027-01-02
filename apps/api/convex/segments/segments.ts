@@ -119,13 +119,12 @@ export async function listSegmentMembers(ctx: QueryCtx, args: ObjectType<typeof 
  * total scan. The CSV export walks the whole live-Contact population once and
  * keeps the matched Docs; this caps the per-page read set (one bounded
  * transaction) and the total walk respectively. Mirrors `COUNT_PAGE_SIZE` /
- * `COUNT_MAX_SCAN`, plus a hard cap on the materialized member array so the
- * action's return payload stays within the Convex output-size budget (the same
- * 10k ceiling the contacts export rides — see `listForExportByOrganization`).
+ * `COUNT_MAX_SCAN`, plus a hard cap on the materialized member array: the most
+ * elements Convex lets one array hold.
  */
 const EXPORT_PAGE_SCAN = 500;
 const EXPORT_MAX_SCAN = 100_000;
-const EXPORT_MAX_MEMBERS = 10_000;
+const EXPORT_MAX_MEMBERS = 8_192;
 
 /** `listMembersPage`'s arguments. */
 export const listMembersPageArgs = {
@@ -155,15 +154,9 @@ export async function readMembersPage(
 }
 
 /**
- * Return EVERY contact that currently matches a saved segment, for CSV export.
- *
- * An ACTION, not a reactive query, and the export's single source of truth: it
- * walks all member pages server-side (checkpointing a cursor across bounded
- * internal page queries, exactly like `countMatchingContacts`) and returns the
- * complete matched set in one call. The web client therefore exports the whole
- * segment from one await instead of racing a reactive `usePaginatedQuery`
- * subscription to drain itself client-side — a loop that could exit on a
- * transient `LoadingMore` status and silently export a truncated window.
+ * The contacts that currently match a saved segment, in one call. Serves open
+ * tabs and installed desktop apps that do not page their export yet; the web
+ * app's export reads `listMembers` to its last page and has no cap.
  *
  * `truncated` is true when the walk hit either the member cap or the scan cap,
  * so the caller can warn the user rather than present an incomplete CSV as

@@ -55,3 +55,35 @@ export const contactListing: ContactListing = {
 		total: { kind: 'cachedCounter', read: readCachedContactCount },
 	},
 };
+
+/** The search index keeps no longer word than this, counted in UTF-8 bytes. */
+const MAX_SEARCH_WORD_BYTES = 31;
+/** A search reads this many words of its query. */
+const MAX_SEARCH_WORDS = 16;
+
+function searchWords(text: string): string[] {
+	return text
+		.toLowerCase()
+		.split(/[^\p{Alphabetic}\p{N}]+/u)
+		.filter(
+			(word) => word !== '' && new TextEncoder().encode(word).length <= MAX_SEARCH_WORD_BYTES
+		);
+}
+
+/**
+ * Whether a contact matches `search` by the rules of the `search_contacts`
+ * index: it has any of the words, and the last word also matches as a prefix.
+ * For reads that need every match, which the index stops short of.
+ */
+export function contactSearchMatcher(
+	search: string
+): (contact: { searchableText?: string }) => boolean {
+	const words = searchWords(search).slice(0, MAX_SEARCH_WORDS);
+	const prefix = words[words.length - 1];
+	if (prefix === undefined) return () => false;
+	const whole = new Set(words);
+	return (contact) =>
+		searchWords(contact.searchableText ?? '').some(
+			(word) => whole.has(word) || word.startsWith(prefix)
+		);
+}

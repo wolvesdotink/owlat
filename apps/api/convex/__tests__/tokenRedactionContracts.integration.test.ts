@@ -100,6 +100,25 @@ describe('token-bearing reads return no capability', () => {
 		expect(stored.map((row) => row.doiConfirmationToken).sort()).toEqual([DOI_TOKEN, 'doi-secret']);
 	});
 
+	it('the paged exports carry no capability', async () => {
+		const { t, seed, sunsetContactId } = await fixture();
+		const admin = as(t, seed, ADMIN);
+		const paginationOpts = { numItems: 10, cursor: null };
+		const account = await admin.query(api.auth.accountManagement.exportContactsPage, {
+			paginationOpts,
+		});
+		expect(account.page).toHaveLength(2);
+		const contacts = await admin.query(api.contacts.organization.listExportPage, {
+			paginationOpts,
+		});
+		expect(contacts.page).toHaveLength(2);
+		const selected = await admin.query(api.contacts.organization.getForExport, {
+			contactIds: [sunsetContactId],
+		});
+		expect(selected).toHaveLength(1);
+		expectNoCapability([account, contacts, selected]);
+	});
+
 	it.each([false, true])(
 		'auth.apiKeys.listByTeam drops keyHash (includeRevoked %s)',
 		async (includeRevoked) => {

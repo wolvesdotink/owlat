@@ -175,6 +175,15 @@ const cases: Case<unknown>[] = [
 		call: (t) => t.query(api.auth.accountManagement.exportContactsForOrganization, {}),
 	}),
 	defineCase({
+		name: 'auth.accountManagement.exportContactsPage',
+		floor: 'requireOrgMember',
+		denied: 'Only owners and admins can export contacts',
+		call: (t) =>
+			t.query(api.auth.accountManagement.exportContactsPage, {
+				paginationOpts: { numItems: 10, cursor: null },
+			}),
+	}),
+	defineCase({
 		name: 'auth.apiKeys.listByTeam',
 		floor: 'requireOrgMember',
 		denied: 'Only owners and admins can view API keys',

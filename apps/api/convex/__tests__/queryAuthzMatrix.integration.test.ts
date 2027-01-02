@@ -204,6 +204,11 @@ const ROWS: Record<string, MatrixRow> = {
 		policy: 'member',
 		args: (seed) => ({ contactId: seed.contactId }),
 	},
+	'contacts.organization.getForExport': {
+		query: api.contacts.organization.getForExport,
+		policy: 'admin',
+		args: (seed) => ({ contactIds: [seed.contactId] }),
+	},
 	'contacts.organization.getPropertyValuesForContacts': {
 		query: api.contacts.organization.getPropertyValuesForContacts,
 		policy: 'admin',
@@ -213,6 +218,11 @@ const ROWS: Record<string, MatrixRow> = {
 		query: api.contacts.organization.listAllIdsByOrganization,
 		policy: 'admin',
 	},
+	'contacts.organization.listExportPage': {
+		query: api.contacts.organization.listExportPage,
+		policy: 'admin',
+		args: () => page,
+	},
 	'contacts.organization.listForExportByOrganization': {
 		query: api.contacts.organization.listForExportByOrganization,
 		policy: 'admin',
@@ -221,7 +231,7 @@ const ROWS: Record<string, MatrixRow> = {
 
 describe('query authorization matrix', () => {
 	it('covers every reviewed definition', () => {
-		expect(Object.keys(ROWS)).toHaveLength(42);
+		expect(Object.keys(ROWS)).toHaveLength(44);
 	});
 
 	describeQueryMatrix(ROWS, () => authzHarness());

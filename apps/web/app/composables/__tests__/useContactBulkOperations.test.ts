@@ -110,32 +110,32 @@ afterEach(() => {
 });
 
 describe('bulk export', () => {
-	it('exports the selected contacts, in the order of the list', async () => {
+	it('fetches the selected contacts in batches and exports them by address', async () => {
 		const download = vi.spyOn(contactsCsv, 'downloadCsv').mockImplementation(() => {});
-		const listed = ids(1_000).map((_id) => ({ _id, email: `${_id}@example.com`, createdAt: 1 }));
-		convexQuery.mockResolvedValueOnce(listed).mockResolvedValue({});
-		const selected = [
-			...ids(1_000)
-				.filter((_, i) => i % 2 === 0)
-				.reverse(),
-			'gone',
-		];
-		// One lookup per listed contact: a scan of the selection for each of them
-		// is what makes a large export freeze the page.
-		const includes = vi.spyOn(Array.prototype, 'includes');
-		const { ops } = setup(selected as Id<'contacts'>[]);
+		const selected = [...ids(BATCH_SIZES.CONTACTS_EXPORT + 10)].reverse();
+		const batches: string[][] = [];
+		// Two queries take ids: the contacts first, then their property values.
+		convexQuery.mockImplementation(async (_reference, args: { contactIds: string[] }) => {
+			batches.push(args.contactIds);
+			return batches.length <= 2
+				? args.contactIds
+						.filter((id) => id !== 'c3')
+						.map((_id) => ({ _id, email: `${_id}@example.com`, createdAt: 1 }))
+				: {};
+		});
+		const { ops, clearSelection } = setup(selected);
 
 		await ops.handleBulkExport();
 
-		const scans = includes.mock.contexts.filter(
-			(list) => (list as unknown[]).length === selected.length
-		);
-		includes.mockRestore();
-		expect(scans).toHaveLength(0);
+		expect(batches.slice(0, 2)).toEqual([
+			selected.slice(0, BATCH_SIZES.CONTACTS_EXPORT),
+			selected.slice(BATCH_SIZES.CONTACTS_EXPORT),
+		]);
 		const emails = [...download.mock.calls[0]![0].matchAll(/(c\d+)@example\.com/g)].map(
 			(m) => m[1]
 		);
-		expect(emails).toEqual(ids(1_000).filter((_, i) => i % 2 === 0));
+		expect(emails).toEqual(selected.filter((id) => id !== 'c3').sort((x, y) => x.localeCompare(y)));
+		expect(clearSelection).toHaveBeenCalled();
 		download.mockRestore();
 	});
 });

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
+import { BATCH_SIZES } from '~/constants/operations';
+import { collectPages } from '~/utils/collectPages';
 import { buildContactsCsv, downloadCsv, type CsvContact } from '~/utils/contactsCsv';
 import {
 	ArrowLeftIcon,
@@ -103,11 +105,9 @@ const contactPath = (contact: { _id: Id<'contacts'> }) =>
 	`/dashboard/audience/contacts/${contact._id}`;
 
 // ─── Export ───────────────────────────────────────────────────────────────
-// Export every contact the segment currently matches to CSV. The whole member
-// set is resolved server-side in one call (segments/segments.listMembersForExport walks
-// all member pages on the backend) rather than draining the reactive
-// `usePaginatedQuery` subscription client-side — a drain loop could exit early
-// on a transient `LoadingMore` status and silently export a truncated window.
+// Export every contact the segment currently matches to CSV: one-off queries
+// read the members to the last page. The members table's reactive subscription
+// only holds the pages loaded so far.
 const isExporting = ref(false);
 const { showToast } = useToast();
 const convex = useConvex();
@@ -116,9 +116,12 @@ const handleExport = async () => {
 	if (isExporting.value || !convex) return;
 	isExporting.value = true;
 	try {
-		const { members: exportMembers, truncated } = await convex.action(
-			api.segments.segments.listMembersForExport,
-			{ id: segmentId.value }
+		const id = segmentId.value;
+		const exportMembers: CsvContact[] = await collectPages((cursor) =>
+			convex.query(api.segments.segments.listMembers, {
+				id,
+				paginationOpts: { numItems: BATCH_SIZES.CONTACTS_EXPORT, cursor },
+			})
 		);
 
 		if (exportMembers.length === 0) {
@@ -126,19 +129,15 @@ const handleExport = async () => {
 			return;
 		}
 
-		const csv = buildContactsCsv(exportMembers as CsvContact[], null, []);
+		const csv = buildContactsCsv(exportMembers, null, []);
 		const safeName = (segment.value?.name ?? 'segment').replace(/[^\w.-]+/g, '_');
 		downloadCsv(csv, `segment-${safeName}.csv`);
 		showToast(
-			truncated
-				? t('dashboard.audience.segments.detail.index.export.truncated', {
-						count: exportMembers.length,
-					})
-				: t(
-						'dashboard.audience.segments.detail.index.export.done',
-						{ count: exportMembers.length },
-						exportMembers.length
-					)
+			t(
+				'dashboard.audience.segments.detail.index.export.done',
+				{ count: exportMembers.length },
+				exportMembers.length
+			)
 		);
 	} catch {
 		showToast(t('dashboard.audience.segments.detail.index.export.failed'), 'error');
