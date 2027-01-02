@@ -9,7 +9,7 @@ permissions:
 jobs:
   probe:
     name: Find exact-commit main verification
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     # The 35-minute main wait also needs room for setup and bounded API retries.
     timeout-minutes: 50
     outputs:
@@ -36,7 +36,7 @@ jobs:
     name: Verify exact commit
     if: always()
     needs: [probe, fallback]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
       - name: Require reused evidence or successful full fallback
         env:

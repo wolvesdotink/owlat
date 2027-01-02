@@ -40,7 +40,7 @@ permissions:
 jobs:
   detect:
     name: Detect affected
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     outputs:
       groups: ${{ steps.select.outputs.groups }}
       web: ${{ steps.select.outputs.web }}
@@ -107,7 +107,7 @@ jobs:
     name: Test group (${{ matrix.id }})
     needs: detect
     if: needs.detect.outputs.groups != '[]'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -143,7 +143,7 @@ jobs:
     name: Test (mta)
     needs: detect
     if: needs.detect.outputs.mta == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -172,7 +172,7 @@ jobs:
     name: Test api (shard ${{ matrix.shard }}/6)
     needs: detect
     if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -215,7 +215,7 @@ jobs:
     name: Test api (merge + coverage)
     needs: [detect, test-api]
     if: needs.detect.outputs.api == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -242,7 +242,7 @@ jobs:
     name: Test web (shard ${{ matrix.shard }}/3)
     needs: detect
     if: needs.detect.outputs.web == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -291,7 +291,7 @@ jobs:
     name: Test web (merge + coverage)
     needs: [detect, test-web]
     if: needs.detect.outputs.web == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -326,7 +326,7 @@ jobs:
     name: Test web (browser)
     needs: detect
     if: needs.detect.outputs.web == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -365,7 +365,7 @@ jobs:
   # is far below the cost of the degraded path rotting unnoticed.
   ramp-gate-matrix:
     name: Ramp gates (reference_arm, standalone)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -386,7 +386,7 @@ jobs:
 
   lint:
     name: Lint (${{ matrix.leg }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.leg == 'script-tests' && 'blacksmith-8vcpu-ubuntu-2404' || 'blacksmith-4vcpu-ubuntu-2404' }}
     # A hung smoke or gate should fail the job well before GitHub's six-hour
     # default.
     timeout-minutes: 20
@@ -446,7 +446,7 @@ jobs:
 
   typecheck:
     name: Typecheck
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -486,7 +486,7 @@ jobs:
     name: Docker Build (${{ matrix.name }})
     needs: detect
     if: needs.detect.outputs.images != '[]'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-8vcpu-ubuntu-2404
     strategy:
       fail-fast: false
       matrix:
@@ -648,7 +648,7 @@ jobs:
     name: Docker Build (services)
     needs: detect
     if: needs.detect.outputs.services != '[]'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -699,7 +699,7 @@ jobs:
     name: Test (packages/sdk-java)
     needs: detect
     if: needs.detect.outputs.java == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:
@@ -728,7 +728,7 @@ jobs:
     name: Desktop SPA (build + inspect)
     needs: detect
     if: needs.detect.outputs.desktopSpa == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
@@ -773,7 +773,7 @@ jobs:
         sdk-java,
         desktop-spa,
       ]
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2
         with:

@@ -60,7 +60,7 @@ concurrency:
 jobs:
   kill-tests:
     name: Kill tests (mta, mail-sync)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 50
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2

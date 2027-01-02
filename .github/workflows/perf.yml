@@ -33,7 +33,7 @@ concurrency:
 jobs:
   perf:
     name: Perf budgets (web components)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     # Steps: 2 + 5 + 10 + 10 + 20 + 5 = 52, under the job cap with room for the
     # actions' pre/post steps. A whole run of the scenarios takes 3-5 minutes.
     timeout-minutes: 60
