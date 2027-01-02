@@ -6,7 +6,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,10 +21,12 @@ import {
 	resolveMergeBase,
 	runPlan,
 	spawnStep,
+	webTypecheckMb,
 	type PlanInput,
 	type WorkspaceInfo,
 } from '../check-changed';
 import {
+	WHOLE_TREE_TESTS,
 	pathPattern,
 	planTests,
 	rootInputSelection,
@@ -245,11 +247,24 @@ describe('test planning', () => {
 			workspace: api,
 			mode: 'files',
 			files: [
+				...WHOLE_TREE_TESTS['@owlat/api']!,
 				'apps/api/convex/__tests__/outbound.integration.test.ts',
 				'apps/api/convex/mail/__tests__/outbound.test.ts',
 				'apps/api/convex/x/__tests__/y.test.ts',
-			],
+			].sort(),
 		});
+	});
+
+	it('leaves the whole-tree tests out when nothing in the workspace changed', () => {
+		const [plan] = planTests([api], [change('packages/shared/src/a.ts')], list);
+		expect(plan).toEqual({ workspace: api, mode: 'files', files: [] });
+	});
+
+	it('names whole-tree tests that exist', () => {
+		const missing = Object.values(WHOLE_TREE_TESTS)
+			.flat()
+			.filter((file) => !existsSync(join(REPOSITORY_ROOT, file)));
+		expect(missing).toEqual([]);
 	});
 
 	it('hands related workspaces every present changed file', () => {
@@ -305,6 +320,7 @@ function plan(changes: Change[], affected: string[], env: PlanInput['env'] = {})
 		],
 		listDirectory: () => [],
 		vitestBin: () => 'node_modules/.bin/vitest',
+		totalMb: 32_000,
 		env,
 	});
 }
@@ -345,6 +361,9 @@ describe('buildPlan', () => {
 			'--concurrency=4',
 			'--filter=@owlat/web',
 		]);
+		// The web typecheck needs more than the queue's default, and knip takes gigabytes too.
+		expect(step(p, 'typecheck (')).toMatchObject({ heavy: true, env: { HEAVY_MB: '9000' } });
+		expect(step(p, 'lint:deadcode')).toMatchObject({ heavy: true });
 		expect(names(p)).not.toContain('typecheck scripts/');
 		expect(names(p)).toContain('lint:ui-controls');
 		expect(names(p)).not.toContain('lint:compose');
@@ -373,10 +392,30 @@ describe('buildPlan', () => {
 			'test-web-browser: the web component tests in Chrome (bun run --cwd apps/web test:browser)'
 		);
 		expect(ci).toContain('docker-build: image builds: web');
+		expect(p.leftToYou).toEqual([
+			'bundle budgets: bun run ci:bundle',
+			'component tests in Chrome: bun run heavy -- bun run --cwd apps/web test:browser',
+		]);
 		expect(ci.some((line) => line.startsWith('test-api'))).toBe(false);
 	});
 
-	it('runs the plugin smokes in CI order for a backend change, and only neighbour API tests', () => {
+	it('leaves the bundle check to the author for a package the web app imports, not for its tests', () => {
+		const affected = ['@owlat/shared', '@owlat/web'];
+		const left = (path: string, names = affected) =>
+			plan([{ path, deleted: false }], names).leftToYou;
+		expect(left('packages/shared/src/a.ts')).toHaveLength(2);
+		expect(left('packages/shared/src/a.test.ts')).toEqual([]);
+		expect(left('packages/shared/src/a.ts', ['@owlat/shared'])).toEqual([]);
+	});
+
+	it('asks for no more memory than a small machine can free, and keeps a given HEAVY_MB', () => {
+		expect(webTypecheckMb(12_000)).toBe(7_200);
+		const change = { path: 'apps/web/app/pages/index.vue', deleted: false };
+		const p = plan([change], ['@owlat/web'], { HEAVY_MB: '7000' });
+		expect(step(p, 'typecheck (')?.env).toEqual({ HEAVY_MB: '7000' });
+	});
+
+	it('runs the plugin smokes in CI order for a backend change, and the whole-tree API tests', () => {
 		const p = plan([{ path: 'apps/api/convex/mail/send.ts', deleted: false }], ['@owlat/api']);
 		expect(names(p).filter((name) => name.startsWith('smoke'))).toEqual([
 			'smoke api-graph',
@@ -387,11 +426,12 @@ describe('buildPlan', () => {
 		]);
 		const smokes = names(p).indexOf('smoke api-graph');
 		expect(smokes).toBeLessThan(names(p).indexOf('lint (1 workspaces)'));
-		expect(names(p).at(-1)).toBe('lint:plugin-imports');
+		expect(names(p).at(-1)).toBe(
+			'test @owlat/api (9 changed, neighbouring and whole-tree test files)'
+		);
 		expect(p.steps.some((entry) => entry.command.includes('related'))).toBe(false);
-		expect(p.notes).toEqual([
-			'@owlat/api: no changed or neighbouring test files; CI runs its full suite',
-		]);
+		expect(p.notes).toEqual([]);
+		expect(p.leftToYou).toEqual([]);
 		expect(ciAlsoRuns(p)).toContain('test-api: the full API suite with coverage');
 	});
 

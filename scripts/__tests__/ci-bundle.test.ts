@@ -46,7 +46,7 @@ describe('ci:bundle steps', () => {
 		expect(rootScripts['plugins:prepare']).toBe(
 			'bun run --cwd packages/provider-kit build && bun run --cwd packages/plugin-kit build'
 		);
-		expect(rootScripts['ci:bundle']).toBe('bun scripts/ci/bundle.ts');
+		expect(rootScripts['ci:bundle']).toBe('bun scripts/heavy.ts bun scripts/ci/bundle.ts');
 	});
 
 	it('runs the blocking budget scripts of the test workflow', () => {

@@ -312,12 +312,33 @@ export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const SOURCE_FILE = /\.([cm]?[jt]sx?|vue)$/;
 
 /**
+ * Tests that read a whole source tree or the schema, so a change to a file they
+ * do not name can fail them: a new user field without an erasure policy, a new
+ * query without a soft-delete check, an unregistered worker. They take seconds
+ * together. Each workspace without `related` runs its list on every change to
+ * its source.
+ */
+export const WHOLE_TREE_TESTS: Readonly<Record<string, readonly string[]>> = {
+	'@owlat/api': [
+		'apps/api/convex/__tests__/contactErasureRelations.test.ts',
+		'apps/api/convex/__tests__/marketingSoftDeleteReads.integration.test.ts',
+		'apps/api/convex/__tests__/memberErasureRelations.test.ts',
+		'apps/api/convex/domains/__tests__/domainsSingleWriter.test.ts',
+		'apps/api/convex/lib/__tests__/hotRowSplit.test.ts',
+		'apps/api/convex/lib/__tests__/noBareUriDecode.test.ts',
+		'apps/api/convex/lib/__tests__/storedBlockCorpus.test.ts',
+		'apps/api/convex/maintenance/__tests__/workerRegistry.test.ts',
+		'apps/api/convex/plugins/__tests__/hostedContributionSeams.test.ts',
+	],
+};
+
+/**
  * Which tests to run per selected workspace. A change `vitest related` cannot
  * follow (a deleted file, the workspace's own test config or manifest, a root
  * test input) runs the whole suite instead of quietly selecting nothing. A
  * workspace without `related` gets its changed test files and the test files
  * named after its changed sources (`x.ts` → `x.test.ts`, `x.integration.test.ts`
- * beside it or in an enclosing `__tests__/`).
+ * beside it or in an enclosing `__tests__/`), and its {@link WHOLE_TREE_TESTS}.
  */
 export function planTests(
 	workspaces: readonly TestWorkspace[],
@@ -345,6 +366,7 @@ export function planTests(
 		const tests = new Set<string>();
 		for (const file of present) {
 			if (!file.startsWith(prefix) || !SOURCE_FILE.test(file)) continue;
+			for (const test of WHOLE_TREE_TESTS[workspace.package] ?? []) tests.add(test);
 			if (TEST_FILE.test(file)) {
 				tests.add(file);
 				continue;

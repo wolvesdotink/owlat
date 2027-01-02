@@ -29,6 +29,11 @@
 				// kill-test stack's world container (scripts/kill-tests/compose.yml).
 				"scripts/kill-tests/run.ts",
 				"scripts/kill-tests/world/main.ts",
+				// run.ts reads the cases by folder; the shims run inside its sandbox.
+				"scripts/agent-eval/run.ts",
+				"scripts/agent-eval/cases/*.ts",
+				"scripts/agent-eval/shims/{shim,t3-server}.ts",
+				"scripts/agent-eval/shims/standins/*.mjs",
 			],
 			"includeEntryExports": false,
 			// The root `nuxt` pin is a hoisting anchor, not an import: with the
