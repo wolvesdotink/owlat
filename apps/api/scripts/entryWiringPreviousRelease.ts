@@ -122,4 +122,12 @@ export const PREVIOUS_RELEASE_ENTRIES: Readonly<Record<string, string>> = {
 	'contacts/timeline.ts#getTimeline': 'old web clients and desktop builds with a contact open',
 	// The hourly reputation check now applies its own decision (analytics/reputationCheck.ts).
 	'analytics/sendingReputation.ts#autoEnforceReputation': 'old reputation verdicts queued',
+	// The contact exports now page (`listExportPage`, `getForExport`,
+	// `exportContactsPage`, `segments.listMembers`).
+	'contacts/organization.ts#listForExportByOrganization':
+		'old web clients and desktop builds exporting contacts',
+	'auth/accountManagement.ts#exportContactsForOrganization':
+		'old web clients and desktop builds exporting the contacts CSV',
+	'segments/segments.ts#listMembersForExport':
+		'old web clients and desktop builds exporting a segment',
 };

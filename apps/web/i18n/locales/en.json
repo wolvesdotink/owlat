@@ -12719,8 +12719,7 @@
 						"export": {
 							"done": "Exported {count} contact | Exported {count} contacts",
 							"failed": "Export failed. Please try again.",
-							"none": "No contacts to export",
-							"truncated": "Exported the first {count} contacts (segment is larger; export was capped)"
+							"none": "No contacts to export"
 						},
 						"exportCsv": "Export CSV",
 						"loading": "Loading segment...",

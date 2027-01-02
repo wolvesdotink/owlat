@@ -55,6 +55,7 @@ const UiButtonStub = defineComponent({
 	},
 });
 
+const lastPage = (page: unknown[]) => ({ page, isDone: true, continueCursor: '' });
 const contact = (email: string) => ({ _id: `id-${email}`, email, firstName: 'Ada' });
 
 beforeEach(() => {
@@ -110,7 +111,7 @@ async function exportContacts() {
 describe('ExportModal', () => {
 	// First in the file: no earlier case has fetched the writer yet.
 	it('loads no CSV writer with the modal, nor for an empty selection', async () => {
-		query.mockResolvedValueOnce([]);
+		query.mockResolvedValueOnce(lastPage([]));
 
 		const wrapper = await exportContacts();
 
@@ -120,24 +121,28 @@ describe('ExportModal', () => {
 		expect(wrapper.emitted('update:open')).toEqual([[false]]);
 	});
 
-	it('loads the CSV writer and downloads the rows', async () => {
+	it('loads the CSV writer and downloads the rows of every page, by address', async () => {
 		query
-			.mockResolvedValueOnce([contact('ada@example.com'), contact('grace@example.com')])
+			.mockResolvedValueOnce({
+				page: [contact('grace@example.com')],
+				isDone: false,
+				continueCursor: 'next',
+			})
+			.mockResolvedValueOnce(lastPage([contact('ada@example.com')]))
 			.mockResolvedValueOnce({});
 
 		const wrapper = await exportContacts();
 
 		expect(downloads).toHaveLength(1);
 		const csv = await downloads[0]!.blob.text();
-		expect(csv).toContain('ada@example.com');
-		expect(csv).toContain('grace@example.com');
+		expect(csv.match(/\w+@example\.com/g)).toEqual(['ada@example.com', 'grace@example.com']);
 		expect(downloads[0]!.filename).toMatch(/^contacts-export-\d{4}-\d{2}-\d{2}\.csv$/);
 		expect(toasts[0]?.text).toMatch(/^Exported 2 contacts to contacts-export-/);
 		expect(wrapper.emitted('update:open')).toEqual([[false]]);
 	});
 
 	it('shows the export failure when the CSV writer cannot be fetched', async () => {
-		query.mockResolvedValueOnce([contact('ada@example.com')]);
+		query.mockResolvedValueOnce(lastPage([contact('ada@example.com')]));
 		vi.doMock('~/utils/contactsCsv', () => {
 			throw new Error('Failed to fetch dynamically imported module');
 		});

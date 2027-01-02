@@ -63,6 +63,11 @@ describe('access control — unauthenticated callers are rejected', () => {
 			api.auth.accountManagement.exportContactsForOrganization,
 			{},
 		],
+		[
+			'auth.accountManagement.exportContactsPage',
+			api.auth.accountManagement.exportContactsPage,
+			PAGE,
+		],
 		['delivery.providerRoutes.listRoutes', api.delivery.providerRoutes.listRoutes, {}],
 		['blockedEmails.blocklist.listByTeam', api.blockedEmails.blocklist.listByTeam, {}],
 		['webhooks.endpoints.listByOrganization', api.webhooks.endpoints.listByOrganization, {}],

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { api } from '@owlat/api';
 import type { Id } from '@owlat/api/dataModel';
+import { BATCH_SIZES } from '~/constants/operations';
+import { collectPages } from '~/utils/collectPages';
 import type { CsvContact } from '~/utils/contactsCsv';
 import { DownloadIcon } from '@coolicons/vue';
 
@@ -25,17 +27,6 @@ const titleId = useId();
 const convex = useConvex();
 const { showToast } = useToast();
 
-type ExportContact = {
-	_id: Id<'contacts'>;
-	email: string;
-	firstName?: string;
-	lastName?: string;
-	language?: string;
-	source?: string;
-	createdAt?: number;
-	updatedAt?: number;
-};
-
 const isOpen = defineModel<boolean>('open', { default: false });
 const isExporting = ref(false);
 const exportOption = ref<'all' | 'filtered'>('all');
@@ -52,14 +43,14 @@ const handleExport = async () => {
 
 	try {
 		const searchTerm = exportOption.value === 'filtered' ? props.searchQuery : undefined;
-		const contactsToExport = await convex.query(
-			api.contacts.organization.listForExportByOrganization,
-			{
+		const contactsToExport: CsvContact[] = await collectPages((cursor) =>
+			convex.query(api.contacts.organization.listExportPage, {
 				search: searchTerm || undefined,
-			}
+				paginationOpts: { numItems: BATCH_SIZES.CONTACTS_EXPORT, cursor },
+			})
 		);
 
-		if (!contactsToExport || contactsToExport.length === 0) {
+		if (contactsToExport.length === 0) {
 			showToast(t('components.contacts.exportModal.noContacts'));
 			isOpen.value = false;
 			return;
@@ -68,10 +59,10 @@ const handleExport = async () => {
 		// The CSV writer (papaparse) loads with the first export that has rows, not
 		// with the contacts page that mounts this modal. A chunk that fails to load
 		// lands in the catch below like any other export failure.
-		const { buildContactsCsv, downloadCsv, fetchPropertyValuesChunked } =
+		const { buildContactsCsv, downloadCsv, fetchPropertyValuesChunked, sortByEmail } =
 			await import('~/utils/contactsCsv');
 
-		const contactExportIds = (contactsToExport as ExportContact[]).map((c) => c._id);
+		const contactExportIds = contactsToExport.map((c) => c._id);
 		// Chunk the ids so each query stays under the Convex per-transaction
 		// index-range-read cap — exporting past ~2,000 contacts otherwise threw.
 		const propertyValues = await fetchPropertyValuesChunked(contactExportIds, (chunk) =>
@@ -81,7 +72,7 @@ const handleExport = async () => {
 		);
 
 		const csv = buildContactsCsv(
-			contactsToExport as CsvContact[],
+			sortByEmail(contactsToExport),
 			propertyValues,
 			props.contactProperties || []
 		);

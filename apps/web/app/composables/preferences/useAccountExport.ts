@@ -7,7 +7,9 @@ import type { Ref } from 'vue';
 import { sanitizeCsvCell } from '@owlat/shared';
 import { api } from '@owlat/api';
 import Papa from 'papaparse';
+import { BATCH_SIZES } from '~/constants/operations';
 import { writeAccountJsonExport } from '~/utils/accountJsonExport';
+import { collectPages } from '~/utils/collectPages';
 import {
 	isSaveFilePickerCancellation,
 	openIncrementalJsonDownload,
@@ -97,10 +99,17 @@ export function useAccountExport(options: {
 		isExportingCsv.value = true;
 
 		try {
-			const data = await convex.query(api.auth.accountManagement.exportContactsForOrganization, {});
+			let properties: string[] = [];
+			const contacts = await collectPages(async (cursor) => {
+				const result = await convex.query(api.auth.accountManagement.exportContactsPage, {
+					paginationOpts: { numItems: BATCH_SIZES.CONTACTS_EXPORT_WITH_TOPICS, cursor },
+				});
+				properties = result.properties;
+				return result;
+			});
 
 			// Build CSV headers — must match the fields returned by
-			// exportContactsForOrganization (no subscription columns are returned).
+			// exportContactsPage (no subscription columns are returned).
 			const baseHeaders = [
 				'email',
 				'firstName',
@@ -111,10 +120,10 @@ export function useAccountExport(options: {
 				'updatedAt',
 				'topics',
 			];
-			const allHeaders = [...baseHeaders, ...data.properties];
+			const allHeaders = [...baseHeaders, ...properties];
 
 			// Generate CSV
-			const sanitizedContacts = data.contacts.map((row: Record<string, unknown>) =>
+			const sanitizedContacts = contacts.map((row: Record<string, unknown>) =>
 				Object.fromEntries(
 					Object.entries(row).map(([k, v]) => [k, typeof v === 'string' ? sanitizeCsvCell(v) : v])
 				)

@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from 'convex/server';
 import { v } from 'convex/values';
 import type { MutationCtx } from '../_generated/server';
 import { authedQuery, authedMutation, publicMutation } from '../lib/authedFunctions';
@@ -17,11 +18,69 @@ import { beginWorkspaceDeletion } from '../workspaces/deletion/job';
 import { beginMemberErasure, resumeRequestWithoutProfile } from './erasure/lifecycle';
 
 /**
- * Get contacts export data with property values (CSV format).
- *
- * User-initiated export. Intentionally unbounded; large deployments will hit
- * Convex runtime limits and fail. Migrating to a streamed/paginated CSV
- * action is tracked separately.
+ * One page of the account page's contacts CSV: the rows with their topic names
+ * and property values, and the property columns. The client follows the cursor
+ * to the end.
+ */
+// token-safe: each contact is copied field by field into the CSV columns
+// (email, names, source, timezone, dates, topics, properties); the DOI token
+// and its expiry are never copied.
+export const exportContactsPage = authedQuery({
+	args: { paginationOpts: paginationOptsValidator },
+	handler: async (ctx, args, session) => {
+		requirePermission(
+			hasPermission(session.role, 'contacts:manage'),
+			'Only owners and admins can export contacts'
+		);
+		const definitions = await ctx.db.query('contactProperties').collect(); // bounded: workspace property definitions
+		const properties = definitions.filter((p) => p.deletionRequestedAt === undefined);
+		const topics = await ctx.db.query('topics').collect(); // bounded: workspace topics
+		// Soft-deleted (GDPR-erased) contacts must never re-surface in an export.
+		const { page, isDone, continueCursor } = await ctx.db
+			.query('contacts')
+			.withIndex('by_deleted_at_and_created_at', (q) => q.eq('deletedAt', undefined))
+			.paginate(args.paginationOpts);
+
+		const contacts = await Promise.all(
+			page.map(async (contact) => {
+				const [values, memberships] = await Promise.all([
+					ctx.db
+						.query('contactPropertyValues')
+						.withIndex('by_contact', (q) => q.eq('contactId', contact._id))
+						.collect(), // bounded: one contact's property values
+					ctx.db
+						.query('contactTopics')
+						.withIndex('by_contact', (q) => q.eq('contactId', contact._id))
+						.collect(), // bounded: one contact's topics
+				]);
+				const valueOf = new Map(values.map((value) => [value.propertyId, value.value]));
+				const memberOf = new Set(memberships.map((membership) => membership.topicId));
+				return {
+					email: contact.email,
+					firstName: contact.firstName || '',
+					lastName: contact.lastName || '',
+					source: contact.source,
+					timezone: contact.timezone || '',
+					createdAt: new Date(contact.createdAt).toISOString(),
+					updatedAt: new Date(contact.updatedAt).toISOString(),
+					topics: topics
+						.filter((topic) => memberOf.has(topic._id))
+						.map((topic) => topic.name)
+						.join('; '),
+					...Object.fromEntries(
+						properties.map((property) => [property.key, valueOf.get(property._id) || ''])
+					),
+				};
+			})
+		);
+		return { page: contacts, properties: properties.map((p) => p.key), isDone, continueCursor };
+	},
+});
+
+/**
+ * The contacts CSV in one call. Serves open tabs and installed desktop apps
+ * that do not page their export yet (`exportContactsPage`). It reads every
+ * contact in one transaction, so it fails from a few thousand contacts on.
  */
 // token-safe: each contact is copied field by field into the CSV columns
 // (email, names, source, timezone, dates, topics, properties); the DOI token

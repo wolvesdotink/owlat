@@ -102,7 +102,7 @@ export function useContactBulkOperations(deps: {
 			deps.bulkSelection.setAllMatching(ids);
 			if (truncated) {
 				// The server capped the selection; a bulk action would otherwise act
-				// on only the first 10k of a larger matching set without the user
+				// on only the first part of a larger matching set without the user
 				// knowing. Surface it so destructive ops aren't silently partial.
 				showToast(
 					t('shared.useContactBulkOperations.selectionTruncated', {
@@ -251,21 +251,19 @@ export function useContactBulkOperations(deps: {
 			[deps.bulkSelection.getSelectedArray()],
 			async ([selectedContactIds]) => {
 				try {
-					// Scope the export window to the same active search the selection was
-					// built against (listAllIdsByOrganization above), so a search-scoped
-					// selection isn't intersected with a disjoint unfiltered window.
-					const allContacts = await convex.query(
-						api.contacts.organization.listForExportByOrganization,
-						{ search: deps.debouncedSearch.value || undefined }
-					);
 					// The CSV writer (papaparse) is not part of the contacts page; it is
-					// loaded here, after the search above was read.
-					const { buildContactsCsv, downloadCsv, fetchPropertyValuesChunked } =
+					// loaded with the first export.
+					const { buildContactsCsv, downloadCsv, fetchPropertyValuesChunked, sortByEmail } =
 						await import('~/utils/contactsCsv');
-					// Both lists reach 10,000 contacts, so membership is a set lookup.
-					const selected = new Set<string>(selectedContactIds);
-					const contactsToExport =
-						allContacts?.filter((c: { _id: string }) => selected.has(c._id)) || [];
+					const ids = selectedContactIds ?? [];
+					const contactsToExport: CsvContact[] = [];
+					for (let i = 0; i < ids.length; i += BATCH_SIZES.CONTACTS_EXPORT) {
+						contactsToExport.push(
+							...(await convex.query(api.contacts.organization.getForExport, {
+								contactIds: ids.slice(i, i + BATCH_SIZES.CONTACTS_EXPORT),
+							}))
+						);
+					}
 
 					if (contactsToExport.length === 0) {
 						showToast(t('shared.useContactBulkOperations.noContactsToExport'));
@@ -275,7 +273,7 @@ export function useContactBulkOperations(deps: {
 					// Chunk the ids so each query stays under the Convex per-transaction
 					// index-range-read cap — exporting past ~2,000 contacts otherwise threw.
 					const propertyValues = await fetchPropertyValuesChunked(
-						contactsToExport.map((c: { _id: string }) => c._id as Id<'contacts'>),
+						contactsToExport.map((c) => c._id),
 						(chunk) =>
 							convex.query(api.contacts.organization.getPropertyValuesForContacts, {
 								contactIds: chunk,
@@ -283,7 +281,7 @@ export function useContactBulkOperations(deps: {
 					);
 
 					const csv = buildContactsCsv(
-						contactsToExport as CsvContact[],
+						sortByEmail(contactsToExport),
 						propertyValues as Record<string, Record<string, string>>,
 						deps.contactProperties.value || []
 					);

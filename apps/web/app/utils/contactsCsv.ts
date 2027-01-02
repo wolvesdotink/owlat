@@ -48,6 +48,14 @@ export async function fetchPropertyValuesChunked(
 	return merged;
 }
 
+/** The export's row order; a contact without an address comes first. */
+export function sortByEmail(contacts: readonly CsvContact[]): CsvContact[] {
+	// One collator for the whole sort: `localeCompare` looks the locale up again
+	// for every pair.
+	const { compare } = new Intl.Collator();
+	return [...contacts].sort((a, b) => compare(a.email ?? '', b.email ?? ''));
+}
+
 export interface CsvProperty {
 	// string key into the per-contact property-values map; callers may pass a
 	// branded Id<'contactProperties'> (assignable to string).
